@@ -3,6 +3,8 @@
 #include <macgyver/Hash.h>
 
 #include <algorithm>
+#include <fmt/format.h>
+#include <string>
 
 
 namespace SmartMet
@@ -503,8 +505,7 @@ void QueryParameter::print(std::ostream& stream,uint level,uint optionFlags)
     stream << space(level) << "- mContourColors            = \n";
     for (unsigned int & mContourColor : mContourColors)
     {
-      char hex[20];
-      sprintf(hex,"%08X",mContourColor);
+      std::string hex = fmt::format("{:08X}",mContourColor);
       stream << space(level) << "   * " << hex << "\n";
     }
 

@@ -5,6 +5,8 @@
 #include <cstdlib>
 #include <cstdio>
 #include "ServerInterface.h"
+#include <fmt/format.h>
+#include <string>
 
 namespace SmartMet
 {
@@ -59,9 +61,8 @@ Server::Server(const char *address,const char *port)
     mPort = port;
     mServiceInterface = nullptr;
     int orb_argc = 4;
-    char addr[100];
-    sprintf(addr,"giop:tcp:%s:%s",address,port);
-    char *orb_argv[] = {const_cast<char*>("-ORBendPoint"),const_cast<char*>(addr),const_cast<char*>("-ORBgiopMaxMsgSize"),const_cast<char*>("500000000")};
+    std::string addr = fmt::format("giop:tcp:{}:{}",address,port);
+    char *orb_argv[] = {const_cast<char*>("-ORBendPoint"),addr.data(),const_cast<char*>("-ORBgiopMaxMsgSize"),const_cast<char*>("500000000")};
 
     try
     {
@@ -83,22 +84,19 @@ Server::Server(const char *address,const char *port)
     }
     catch(CORBA::SystemException& ex)
     {
-      char msg[1000];
-      sprintf(msg,"Caught CORBA::System Exception %s",ex._name());
+      std::string msg = fmt::format("Caught CORBA::System Exception {}",ex._name());
       Fmi::Exception exception(BCP,msg);
       throw exception;
     }
     catch(CORBA::Exception& ex)
     {
-      char msg[1000];
-      sprintf(msg,"Caught CORBA::Exception %s",ex._name());
+      std::string msg = fmt::format("Caught CORBA::Exception {}",ex._name());
       Fmi::Exception exception(BCP,msg);
       throw exception;
     }
     catch(omniORB::fatalException& fe)
     {
-      char msg[1000];
-      sprintf(msg,"Caught omniORB:fatalException %s (%s:%d)",fe.errmsg(),fe.file(),fe.line());
+      std::string msg = fmt::format("Caught omniORB:fatalException {} ({}:{:d})",fe.errmsg(),fe.file(),fe.line());
       Fmi::Exception exception(BCP,msg);
       throw exception;
     }
@@ -155,22 +153,19 @@ void Server::init(ContentServer::ServiceInterface *serviceInterface)
     }
     catch(CORBA::SystemException& ex)
     {
-      char msg[1000];
-      sprintf(msg,"Caught CORBA::System Exception %s",ex._name());
+      std::string msg = fmt::format("Caught CORBA::System Exception {}",ex._name());
       Fmi::Exception exception(BCP,msg);
       throw exception;
     }
     catch(CORBA::Exception& ex)
     {
-      char msg[1000];
-      sprintf(msg,"Caught CORBA::Exception %s",ex._name());
+      std::string msg = fmt::format("Caught CORBA::Exception {}",ex._name());
       Fmi::Exception exception(BCP,msg);
       throw exception;
     }
     catch(omniORB::fatalException& fe)
     {
-      char msg[1000];
-      sprintf(msg,"Caught omniORB:fatalException %s (%s:%d)",fe.errmsg(),fe.file(),fe.line());
+      std::string msg = fmt::format("Caught omniORB:fatalException {} ({}:{:d})",fe.errmsg(),fe.file(),fe.line());
       Fmi::Exception exception(BCP,msg);
       throw exception;
     }
@@ -233,22 +228,19 @@ void Server::run()
     }
     catch(CORBA::SystemException& ex)
     {
-      char msg[1000];
-      sprintf(msg,"Caught CORBA::System Exception %s",ex._name());
+      std::string msg = fmt::format("Caught CORBA::System Exception {}",ex._name());
       Fmi::Exception exception(BCP,msg);
       throw exception;
     }
     catch(CORBA::Exception& ex)
     {
-      char msg[1000];
-      sprintf(msg,"Caught CORBA::Exception %s",ex._name());
+      std::string msg = fmt::format("Caught CORBA::Exception {}",ex._name());
       Fmi::Exception exception(BCP,msg);
       throw exception;
     }
     catch(omniORB::fatalException& fe)
     {
-      char msg[1000];
-      sprintf(msg,"Caught omniORB:fatalException %s (%s:%d)",fe.errmsg(),fe.file(),fe.line());
+      std::string msg = fmt::format("Caught omniORB:fatalException {} ({}:{:d})",fe.errmsg(),fe.file(),fe.line());
       Fmi::Exception exception(BCP,msg);
       throw exception;
     }
@@ -286,9 +278,8 @@ uint Server::getServerId()
 {
   try
   {
-    char tmp[100];
-    sprintf(tmp,"%s:%s",mAddress.c_str(),mPort.c_str());
-    return stringToId(tmp,20);
+    std::string tmp = fmt::format("{}:{}",mAddress.c_str(),mPort.c_str());
+    return stringToId(tmp.c_str(),20);
   }
   catch (...)
   {

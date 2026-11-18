@@ -4,6 +4,8 @@
 #include <grid-files/common/GeneralFunctions.h>
 #include <grid-files/common/ShowFunction.h>
 #include <macgyver/StringConversion.h>
+#include <fmt/format.h>
+#include <string>
 
 
 #define FUNCTION_TRACE FUNCTION_TRACE_OFF

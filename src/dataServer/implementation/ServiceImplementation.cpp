@@ -9,6 +9,7 @@
 #include <macgyver/ThreadName.h>
 #include <boost/numeric/conversion/cast.hpp>
 #include <boost/thread/thread.hpp>
+#include <fmt/format.h>
 #include <gis/DEM.h>
 #include <gis/LandCover.h>
 #include <grid-files/common/AttributeList.h>
@@ -7151,9 +7152,7 @@ void getFileNameHash(const char *filename,std::string& hash)
         h ^= static_cast<unsigned char>(*n);
         h *= 1099511628211ULL;
       }
-      char tmp[30];
-      snprintf(tmp,sizeof(tmp),"B%016llx",h);
-      name = tmp + name.substr(name.length() - 100);
+      name = fmt::format("B{:016x}",h) + name.substr(name.length() - 100);
     }
 
     hash = name;

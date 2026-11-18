@@ -36,6 +36,8 @@
 #include "../definition/ProducerInfoList.h"
 #include "../definition/ServiceInterface.h"
 #include "../definition/ServiceResults.h"
+#include <fmt/format.h>
+#include <string>
 
 using namespace boost::interprocess;
 
@@ -9312,10 +9314,10 @@ int RedisImplementation::getContentByForecastTimeList(const std::vector<T::Forec
 
     std::set<std::string> searchList;
 
-    char tmp[1000];
+    std::string tmp;
     for (const auto& it : forecastTimeList)
     {
-      snprintf(tmp,sizeof(tmp),"%lu;%d;%d;%d;%s",it.mGenerationId,it.mGeometryId,it.mForecastType,it.mForecastNumber,it.mForecastTime.c_str());
+      tmp = fmt::format("{:d};{:d};{:d};{:d};{}",it.mGenerationId,it.mGeometryId,it.mForecastType,it.mForecastNumber,it.mForecastTime);
       std::string st = tmp;
       if (searchList.find(st) == searchList.end())
         searchList.insert(st);
@@ -9336,7 +9338,7 @@ int RedisImplementation::getContentByForecastTimeList(const std::vector<T::Forec
         auto *contentInfo = new T::ContentInfo();
         contentInfo->setCsv(reply->element[t]->str);
 
-        sprintf(tmp,"%lu;%d;%d;%d;%s",contentInfo->mGenerationId,contentInfo->mGeometryId,contentInfo->mForecastType,contentInfo->mForecastNumber,contentInfo->getForecastTime());
+        tmp = fmt::format("{:d};{:d};{:d};{:d};{}",contentInfo->mGenerationId,contentInfo->mGeometryId,contentInfo->mForecastType,contentInfo->mForecastNumber,contentInfo->getForecastTime());
         if (searchList.find(tmp) != searchList.end())
           contentInfoList.addContentInfo(contentInfo);
         else

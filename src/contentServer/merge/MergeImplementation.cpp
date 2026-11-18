@@ -32,6 +32,8 @@
 #include "../definition/ProducerInfo.h"
 #include "../definition/ServiceInterface.h"
 #include "../definition/ServiceResults.h"
+#include <fmt/format.h>
+#include <string>
 
 
 #define FUNCTION_TRACE FUNCTION_TRACE_OFF
@@ -7076,15 +7078,13 @@ void MergeImplementation::processEvents(bool eventThread)
 
     if (ecnt > 0)
     {
-      char buf[10000];
-      char *p = buf;
-      *p = '\0';
+      std::string buf;
       for (uint s=0; s<slen; s++)
       {
-        p += sprintf(p,"%u:%lu ",s,mContentSources[s].mLastProcessedEventId-startEventId[s]);
+        buf += fmt::format("{:d}:{:d} ",s,mContentSources[s].mLastProcessedEventId-startEventId[s]);
       }
 
-      PRINT_EVENT_LINE(mDebugLog,"MergeImplementation::processEvents();%s",buf);
+      PRINT_EVENT_LINE(mDebugLog,"MergeImplementation::processEvents();%s",buf.c_str());
 
       removeUnknownGenerationTimes();
     }

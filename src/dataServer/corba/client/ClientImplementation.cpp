@@ -3,6 +3,8 @@
 #include <omniORB4/CORBA.h>
 #include <cstdio>
 #include "../convert/Converter.h"
+#include <fmt/format.h>
+#include <string>
 
 
 namespace SmartMet
@@ -20,22 +22,19 @@ namespace Corba
   }\
   catch (CORBA::SystemException& ex)\
   {\
-    char msg[500];\
-    sprintf(msg, "Caught a CORBA::%s\n", ex._name());\
+    std::string msg = fmt::format("Caught a CORBA::{}\n", ex._name());\
     Fmi::Exception exception(BCP, msg);\
     throw exception;\
   }\
   catch (CORBA::Exception& ex)\
   {\
-    char msg[500];\
-    sprintf(msg, "Exception CORBA::%s\n", ex._name());\
+    std::string msg = fmt::format("Exception CORBA::{}\n", ex._name());\
     Fmi::Exception exception(BCP, msg);\
     throw exception;\
   }\
   catch (omniORB::fatalException& fe)\
   {\
-    char msg[500];\
-    sprintf(msg, "Caught omniORB::fatalException:%s\n", fe.errmsg());\
+    std::string msg = fmt::format("Caught omniORB::fatalException:{}\n", fe.errmsg());\
     Fmi::Exception exception(BCP, msg);\
     throw exception;\
   }\

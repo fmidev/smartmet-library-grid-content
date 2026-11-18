@@ -126,6 +126,7 @@
 #include "../definition/ServiceInterface.h"
 #include "../definition/ServiceResults.h"
 #include "../definition/UnitConversion.h"
+#include <string>
 
 namespace SmartMet
 {
@@ -2615,7 +2616,7 @@ void ServiceImplementation::getStateAttributes(std::shared_ptr<T::AttributeNode>
 
     auto cache = parent->addAttribute("Cache Hit Percent");
 
-    char tmp[30];
+    std::string tmp;
 
     double hitPercent1 = 0;
     double hitPercent2 = 0;
@@ -2626,10 +2627,10 @@ void ServiceImplementation::getStateAttributes(std::shared_ptr<T::AttributeNode>
     if ((mContentSearchCache_hits + mContentSearchCache_misses))
       hitPercent2 = (double)(100 * mContentSearchCache_hits) / (double)(mContentSearchCache_hits + mContentSearchCache_misses);
 
-    sprintf(tmp,"%.1f",hitPercent1);
+    tmp = fmt::format("{:.1f}",hitPercent1);
     cache->addAttribute("Content cache",tmp);
 
-    sprintf(tmp,"%.1f",hitPercent2);
+    tmp = fmt::format("{:.1f}",hitPercent2);
     cache->addAttribute("Content search cache",tmp);
 
     ServiceInterface::getStateAttributes(parent);

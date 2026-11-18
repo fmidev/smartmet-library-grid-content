@@ -25,6 +25,8 @@
 #include "../../definition/ServiceResults.h"
 #include "../common/RequestMessage.h"
 #include "../common/ResponseMessage.h"
+#include <fmt/format.h>
+#include <string>
 
 
 
@@ -1945,19 +1947,19 @@ int ClientImplementation::_addFileInfoListWithContent(T::SessionId sessionId,uin
     request.addLine("requestFlags",requestFlags);
     request.addLine("length",length);
 
-    char tmp[100];
+    std::string tmp;
     for (uint f=0; f<length; f++)
     {
-      sprintf(tmp,"fileInfo.%u",f);
-      request.addLine(tmp,fileAndContentList[f].mFileInfo.getCsv());
+      tmp = fmt::format("fileInfo.{:d}",f);
+      request.addLine(tmp.c_str(),fileAndContentList[f].mFileInfo.getCsv());
 
-      sprintf(tmp,"contentInfo.%u",f);
+      tmp = fmt::format("contentInfo.{:d}",f);
 
       uint len = fileAndContentList[f].mContentInfoList.getLength();
       for (uint t=0; t<len; t++)
       {
         T::ContentInfo *info = fileAndContentList[f].mContentInfoList.getContentInfoByIndex(t);
-        request.addLine(tmp,info->getCsv());
+        request.addLine(tmp.c_str(),info->getCsv());
       }
     }
 
@@ -1968,15 +1970,15 @@ int ClientImplementation::_addFileInfoListWithContent(T::SessionId sessionId,uin
     int result = response.getLineValueByKey("result");
     if (result == Result::OK)
     {
-      char tmp[100];
+      std::string tmp;
       for (uint f=0; f<length; f++)
       {
-        sprintf(tmp,"fileInfo.%u",f);
-        fileAndContentList[f].mFileInfo.setCsv(response.getLineByKey(tmp));
+        tmp = fmt::format("fileInfo.{:d}",f);
+        fileAndContentList[f].mFileInfo.setCsv(response.getLineByKey(tmp.c_str()));
 
-        sprintf(tmp,"contentInfo.%u",f);
+        tmp = fmt::format("contentInfo.{:d}",f);
         string_vec lines;
-        uint len = response.getLinesByKey(tmp,lines);
+        uint len = response.getLinesByKey(tmp.c_str(),lines);
         for (uint t=0; t<len; t++)
         {
           T::ContentInfo *info = fileAndContentList[f].mContentInfoList.getContentInfoByIndex(t);
@@ -4865,10 +4867,8 @@ void ClientImplementation::sendRequest(T::RequestMessage& request,T::ResponseMes
       curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, ClientImplementation_responseProcessing);
       curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
 
-      char *data = new char[request.getContentSize() + 100];
-      char *p = data;
-
-      std::unique_ptr<char[]> pData(data); // This should automatically release the allocated space
+      std::string data;
+      data.reserve(request.getContentSize() + 100);
 
       uint lineCount = request.getLineCount();
 
@@ -4885,10 +4885,12 @@ void ClientImplementation::sendRequest(T::RequestMessage& request,T::ResponseMes
           throw exception;
         }
 
-        p += sprintf(p,"%s\n",s.c_str());
+        data += s;
+        data += "\n";
       }
 
-      curl_easy_setopt(curl, CURLOPT_POSTFIELDS,data);
+      // The data must stay alive until the request has been performed
+      curl_easy_setopt(curl, CURLOPT_POSTFIELDS,data.c_str());
 
       CURLcode res = curl_easy_perform(curl);
       if (res != CURLE_OK)

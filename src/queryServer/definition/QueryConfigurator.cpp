@@ -4,6 +4,8 @@
 #include <grid-files/common/ShowFunction.h>
 #include <macgyver/TimeParser.h>
 #include <ctime>
+#include <fmt/format.h>
+#include <string>
 
 
 #define FUNCTION_TRACE FUNCTION_TRACE_OFF
@@ -53,10 +55,10 @@ time_t localTime(const std::string& timeStr,const char *timezoneStr)
 
 time_t utcTimeRoundTrip(time_t tim)
 {
-  char tmp[1000];
+  std::string tmp;
   struct tm tt{};
   gmtime_r(&tim,&tt);
-  sprintf(tmp,"%04d%02d%02dT%02d%02d%02d",tt.tm_year + 1900,tt.tm_mon + 1,tt.tm_mday,tt.tm_hour,tt.tm_min,tt.tm_sec);
+  tmp = fmt::format("{:04d}{:02d}{:02d}T{:02d}{:02d}{:02d}",tt.tm_year + 1900,tt.tm_mon + 1,tt.tm_mday,tt.tm_hour,tt.tm_min,tt.tm_sec);
   return utcTimeToTimeT(tmp);
 }
 
@@ -66,12 +68,12 @@ time_t utcTimeRoundTrip(time_t tim)
 
 void addHourList(const char *hourStr,std::set<std::string>& timeList)
 {
-  char tmp[1000];
+  std::string tmp;
   std::vector<std::string> partList;
   splitString(hourStr,',',partList);
   for (auto& it : partList)
   {
-    sprintf(tmp,"%02d00",toInt32(it.c_str()));
+    tmp = fmt::format("{:02d}00",toInt32(it.c_str()));
     timeList.insert(tmp);
   }
 }
@@ -130,11 +132,11 @@ void addForecastTimeList(Query& query,const char *timeListStr,const char *timezo
 
 time_t alignToTimestep(time_t startTime,int timestep)
 {
-  char tmp[1000];
+  std::string tmp;
   struct tm tt{};
   gmtime_r(&startTime,&tt);
 
-  sprintf(tmp,"%04d%02d%02dT000000",tt.tm_year + 1900,tt.tm_mon + 1,tt.tm_mday);
+  tmp = fmt::format("{:04d}{:02d}{:02d}T000000",tt.tm_year + 1900,tt.tm_mon + 1,tt.tm_mday);
   time_t dayStartTime = localTimeToTimeT(tmp,"UTC");
 
   long diff = startTime - dayStartTime;
@@ -151,7 +153,7 @@ time_t alignToTimestep(time_t startTime,int timestep)
 
 void addTimeSteps(Query& query,time_t startTime,long timesteps,int timestep,int startStep,const std::set<std::string>& timeList)
 {
-  char tmp[1000];
+  std::string tmp;
   time_t s = startTime;
   for (int t=0; t<timesteps; t++)
   {
@@ -160,10 +162,10 @@ void addTimeSteps(Query& query,time_t startTime,long timesteps,int timestep,int 
       struct tm tt{};
       gmtime_r(&s,&tt);
 
-      sprintf(tmp,"%02d%02d",tt.tm_hour,tt.tm_min);
+      tmp = fmt::format("{:02d}{:02d}",tt.tm_hour,tt.tm_min);
       if (timeList.empty()  ||  timeList.find(tmp) != timeList.end())
       {
-        sprintf(tmp,"%04d%02d%02dT%02d%02d%02d",tt.tm_year + 1900,tt.tm_mon + 1,tt.tm_mday,tt.tm_hour,tt.tm_min,tt.tm_sec);
+        tmp = fmt::format("{:04d}{:02d}{:02d}T{:02d}{:02d}{:02d}",tt.tm_year + 1900,tt.tm_mon + 1,tt.tm_mday,tt.tm_hour,tt.tm_min,tt.tm_sec);
         query.mForecastTimeList.insert(utcTimeToTimeT(tmp));
       }
     }

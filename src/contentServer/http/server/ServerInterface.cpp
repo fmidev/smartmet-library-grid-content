@@ -30,6 +30,7 @@
 #include "../../definition/ServiceResults.h"
 #include "../common/RequestMessage.h"
 #include "../common/ResponseMessage.h"
+#include <fmt/format.h>
 
 
 #define FUNCTION_TRACE FUNCTION_TRACE_OFF
@@ -2838,8 +2839,8 @@ void ServerInterface::addFileInfoListWithContent(T::RequestMessage& request,T::R
       return;
     }
 
-    char msg[300];
-    char tmp[200];
+    std::string msg;
+    std::string tmp;
 
     std::vector<T::FileAndContent> fileAndContentList;
 
@@ -2847,22 +2848,22 @@ void ServerInterface::addFileInfoListWithContent(T::RequestMessage& request,T::R
     {
       T::FileAndContent fc;
 
-      sprintf(tmp,"fileInfo.%u",f);
+      tmp = fmt::format("fileInfo.{:d}",f);
       std::string csv;
-      if (!request.getLineByKey(tmp,csv))
+      if (!request.getLineByKey(tmp.c_str(),csv))
       {
         response.addLine("result",Result::MISSING_PARAMETER);
-        sprintf(msg,"Missing parameter: %s",tmp);
+        msg = fmt::format("Missing parameter: {}",tmp);
         response.addLine("resultString",msg);
         return;
       }
 
       fc.mFileInfo.setCsv(csv.c_str());
 
-      sprintf(tmp,"contentInfo.%u",f);
+      tmp = fmt::format("contentInfo.{:d}",f);
 
       string_vec csvLines;
-      request.getLinesByKey(tmp,csvLines);
+      request.getLinesByKey(tmp.c_str(),csvLines);
 
       uint len = csvLines.size();
       for (uint t=0; t<len; t++)
@@ -2882,16 +2883,16 @@ void ServerInterface::addFileInfoListWithContent(T::RequestMessage& request,T::R
       response.addLine("length",length);
       for (uint f=0; f<length; f++)
       {
-        sprintf(tmp,"fileInfo.%u",f);
-        response.addLine(tmp,fileAndContentList[f].mFileInfo.getCsv());
+        tmp = fmt::format("fileInfo.{:d}",f);
+        response.addLine(tmp.c_str(),fileAndContentList[f].mFileInfo.getCsv());
 
-        sprintf(tmp,"contentInfo.%u",f);
+        tmp = fmt::format("contentInfo.{:d}",f);
 
         uint len = fileAndContentList[f].mContentInfoList.getLength();
         for (uint t=0; t<len; t++)
         {
           T::ContentInfo *info = fileAndContentList[f].mContentInfoList.getContentInfoByIndex(t);
-          response.addLine(tmp,info->getCsv());
+          response.addLine(tmp.c_str(),info->getCsv());
         }
       }
     }
