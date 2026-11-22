@@ -138,7 +138,8 @@ void Function_round::executeFunctionCall9(uint columns,uint rows,std::vector<std
 
     if (inParameters.size() == 1  &&  extParameters.size() == 1)
     {
-      float mp = (Int64 )pow(10,extParameters[0]);
+      // No integer cast: with negative decimals the multiplier is a fraction
+      double mp = pow(10,(int)extParameters[0]);
 
       for (uint s=0; s<sz; s++)
       {
@@ -177,7 +178,8 @@ void Function_round::executeFunctionCall9(uint columns,uint rows,std::vector<std
 
     if (inParameters.size() == 1  &&  extParameters.size() == 1)
     {
-      float mp = (Int64 )pow(10,extParameters[0]);
+      // No integer cast: with negative decimals the multiplier is a fraction
+      double mp = pow(10,(int)extParameters[0]);
 
       for (uint s=0; s<sz; s++)
       {

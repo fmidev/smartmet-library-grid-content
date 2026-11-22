@@ -430,3 +430,26 @@ BOOST_AUTO_TEST_CASE(wind_components_round_trip)
     }
   }
 }
+
+BOOST_AUTO_TEST_CASE(round_grid_with_negative_decimals)
+{
+  // ROUND{x;-2} rounds to hundreds, also for grids
+  Function_round f;
+  const std::vector<double> ext = {-2};
+
+  std::vector<std::vector<double>> grids = {{1234, 1260, M}};
+  std::vector<double> out;
+  f.executeFunctionCall9(3, 1, grids, ext, out);
+  BOOST_TEST_REQUIRE(out.size() == 3U);
+  BOOST_TEST(out[0] == 1200.0);
+  BOOST_TEST(out[1] == 1300.0);
+  BOOST_TEST(out[2] == M);
+
+  std::vector<std::vector<float>> fgrids = {{1234, 1260, static_cast<float>(M)}};
+  std::vector<float> fout;
+  f.executeFunctionCall9(3, 1, fgrids, ext, fout);
+  BOOST_TEST_REQUIRE(fout.size() == 3U);
+  BOOST_TEST(fout[0] == 1200.0F);
+  BOOST_TEST(fout[1] == 1300.0F);
+  BOOST_TEST(fout[2] == static_cast<float>(M));
+}
