@@ -6,6 +6,7 @@
 #include <grid-files/grid/Typedefs.h>
 #include <string>
 #include "contentServer/definition/GenerationInfo.h"
+#include "contentServer/definition/LevelInfo.h"
 
 using namespace SmartMet;
 
@@ -33,4 +34,20 @@ BOOST_AUTO_TEST_CASE(generation_info_from_csv_keeps_the_content_summary)
     BOOST_TEST(copy->mContentEndTime == 1767312000);
     BOOST_TEST(copy->mContentHash == 0xF234567890ABCDEFULL);
   }
+}
+
+BOOST_AUTO_TEST_CASE(level_info_round_trip)
+{
+  T::LevelInfo level;
+  level.mProducerId = 11;
+  level.mFmiParameterName = "T-K";
+  level.mFmiParameterLevelId = 2;
+  level.mParameterLevel = 850;
+
+  T::LevelInfo copy;
+  copy.setCsv(level.getCsv().c_str());
+  BOOST_TEST(copy.mProducerId == 11U);
+  BOOST_TEST(std::string(copy.mFmiParameterName) == "T-K");
+  BOOST_TEST(static_cast<int>(copy.mFmiParameterLevelId) == 2);
+  BOOST_TEST(copy.mParameterLevel == 850);
 }

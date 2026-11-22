@@ -122,8 +122,11 @@ std::string LevelInfo::getCsv() const
   try
   {
     char st[1000];
-    snprintf(st,sizeof(st),"%u;%d;;;%d",
+    // The fields setCsv() reads: producer, parameter name, level id, two unused ones and
+    // the level, followed by an unused one
+    snprintf(st,sizeof(st),"%u;%s;%d;;;%d;",
         mProducerId,
+        mFmiParameterName.c_str(),
         mFmiParameterLevelId,
         mParameterLevel);
 
