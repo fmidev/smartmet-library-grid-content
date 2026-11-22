@@ -177,7 +177,7 @@ void Function_outPrcnt::executeFunctionCall9(uint columns,uint rows,std::vector<
         if (val < min  || val > max)
           count++;
       }
-      if (missing == sz)
+      if (missing == len)  // all members are missing at this grid point
         outParameters.emplace_back(ParamValueMissing);
       else
         outParameters.emplace_back((float)count*100/(float)len);
@@ -225,7 +225,7 @@ void Function_outPrcnt::executeFunctionCall9(uint columns,uint rows,std::vector<
         if (val < min  ||  val > max)
           count++;
       }
-      if (missing == sz)
+      if (missing == len)  // all members are missing at this grid point
         outParameters.emplace_back(ParamValueMissing);
       else
         outParameters.emplace_back((double)count*100/(double)len);

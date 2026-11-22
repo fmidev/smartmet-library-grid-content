@@ -36,6 +36,7 @@
 #include "functions/Function_in.h"
 #include "functions/Function_inCount.h"
 #include "functions/Function_inPrcnt.h"
+#include "functions/Function_outPrcnt.h"
 #include "functions/Function_limit.h"
 #include "functions/Function_lt.h"
 #include "functions/Function_lte.h"
@@ -452,4 +453,50 @@ BOOST_AUTO_TEST_CASE(round_grid_with_negative_decimals)
   BOOST_TEST(fout[0] == 1200.0F);
   BOOST_TEST(fout[1] == 1300.0F);
   BOOST_TEST(fout[2] == static_cast<float>(M));
+}
+
+BOOST_AUTO_TEST_CASE(in_prcnt_grid_with_missing_members)
+{
+  // Two members and three grid points: the percentage of the members inside 0...10.
+  // A point where every member is missing has no percentage.
+  Function_inPrcnt f;
+  const std::vector<double> ext = {0, 10};
+
+  std::vector<std::vector<double>> grids = {{M, 5, 5}, {M, 20, 5}};
+  std::vector<double> out;
+  f.executeFunctionCall9(3, 1, grids, ext, out);
+  BOOST_TEST_REQUIRE(out.size() == 3U);
+  BOOST_TEST(out[0] == M);
+  BOOST_TEST(out[1] == 50.0);
+  BOOST_TEST(out[2] == 100.0);
+
+  // With as many grid points as members the count of missing members must not be
+  // compared with the grid size
+  std::vector<std::vector<double>> grids2 = {{M, 5}, {M, 20}};
+  std::vector<double> out2;
+  f.executeFunctionCall9(2, 1, grids2, ext, out2);
+  BOOST_TEST_REQUIRE(out2.size() == 2U);
+  BOOST_TEST(out2[0] == M);
+  BOOST_TEST(out2[1] == 50.0);
+
+  std::vector<std::vector<double>> grids3 = {{5, 5, 5}, {M, M, M}, {M, M, M}, {M, M, M}};
+  std::vector<double> out3;
+  f.executeFunctionCall9(3, 1, grids3, ext, out3);
+  BOOST_TEST_REQUIRE(out3.size() == 3U);
+  BOOST_TEST(out3[0] == 25.0);
+}
+
+BOOST_AUTO_TEST_CASE(out_prcnt_grid_with_missing_members)
+{
+  // As above for the percentage of the members outside 0...10
+  Function_outPrcnt f;
+  const std::vector<double> ext = {0, 10};
+
+  std::vector<std::vector<double>> grids = {{M, 5, 20}, {M, 20, 20}};
+  std::vector<double> out;
+  f.executeFunctionCall9(3, 1, grids, ext, out);
+  BOOST_TEST_REQUIRE(out.size() == 3U);
+  BOOST_TEST(out[0] == M);
+  BOOST_TEST(out[1] == 50.0);
+  BOOST_TEST(out[2] == 100.0);
 }
