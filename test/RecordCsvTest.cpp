@@ -5,10 +5,26 @@
 #include <boost/test/included/unit_test.hpp>
 #include <grid-files/grid/Typedefs.h>
 #include <string>
+#include "contentServer/definition/FileInfo.h"
 #include "contentServer/definition/GenerationInfo.h"
 #include "contentServer/definition/LevelInfo.h"
 
 using namespace SmartMet;
+
+BOOST_AUTO_TEST_CASE(file_info_keeps_its_storage_id)
+{
+  T::FileInfo file;
+  file.mFileId = 123;
+  file.mName = "/data/file.grib";
+  file.mSourceId = 7;
+  file.mStorageId = 3;
+
+  T::FileInfo copy;
+  copy.setCsv(file.getCsv().c_str());
+  BOOST_TEST(copy.mFileId == 123U);
+  BOOST_TEST(copy.mSourceId == 7U);
+  BOOST_TEST(copy.mStorageId == 3U);
+}
 
 BOOST_AUTO_TEST_CASE(generation_info_from_csv_keeps_the_content_summary)
 {

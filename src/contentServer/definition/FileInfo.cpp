@@ -292,7 +292,7 @@ void FileInfo::setCsv(const char *csv)
       if (c >= 13)
         mStatus = toUInt8(field[13]);
       if (c >= 14)
-        mStorageId = toUInt32(field[7]);
+        mStorageId = toUInt32(field[14]);
     }
   }
   catch (...)
