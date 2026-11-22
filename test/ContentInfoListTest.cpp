@@ -300,3 +300,12 @@ BOOST_DATA_TEST_CASE(mark_and_delete, bdata::make(METHODS), method)
                              { return c.mFileId == records[0].mFileId && c.mGenerationId != 2; });
   BOOST_TEST(byFile == inFile.size());
 }
+
+BOOST_AUTO_TEST_CASE(long_parameter_names_are_stored_in_upper_case)
+{
+  // The name is converted to upper case, whatever its length
+  T::ContentInfo info;
+  const std::string name(300, 't');
+  info.setFmiParameterName(name.c_str());
+  BOOST_TEST(std::string(info.getFmiParameterName()) == std::string(300, 'T'));
+}

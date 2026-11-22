@@ -233,12 +233,12 @@ void ContentInfo::setFmiParameterName(const char *name)
 {
   try
   {
-    uint len = strlen(name);
-    char buf[200];
-    for (uint t=0; t<=len; t++)
-      buf[t] = toupper(name[t]);
+    // No fixed size buffer: the names come from files and requests
+    std::string buf(name);
+    for (auto& ch : buf)
+      ch = toupper(ch);
 
-    mFmiParameterName = stringFactory.create(buf);
+    mFmiParameterName = stringFactory.create(buf.c_str());
   }
   catch (...)
   {
