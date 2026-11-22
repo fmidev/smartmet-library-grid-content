@@ -85,10 +85,11 @@ GenerationInfo::GenerationInfo(const char *csv)
     mSourceId = 0;
     mDeletionTime = 0;
     mModificationTime = 0;
-    setCsv(csv);
+    // The defaults first: the record may contain the content summary
     mContentStartTime = 0;
     mContentEndTime = 0;
     mContentHash = 0;
+    setCsv(csv);
   }
   catch (...)
   {
@@ -258,7 +259,7 @@ void GenerationInfo::setCsv(const char *csv)
       if (c >= 12)
         mContentEndTime = toInt64(field[12]);
       if (c >= 13)
-        mContentHash = toInt64(field[13]);
+        mContentHash = toUInt64(field[13]);  // unsigned: the upper half of the range is valid
       if (c >= 14)
         mStorageId = toUInt64(field[14]);
     }
