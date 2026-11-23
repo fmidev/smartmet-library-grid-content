@@ -28,6 +28,10 @@
 #include "contentServer/cache/CacheImplementation.h"
 #include "contentServer/definition/ServiceResults.h"
 #include "contentServer/memory/MemoryImplementation.h"
+#include "contentServer/merge/MergeImplementation.h"
+#include "../src/contentServer/definition/EventInfo.h"
+#include "../src/contentServer/definition/EventInfoList.h"
+#include "../src/contentServer/definition/GeometryInfo.h"
 #include "../src/contentServer/definition/ContentInfoList.h"
 #include "../src/contentServer/definition/FileInfo.h"
 #include "../src/contentServer/definition/FileInfoList.h"
@@ -84,6 +88,21 @@ class Cache : public CS::CacheImplementation
   }
 
   std::set<T::FileId> cachedFiles() const { return {mCachedFiles.begin(), mCachedFiles.end()}; }
+};
+
+// Merge of several storages whose event processing is driven by the test
+class Merge : public CS::MergeImplementation
+{
+ public:
+  explicit Merge(CS::ContentServer_sptr_vec sources) { init(SESSION, 1, sources); }
+
+  void sync()
+  {
+    processEvents(true);
+    mContentUpdateTime = 0;
+    mContentUpdateRequired = true;
+    updateContent();
+  }
 };
 
 const std::vector<std::pair<T::FmiParamId, std::string>> PARAMS = {
@@ -448,4 +467,91 @@ BOOST_DATA_TEST_CASE(concurrent_updates_and_queries, bdata::make(MODES), swap)
   cache.sync();
   requireSame(storage, cache);
   BOOST_TEST(queries > 0);
+}
+
+BOOST_AUTO_TEST_CASE(merge_maps_the_generation_of_geometry_events)
+{
+  // Two sources with the same raw ids (generation 1, geometry 1008): a geometry event of the
+  // second source must change the second source's record in the merge, not the first one's
+  auto s0 = std::make_shared<Storage>();
+  auto s1 = std::make_shared<Storage>();
+  T::GenerationInfo g[2];
+  T::GeometryInfo geom[2];
+  int n = 0;
+  for (auto &storage : {s0, s1})
+  {
+    T::ProducerInfo p = makeProducer("P");
+    BOOST_TEST_REQUIRE(storage->addProducerInfo(SESSION, p) == 0);
+    g[n] = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+    BOOST_TEST_REQUIRE(storage->addGenerationInfo(SESSION, g[n]) == 0);
+    addFiles(*storage, p.mProducerId, g[n].mGenerationId, "p", 2, PARAMS);
+    geom[n].mProducerId = p.mProducerId;
+    geom[n].mGenerationId = g[n].mGenerationId;
+    geom[n].mGeometryId = 1008;
+    geom[n].mLevelId = 1;
+    geom[n].mSourceId = 100;
+    geom[n].mStatus = T::GeometryInfo::Status::Ready;
+    BOOST_TEST_REQUIRE(storage->addGeometryInfo(SESSION, geom[n]) == 0);
+    n++;
+  }
+  BOOST_TEST_REQUIRE(g[0].mGenerationId == g[1].mGenerationId);
+  const T::GenerationId gen0 = g[0].mGenerationId;
+  const T::GenerationId gen1 = (1ULL << 32) + g[1].mGenerationId;
+
+  Merge merge({s0, s1});
+  merge.sync();
+
+  auto status = [&merge](T::GenerationId generationId)
+  {
+    T::GeometryInfo info;
+    if (merge.getGeometryInfoById(SESSION, generationId, 1008, 1, info) != 0)
+      return -1;
+    BOOST_TEST(info.mGenerationId == generationId);
+    return static_cast<int>(info.mStatus);
+  };
+  auto lastEventGeneration = [&merge]()
+  {
+    T::EventInfo e;
+    BOOST_TEST_REQUIRE(merge.getLastEventInfo(SESSION, 0, e) == 0);
+    return static_cast<T::GenerationId>(e.mId1);
+  };
+  const int ready = T::GeometryInfo::Status::Ready;
+  const int running = T::GeometryInfo::Status::Running;
+  const int disabled = T::GeometryInfo::Status::Disabled;
+
+  BOOST_TEST_REQUIRE(status(gen0) == ready);
+  BOOST_TEST_REQUIRE(status(gen1) == ready);
+  BOOST_TEST_REQUIRE(contentKeys(merge, gen0).size() == 6U);
+  BOOST_TEST_REQUIRE(contentKeys(merge, gen1).size() == 6U);
+
+  // GEOMETRY_STATUS_CHANGED
+  BOOST_TEST_REQUIRE(s1->setGeometryInfoStatusById(SESSION, g[1].mGenerationId, 1008, 1, running) == 0);
+  merge.sync();
+  BOOST_TEST(status(gen0) == ready);
+  BOOST_TEST(status(gen1) == running);
+  BOOST_TEST(lastEventGeneration() == gen1);
+
+  // GEOMETRY_UPDATED
+  geom[1].mStatus = T::GeometryInfo::Status::Disabled;
+  BOOST_TEST_REQUIRE(s1->setGeometryInfo(SESSION, geom[1]) == 0);
+  merge.sync();
+  BOOST_TEST(status(gen0) == ready);
+  BOOST_TEST(status(gen1) == disabled);
+  BOOST_TEST(lastEventGeneration() == gen1);
+
+  // GEOMETRY_DELETED
+  BOOST_TEST_REQUIRE(s1->deleteGeometryInfoById(SESSION, g[1].mGenerationId, 1008, 1) == 0);
+  merge.sync();
+  BOOST_TEST(status(gen0) == ready);
+  BOOST_TEST(status(gen1) == -1);
+  BOOST_TEST(contentKeys(merge, gen0).size() == 6U);
+  BOOST_TEST(lastEventGeneration() == gen1);
+
+  // GEOMETRY_ADDED
+  geom[1].mStatus = T::GeometryInfo::Status::Running;
+  BOOST_TEST_REQUIRE(s1->addGeometryInfo(SESSION, geom[1]) == 0);
+  merge.sync();
+  BOOST_TEST(status(gen0) == ready);
+  BOOST_TEST(status(gen1) == running);
+  BOOST_TEST(lastEventGeneration() == gen1);
 }

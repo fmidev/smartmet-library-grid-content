@@ -5784,7 +5784,8 @@ void MergeImplementation::event_geometryAdded(uint contentStorageIndex,T::EventI
   {
     AutoWriteLock lock(&mModificationLock);
 
-    T::GeometryInfo *info = mGeometryInfoList.getGeometryInfoById(eventInfo.mId1,eventInfo.mId2,eventInfo.mId3);
+    T::GenerationId newGenerationId = getNewGenerationId(contentStorageIndex,eventInfo.mId1);
+    T::GeometryInfo *info = mGeometryInfoList.getGeometryInfoById(newGenerationId,eventInfo.mId2,eventInfo.mId3);
     if (info != nullptr)
       return; // Already in the cache
 
@@ -5797,7 +5798,7 @@ void MergeImplementation::event_geometryAdded(uint contentStorageIndex,T::EventI
       geometryInfo.mStorageId = contentStorageIndex;
       mGeometryInfoList.addGeometryInfo(geometryInfo.duplicate());
 
-      addEvent(eventInfo.mType,eventInfo.mId1,eventInfo.mId2,eventInfo.mId3,eventInfo.mFlags);
+      addEvent(eventInfo.mType,newGenerationId,eventInfo.mId2,eventInfo.mId3,eventInfo.mFlags);
     }
   }
   catch (...)
@@ -5811,17 +5812,18 @@ void MergeImplementation::event_geometryAdded(uint contentStorageIndex,T::EventI
 
 /*! \brief Merge backend: handle a geometry-deleted event from an upstream content storage. */
 
-void MergeImplementation::event_geometryDeleted(uint /*contentStorageIndex*/,T::EventInfo& eventInfo)
+void MergeImplementation::event_geometryDeleted(uint contentStorageIndex,T::EventInfo& eventInfo)
 {
   FUNCTION_TRACE
   try
   {
     AutoWriteLock lock(&mModificationLock);
 
-    mContentDeleteCounter += mContentInfoList.markDeletedByGenerationAndGeometryId(eventInfo.mId1,eventInfo.mId2);
-    mGeometryDeleteCounter += mGeometryInfoList.deleteGeometryInfoById(eventInfo.mId1,eventInfo.mId2,eventInfo.mId3);
+    T::GenerationId newGenerationId = getNewGenerationId(contentStorageIndex,eventInfo.mId1);
+    mContentDeleteCounter += mContentInfoList.markDeletedByGenerationAndGeometryId(newGenerationId,eventInfo.mId2);
+    mGeometryDeleteCounter += mGeometryInfoList.deleteGeometryInfoById(newGenerationId,eventInfo.mId2,eventInfo.mId3);
 
-    addEvent(eventInfo.mType,eventInfo.mId1,eventInfo.mId2,eventInfo.mId3,eventInfo.mFlags);
+    addEvent(eventInfo.mType,newGenerationId,eventInfo.mId2,eventInfo.mId3,eventInfo.mFlags);
   }
   catch (...)
   {
@@ -5834,18 +5836,19 @@ void MergeImplementation::event_geometryDeleted(uint /*contentStorageIndex*/,T::
 
 /*! \brief Merge backend: handle a geometry status change event from an upstream content storage. */
 
-void MergeImplementation::event_geometryStatusChanged(uint /*contentStorageIndex*/,T::EventInfo& eventInfo)
+void MergeImplementation::event_geometryStatusChanged(uint contentStorageIndex,T::EventInfo& eventInfo)
 {
   FUNCTION_TRACE
   try
   {
     {
       AutoWriteLock lock(&mModificationLock);
-      T::GeometryInfo *info = mGeometryInfoList.getGeometryInfoById(eventInfo.mId1,eventInfo.mId2,eventInfo.mId3);
+      T::GenerationId newGenerationId = getNewGenerationId(contentStorageIndex,eventInfo.mId1);
+      T::GeometryInfo *info = mGeometryInfoList.getGeometryInfoById(newGenerationId,eventInfo.mId2,eventInfo.mId3);
       if (info)
       {
         info->mStatus = eventInfo.mFlags;
-        addEvent(eventInfo.mType,eventInfo.mId1,eventInfo.mId2,eventInfo.mId3,eventInfo.mFlags);
+        addEvent(eventInfo.mType,newGenerationId,eventInfo.mId2,eventInfo.mId3,eventInfo.mFlags);
         return;
       }
     }
@@ -5872,7 +5875,8 @@ void MergeImplementation::event_geometryUpdated(uint contentStorageIndex,T::Even
 
     {
       AutoWriteLock lock(&mModificationLock);
-      T::GeometryInfo *info = mGeometryInfoList.getGeometryInfoById(eventInfo.mId1,eventInfo.mId2,eventInfo.mId3);
+      T::GenerationId newGenerationId = getNewGenerationId(contentStorageIndex,eventInfo.mId1);
+      T::GeometryInfo *info = mGeometryInfoList.getGeometryInfoById(newGenerationId,eventInfo.mId2,eventInfo.mId3);
       if (info)
       {
         geometryInfo.mGenerationId = getNewGenerationId(contentStorageIndex,geometryInfo.mGenerationId);
@@ -5880,7 +5884,7 @@ void MergeImplementation::event_geometryUpdated(uint contentStorageIndex,T::Even
         geometryInfo.mSourceId = getNewSourceId(contentStorageIndex,geometryInfo.mSourceId);
         geometryInfo.mStorageId = contentStorageIndex;
         *info = geometryInfo;
-        addEvent(eventInfo.mType,eventInfo.mId1,eventInfo.mId2,eventInfo.mId3,eventInfo.mFlags);
+        addEvent(eventInfo.mType,newGenerationId,eventInfo.mId2,eventInfo.mId3,eventInfo.mFlags);
         return;
       }
     }
