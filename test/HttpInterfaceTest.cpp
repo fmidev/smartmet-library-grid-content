@@ -1,0 +1,137 @@
+// Tests for the HTTP interface of the content server: the client (HTTP::ClientImplementation)
+// and the request dispatcher of the server (HTTP::ServerInterface).
+//
+// No network is used: the requests of the client are given straight to the dispatcher, which
+// has an in-memory content server behind it, and the response lines are fed back to the client
+// character by character as they would arrive from the transport.
+
+#define BOOST_TEST_MODULE HttpInterfaceTest
+#include <boost/test/included/unit_test.hpp>
+#include <grid-files/grid/Typedefs.h>
+#include <set>
+#include <string>
+#include <vector>
+#include "TestCommon.h"
+#include "ContentFixtures.h"
+#include "contentServer/definition/ServiceResults.h"
+#include "contentServer/http/client/ClientImplementation.h"
+#include "contentServer/http/common/RequestMessage.h"
+#include "contentServer/http/common/ResponseMessage.h"
+#include "contentServer/http/server/ServerInterface.h"
+#include "contentServer/memory/MemoryImplementation.h"
+
+using namespace SmartMet;
+using namespace GridTest;
+namespace CS = ContentServer;
+
+namespace
+{
+class LoopClient : public CS::HTTP::ClientImplementation
+{
+ public:
+  explicit LoopClient(CS::ServiceInterface &service) { itsServer.init(&service, true, true); }
+
+ protected:
+  void sendRequest(T::RequestMessage &request, T::ResponseMessage &response) override
+  {
+    T::ResponseMessage sent;
+    itsServer.processRequest(request, sent);
+    for (uint i = 0; i < sent.getLineCount(); i++)
+    {
+      for (char ch : sent.getLineByIndex(i))
+        response.addChar(ch);
+      response.addChar('\n');
+    }
+    response.addChar('\0');
+  }
+
+ private:
+  CS::HTTP::ServerInterface itsServer;
+};
+
+// A memory content server with one producer, one generation and three files of three
+// parameters each, and a client talking to it
+
+struct World
+{
+  CS::MemoryImplementation storage;
+  LoopClient client{storage};
+  T::ProducerInfo producer;
+  T::GenerationInfo generation;
+  std::vector<T::FileId> files;
+
+  World()
+  {
+    storage.init(false, false, false, true, "/nonexistent", 0);
+    producer = makeProducer("P");
+    BOOST_TEST_REQUIRE(storage.addProducerInfo(SESSION, producer) == 0);
+    generation = makeGeneration(producer.mProducerId, "P:1", BASE_TIME);
+    BOOST_TEST_REQUIRE(storage.addGenerationInfo(SESSION, generation) == 0);
+    files = addFiles(storage,
+                     producer.mProducerId,
+                     generation.mGenerationId,
+                     "p",
+                     3,
+                     {{153, "T-K"}, {139, "P-PA"}, {163, "RH-PRCNT"}});
+  }
+};
+}  // namespace
+
+BOOST_AUTO_TEST_CASE(basic_requests)
+{
+  World w;
+  BOOST_TEST(producerCount(w.client) == 1U);
+  BOOST_TEST(generationCount(w.client) == 1U);
+  BOOST_TEST(fileCount(w.client) == 3U);
+  BOOST_TEST(contentCount(w.client) == 9U);
+
+  T::ProducerInfo p;
+  BOOST_TEST_REQUIRE(w.client.getProducerInfoByName(SESSION, "P", p) == 0);
+  BOOST_TEST(p.mProducerId == w.producer.mProducerId);
+  BOOST_TEST(p.mTitle == w.producer.mTitle);
+}
+
+BOOST_AUTO_TEST_CASE(methods_of_the_client_are_known_to_the_server)
+{
+  // The server must recognize these methods, which the client sends
+  World w;
+
+  T::ProducerInfo p = w.producer;
+  p.mTitle = "new title";
+  BOOST_TEST(w.client.setProducerInfo(SESSION, p) == 0);
+  T::ProducerInfo p2;
+  BOOST_TEST_REQUIRE(w.storage.getProducerInfoById(SESSION, p.mProducerId, p2) == 0);
+  BOOST_TEST(p2.mTitle == "new title");
+
+  T::GenerationInfo g = w.generation;
+  g.mDescription = "new description";
+  BOOST_TEST(w.client.setGenerationInfo(SESSION, g) == 0);
+  T::GenerationInfo g2;
+  BOOST_TEST_REQUIRE(w.storage.getGenerationInfoById(SESSION, g.mGenerationId, g2) == 0);
+  BOOST_TEST(g2.mDescription == "new description");
+
+  T::FileInfo f;
+  BOOST_TEST_REQUIRE(w.storage.getFileInfoById(SESSION, w.files[0], f) == 0);
+  f.mSourceId = 555;
+  BOOST_TEST(w.client.setFileInfo(SESSION, f) == 0);
+  T::FileInfo f2;
+  BOOST_TEST_REQUIRE(w.storage.getFileInfoById(SESSION, w.files[0], f2) == 0);
+  BOOST_TEST(f2.mSourceId == 555U);
+
+  T::ContentInfo c;
+  BOOST_TEST_REQUIRE(w.storage.getContentInfo(SESSION, w.files[0], 1, c) == 0);
+  c.mParameterLevel = 850;
+  BOOST_TEST(w.client.setContentInfo(SESSION, c) == 0);
+
+  time_t start = 0;
+  time_t end = 0;
+  BOOST_TEST(w.client.getContentTimeRangeByProducerAndGenerationId(
+                 SESSION, w.producer.mProducerId, w.generation.mGenerationId, start, end) == 0);
+  BOOST_TEST(start == BASE_TIME);
+  BOOST_TEST(end == BASE_TIME + 2 * 3600);
+
+  BOOST_TEST(w.client.deleteFileInfoListByGenerationIdAndForecastTime(
+                 SESSION, w.generation.mGenerationId, 1008, 1, -1, std::string("20260101T020000")) == 0);
+  BOOST_TEST(fileCount(w.storage) == 2U);
+  BOOST_TEST(contentCount(w.storage) == 6U);
+}
