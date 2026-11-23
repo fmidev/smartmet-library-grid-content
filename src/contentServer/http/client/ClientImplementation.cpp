@@ -4650,10 +4650,9 @@ int ClientImplementation::_getHashByProducerId(T::SessionId sessionId,T::Produce
     sendRequest(request,response);
 
     int result = response.getLineValueByKey("result");
+    hash = 0;
     if (result == Result::OK)
-      hash = response.getLineInt64ValueByKey("hash");
-    else
-      hash = 0;
+      response.getLineByKey("hash",hash);
 
     return result;
   }

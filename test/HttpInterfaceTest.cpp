@@ -242,3 +242,25 @@ BOOST_AUTO_TEST_CASE(content_record_by_file_id_and_message_index)
   BOOST_TEST(content.mFmiParameterId == 163U);
   BOOST_TEST(content.getCsv() == expected.getCsv());
 }
+
+BOOST_AUTO_TEST_CASE(producer_hash_is_unsigned)
+{
+  // A hash with its highest bit set
+  class Storage : public CS::MemoryImplementation
+  {
+   protected:
+    int _getHashByProducerId(T::SessionId, T::ProducerId, UInt64 &hash) override
+    {
+      hash = 0xF234567890ABCDEFULL;
+      return 0;
+    }
+  };
+
+  Storage storage;
+  storage.init(false, false, false, true, "/nonexistent", 0);
+  LoopClient client(storage);
+
+  UInt64 hash = 0;
+  BOOST_TEST(client.getHashByProducerId(SESSION, 1, hash) == 0);
+  BOOST_TEST(hash == 0xF234567890ABCDEFULL);
+}
