@@ -447,7 +447,7 @@ int ServiceImplementation::_getUserAttributes(T::SessionId /*sessionId*/,uint us
 
 /*! \brief Protected hook: get user info. */
 
-int ServiceImplementation::_getUserInfo(T::SessionId /*sessionId*/,uint /*userId*/,UserInfo& userInfo)
+int ServiceImplementation::_getUserInfo(T::SessionId /*sessionId*/,uint userId,UserInfo& userInfo)
 {
   FUNCTION_TRACE
   try
@@ -455,7 +455,7 @@ int ServiceImplementation::_getUserInfo(T::SessionId /*sessionId*/,uint /*userId
     update();
 
     AutoReadLock readLock(&mModificationLock);
-    auto user = mUsers.find(userInfo.getUserId());
+    auto user = mUsers.find(userId);
     if (user == mUsers.end())
       return Result::DATA_NOT_FOUND;
 
