@@ -668,14 +668,13 @@ int ServiceInterface::_getParameterValuesByPointAndTimeList(T::SessionId session
   {
     T::AttributeList attributeList;
 
-    char tmp[10000];
-    char *p = tmp;
+    std::string tmp;
     for (auto& time : times)
     {
-      if (p != tmp)
-        p += sprintf(p,",");
+      if (!tmp.empty())
+        tmp += ",";
 
-      p += sprintf(p,"%s",time.c_str());
+      tmp += time;
     }
 
     attributeList.addAttribute("timelist",tmp);

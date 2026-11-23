@@ -514,6 +514,36 @@ BOOST_FIXTURE_TEST_CASE(valid_selects_the_first_parameter_with_data, Fixture)
       });
 }
 
+BOOST_FIXTURE_TEST_CASE(point_values_of_a_long_time_list, Fixture)
+{
+  // The time list was formatted into a buffer of 10000 bytes, which 626 times overflowed
+  withFmiErrors(
+      [&]
+      {
+        std::vector<std::string> times;
+        for (int i = 0; i < 1000; i++)
+          times.push_back(i % 2 == 0 ? "20080805T060000" : "20080805T070000");
+
+        T::ParamValue_vec values;
+        int ret = world->queryServer.getParameterValuesByPointAndTimeList(
+            0,
+            PRODUCER,
+            "Temperature",
+            T::CoordinateTypeValue::LATLON_COORDINATES,
+            LON1,
+            LAT1,
+            times,
+            T::AreaInterpolationMethod::Linear,
+            T::TimeInterpolationMethod::Linear,
+            T::LevelInterpolationMethod::Linear,
+            values);
+        BOOST_TEST_REQUIRE(ret == 0);
+        BOOST_TEST_REQUIRE(values.size() == 2U);
+        BOOST_TEST(close(values[0], query("Temperature", "20080805T060000", LAT1, LON1)));
+        BOOST_TEST(close(values[1], query("Temperature", "20080805T070000", LAT1, LON1)));
+      });
+}
+
 
 BOOST_AUTO_TEST_CASE(forecast_without_a_type_is_the_control_forecast)
 {
