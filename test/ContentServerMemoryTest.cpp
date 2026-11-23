@@ -636,3 +636,38 @@ BOOST_AUTO_TEST_CASE(automatic_producer_id_skips_explicit_ids)
   BOOST_TEST_REQUIRE(cs->getProducerInfoById(SESSION, a.mProducerId, info) == 0);
   BOOST_TEST(info.mName == "A");
 }
+
+BOOST_AUTO_TEST_CASE(producers_by_parameter)
+{
+  // The producers that have content for a parameter, on any level type
+  auto cs = newServer();
+  T::ProducerInfo p = makeProducer("P");
+  BOOST_TEST_REQUIRE(cs->addProducerInfo(SESSION, p) == 0);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  BOOST_TEST_REQUIRE(cs->addGenerationInfo(SESSION, g) == 0);
+  addFiles(*cs, p.mProducerId, g.mGenerationId, "p", 2, PARAMS);
+
+  T::ProducerInfo q = makeProducer("Q");
+  BOOST_TEST_REQUIRE(cs->addProducerInfo(SESSION, q) == 0);
+  T::GenerationInfo g2 = makeGeneration(q.mProducerId, "Q:1", BASE_TIME);
+  BOOST_TEST_REQUIRE(cs->addGenerationInfo(SESSION, g2) == 0);
+  addFiles(*cs, q.mProducerId, g2.mGenerationId, "q", 2, {{139, "P-PA"}});
+
+  withFmiErrors(
+      [&]
+      {
+        T::ProducerInfoList list;
+        BOOST_TEST_REQUIRE(
+            cs->getProducerInfoListByParameter(SESSION, T::ParamKeyTypeValue::FMI_ID, "153", list) == 0);
+        BOOST_TEST_REQUIRE(list.getLength() == 1U);
+        BOOST_TEST(list.getProducerInfoByIndex(0)->mName == "P");
+
+        BOOST_TEST_REQUIRE(
+            cs->getProducerInfoListByParameter(SESSION, T::ParamKeyTypeValue::FMI_ID, "139", list) == 0);
+        BOOST_TEST(list.getLength() == 2U);
+
+        BOOST_TEST_REQUIRE(
+            cs->getProducerInfoListByParameter(SESSION, T::ParamKeyTypeValue::FMI_ID, "999", list) == 0);
+        BOOST_TEST(list.getLength() == 0U);
+      });
+}

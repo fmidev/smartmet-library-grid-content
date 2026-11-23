@@ -845,8 +845,8 @@ int MemoryImplementation::_getProducerInfoListByParameter(T::SessionId sessionId
 
     T::ContentInfoList contentInfoList;
 
-    std::string startTime = "19000101T00000";
-    std::string endTime = "23000101T00000";
+    time_t startTime = 0;
+    time_t endTime = 0xFFFFFFFF;
 
     T::FmiParamId fmiId = 0;
 
@@ -892,7 +892,7 @@ int MemoryImplementation::_getProducerInfoListByParameter(T::SessionId sessionId
     else if (fmiId == 0)
       return Result::UNKNOWN_PARAMETER_NAME;
 
-    mContentInfoList[1].getContentInfoListByFmiParameterId(fmiId,0,-1000000000,1000000000,-2,-2,-2,startTime,endTime,0,contentInfoList);
+    mContentInfoList[1].getContentInfoListByFmiParameterId(fmiId,-1,-1000000000,1000000000,-2,-2,-2,startTime,endTime,0,contentInfoList);
 
     std::set<T::ProducerId> producerIdList;
     uint len = contentInfoList.getLength();
