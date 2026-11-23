@@ -770,6 +770,50 @@ BOOST_AUTO_TEST_CASE(level_interpolated_point_values_name_both_messages)
       });
 }
 
+BOOST_AUTO_TEST_CASE(producer_file_lines_with_a_comment_or_without_a_newline)
+{
+  // The last field of a line ends at a comment or at the end of the file too
+  withFmiErrors(
+      []
+      {
+        GridWorld world;
+        world.addProducer(PRODUCER, "20080805T050000", {PAL});
+        world.start("first:1 # comment\n# comment\n\nsecond:2;third:3 # comment\nfourth:4;\nlast:5");
+
+        string_vec producers;
+        BOOST_TEST_REQUIRE(world.queryServer.getProducerList(0, producers) == 0);
+        const string_vec expected = {"FIRST", "SECOND", "FOURTH", "LAST"};
+        BOOST_TEST(producers == expected, boost::test_tools::per_element());
+      });
+}
+
+BOOST_AUTO_TEST_CASE(height_conversion_file_without_a_final_newline)
+{
+  requireFixture(ECP);
+  withFmiErrors(
+      []
+      {
+        GridWorld world;
+        world.addProducer(PRESSURE_PRODUCER, "20080909T000000", {ECP});
+        world.start("", PRESSURE_PRODUCER + ";2;" + PRESSURE_PRODUCER + ";GeopHeight;1.0");
+
+        T::ParamValue value = ParamValueMissing;
+        int ret = world.queryServer.getParameterValueByPointAndTime(0,
+                                                                    PRESSURE_PRODUCER,
+                                                                    "Temperature:" + PRESSURE_PRODUCER + ":5901:2:M2000",
+                                                                    T::CoordinateTypeValue::LATLON_COORDINATES,
+                                                                    LON1,
+                                                                    LAT1,
+                                                                    "20080909T120000",
+                                                                    T::AreaInterpolationMethod::Linear,
+                                                                    T::TimeInterpolationMethod::Linear,
+                                                                    T::LevelInterpolationMethod::Linear,
+                                                                    value);
+        BOOST_TEST_REQUIRE(ret == 0);
+        BOOST_TEST(value != ParamValueMissing);
+      });
+}
+
 
 BOOST_AUTO_TEST_CASE(forecast_without_a_type_is_the_control_forecast)
 {

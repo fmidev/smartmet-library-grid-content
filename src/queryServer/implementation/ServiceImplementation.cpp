@@ -180,6 +180,13 @@ uint splitFields(char* st,char** field)
       p++;
     }
   }
+
+  // A last field without a newline (the last line of the file) is ended like the other fields
+  if (*field[c-1] != '\0' && c < 100)
+  {
+    field[c] = p;
+    c++;
+  }
   return c;
 }
 
@@ -2095,6 +2102,17 @@ uint splitProducerFields(char* st,char** field)
     {
       p++;
     }
+  }
+
+  // A last field ending at a comment or without a newline (the last line of the file) is ended
+  // like the other fields
+  if (*p == '#')
+    *p = '\0';
+
+  if (*field[c-1] != '\0' && c < 100)
+  {
+    field[c] = p;
+    c++;
   }
   return c;
 }
