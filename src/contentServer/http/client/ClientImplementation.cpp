@@ -3271,7 +3271,7 @@ int ClientImplementation::_getContentInfo(T::SessionId sessionId,T::FileId fileI
 
     int result = response.getLineValueByKey("result");
     if (result == Result::OK)
-      contentInfo.setCsv(response.getLineByIndex(1));
+      contentInfo.setCsv(response.getLineByKey("contentInfo"));
 
     return result;
   }

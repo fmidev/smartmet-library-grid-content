@@ -228,3 +228,17 @@ BOOST_AUTO_TEST_CASE(deleting_content_by_file_name)
   BOOST_TEST(contentCount(w.storage) == 6U);
   BOOST_TEST(fileCount(w.storage) == 3U);
 }
+
+BOOST_AUTO_TEST_CASE(content_record_by_file_id_and_message_index)
+{
+  World w;
+  T::ContentInfo expected;
+  BOOST_TEST_REQUIRE(w.storage.getContentInfo(SESSION, w.files[1], 2, expected) == 0);
+
+  T::ContentInfo content;
+  BOOST_TEST(w.client.getContentInfo(SESSION, w.files[1], 2, content) == 0);
+  BOOST_TEST(content.mFileId == w.files[1]);
+  BOOST_TEST(content.mMessageIndex == 2U);
+  BOOST_TEST(content.mFmiParameterId == 163U);
+  BOOST_TEST(content.getCsv() == expected.getCsv());
+}
