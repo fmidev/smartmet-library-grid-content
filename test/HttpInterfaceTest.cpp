@@ -264,3 +264,37 @@ BOOST_AUTO_TEST_CASE(producer_hash_is_unsigned)
   BOOST_TEST(client.getHashByProducerId(SESSION, 1, hash) == 0);
   BOOST_TEST(hash == 0xF234567890ABCDEFULL);
 }
+
+BOOST_AUTO_TEST_CASE(content_searches_by_parameter)
+{
+  // The searches must send the geometry too
+  World w;
+  const std::string start = "20260101T000000";
+  const std::string end = "20260101T100000";
+  const auto type = T::ParamKeyTypeValue::FMI_ID;
+  auto &c = w.client;
+
+  for (T::GeometryId geometry : {1008, 9999})
+  {
+    BOOST_TEST_CONTEXT("geometry " << geometry)
+    {
+      const uint expected = (geometry == 1008 ? 3U : 0U);
+      T::ContentInfoList l1, l2, l3, l4, l5;
+      BOOST_TEST(c.getContentListByParameter(
+                     SESSION, type, "153", 1, 0, 0, -1, -1, geometry, start, end, 0, l1) == 0);
+      BOOST_TEST(l1.getLength() == expected);
+      BOOST_TEST(c.getContentListByParameterAndGenerationId(
+                     SESSION, w.generation.mGenerationId, type, "153", 1, 0, 0, -1, -1, geometry, start, end, 0, l2) == 0);
+      BOOST_TEST(l2.getLength() == expected);
+      BOOST_TEST(c.getContentListByParameterAndGenerationName(
+                     SESSION, w.generation.mName, type, "153", 1, 0, 0, -1, -1, geometry, start, end, 0, l3) == 0);
+      BOOST_TEST(l3.getLength() == expected);
+      BOOST_TEST(c.getContentListByParameterAndProducerId(
+                     SESSION, w.producer.mProducerId, type, "153", 1, 0, 0, -1, -1, geometry, start, end, 0, l4) == 0);
+      BOOST_TEST(l4.getLength() == expected);
+      BOOST_TEST(c.getContentListByParameterAndProducerName(
+                     SESSION, "P", type, "153", 1, 0, 0, -1, -1, geometry, start, end, 0, l5) == 0);
+      BOOST_TEST(l5.getLength() == expected);
+    }
+  }
+}

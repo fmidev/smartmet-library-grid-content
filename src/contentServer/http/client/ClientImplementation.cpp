@@ -3762,7 +3762,7 @@ int ClientImplementation::_getContentListBySourceId(T::SessionId sessionId,T::So
 
 /*! \brief Content Server: Protected hook: get content list by parameter. */
 
-int ClientImplementation::_getContentListByParameter(T::SessionId sessionId,T::ParamKeyType parameterKeyType,std::string parameterKey,T::ParamLevelId parameterLevelId,T::ParamLevel minLevel,T::ParamLevel maxLevel,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId /*geometryId*/,const std::string& startTime,const std::string& endTime,uint requestFlags,T::ContentInfoList& contentInfoList)
+int ClientImplementation::_getContentListByParameter(T::SessionId sessionId,T::ParamKeyType parameterKeyType,std::string parameterKey,T::ParamLevelId parameterLevelId,T::ParamLevel minLevel,T::ParamLevel maxLevel,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId geometryId,const std::string& startTime,const std::string& endTime,uint requestFlags,T::ContentInfoList& contentInfoList)
 {
   try
   {
@@ -3777,6 +3777,7 @@ int ClientImplementation::_getContentListByParameter(T::SessionId sessionId,T::P
     request.addLine("maxLevel",maxLevel);
     request.addLine("forecastType",forecastType);
     request.addLine("forecastNumber",forecastNumber);
+    request.addLine("geometryId",geometryId);
     request.addLine("startTime",startTime);
     request.addLine("endTime",endTime);
     request.addLine("requestFlags",requestFlags);
@@ -3812,7 +3813,7 @@ int ClientImplementation::_getContentListByParameter(T::SessionId sessionId,T::P
 
 /*! \brief Content Server: Protected hook: get content list by parameter and generation id. */
 
-int ClientImplementation::_getContentListByParameterAndGenerationId(T::SessionId sessionId,T::GenerationId generationId,T::ParamKeyType parameterKeyType,std::string parameterKey,T::ParamLevelId parameterLevelId,T::ParamLevel minLevel,T::ParamLevel maxLevel,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId /*geometryId*/,const std::string& startTime,const std::string& endTime,uint requestFlags,T::ContentInfoList& contentInfoList)
+int ClientImplementation::_getContentListByParameterAndGenerationId(T::SessionId sessionId,T::GenerationId generationId,T::ParamKeyType parameterKeyType,std::string parameterKey,T::ParamLevelId parameterLevelId,T::ParamLevel minLevel,T::ParamLevel maxLevel,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId geometryId,const std::string& startTime,const std::string& endTime,uint requestFlags,T::ContentInfoList& contentInfoList)
 {
   try
   {
@@ -3828,6 +3829,7 @@ int ClientImplementation::_getContentListByParameterAndGenerationId(T::SessionId
     request.addLine("maxLevel",maxLevel);
     request.addLine("forecastType",forecastType);
     request.addLine("forecastNumber",forecastNumber);
+    request.addLine("geometryId",geometryId);
     request.addLine("startTime",startTime);
     request.addLine("endTime",endTime);
     request.addLine("requestFlags",requestFlags);
@@ -3863,7 +3865,7 @@ int ClientImplementation::_getContentListByParameterAndGenerationId(T::SessionId
 
 /*! \brief Content Server: Protected hook: get content list by parameter and generation name. */
 
-int ClientImplementation::_getContentListByParameterAndGenerationName(T::SessionId sessionId,const std::string& generationName,T::ParamKeyType parameterKeyType,std::string parameterKey,T::ParamLevelId parameterLevelId,T::ParamLevel minLevel,T::ParamLevel maxLevel,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId /*geometryId*/,const std::string& startTime,const std::string& endTime,uint requestFlags,T::ContentInfoList& contentInfoList)
+int ClientImplementation::_getContentListByParameterAndGenerationName(T::SessionId sessionId,const std::string& generationName,T::ParamKeyType parameterKeyType,std::string parameterKey,T::ParamLevelId parameterLevelId,T::ParamLevel minLevel,T::ParamLevel maxLevel,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId geometryId,const std::string& startTime,const std::string& endTime,uint requestFlags,T::ContentInfoList& contentInfoList)
 {
   try
   {
@@ -3879,6 +3881,7 @@ int ClientImplementation::_getContentListByParameterAndGenerationName(T::Session
     request.addLine("maxLevel",maxLevel);
     request.addLine("forecastType",forecastType);
     request.addLine("forecastNumber",forecastNumber);
+    request.addLine("geometryId",geometryId);
     request.addLine("startTime",startTime);
     request.addLine("endTime",endTime);
     request.addLine("requestFlags",requestFlags);
@@ -3912,7 +3915,7 @@ int ClientImplementation::_getContentListByParameterAndGenerationName(T::Session
 
 /*! \brief Content Server: Protected hook: get content list by parameter and producer id. */
 
-int ClientImplementation::_getContentListByParameterAndProducerId(T::SessionId sessionId,T::ProducerId producerId,T::ParamKeyType parameterKeyType,std::string parameterKey,T::ParamLevelId parameterLevelId,T::ParamLevel minLevel,T::ParamLevel maxLevel,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId /*geometryId*/,const std::string& startTime,const std::string& endTime,uint requestFlags,T::ContentInfoList& contentInfoList)
+int ClientImplementation::_getContentListByParameterAndProducerId(T::SessionId sessionId,T::ProducerId producerId,T::ParamKeyType parameterKeyType,std::string parameterKey,T::ParamLevelId parameterLevelId,T::ParamLevel minLevel,T::ParamLevel maxLevel,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId geometryId,const std::string& startTime,const std::string& endTime,uint requestFlags,T::ContentInfoList& contentInfoList)
 {
   try
   {
@@ -3928,6 +3931,7 @@ int ClientImplementation::_getContentListByParameterAndProducerId(T::SessionId s
     request.addLine("maxLevel",maxLevel);
     request.addLine("forecastType",forecastType);
     request.addLine("forecastNumber",forecastNumber);
+    request.addLine("geometryId",geometryId);
     request.addLine("startTime",startTime);
     request.addLine("endTime",endTime);
     request.addLine("requestFlags",requestFlags);
@@ -3962,7 +3966,7 @@ int ClientImplementation::_getContentListByParameterAndProducerId(T::SessionId s
 
 /*! \brief Content Server: Protected hook: get content list by parameter and producer name. */
 
-int ClientImplementation::_getContentListByParameterAndProducerName(T::SessionId sessionId,const std::string& producerName,T::ParamKeyType parameterKeyType,std::string parameterKey,T::ParamLevelId parameterLevelId,T::ParamLevel minLevel,T::ParamLevel maxLevel,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId /*geometryId*/,const std::string& startTime,const std::string& endTime,uint requestFlags,T::ContentInfoList& contentInfoList)
+int ClientImplementation::_getContentListByParameterAndProducerName(T::SessionId sessionId,const std::string& producerName,T::ParamKeyType parameterKeyType,std::string parameterKey,T::ParamLevelId parameterLevelId,T::ParamLevel minLevel,T::ParamLevel maxLevel,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId geometryId,const std::string& startTime,const std::string& endTime,uint requestFlags,T::ContentInfoList& contentInfoList)
 {
   try
   {
@@ -3978,6 +3982,7 @@ int ClientImplementation::_getContentListByParameterAndProducerName(T::SessionId
     request.addLine("maxLevel",maxLevel);
     request.addLine("forecastType",forecastType);
     request.addLine("forecastNumber",forecastNumber);
+    request.addLine("geometryId",geometryId);
     request.addLine("startTime",startTime);
     request.addLine("endTime",endTime);
     request.addLine("requestFlags",requestFlags);
