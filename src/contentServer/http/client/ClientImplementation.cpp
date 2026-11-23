@@ -1426,7 +1426,7 @@ int ClientImplementation::_addGeometryInfo(T::SessionId sessionId,T::GeometryInf
 
 /*! \brief Content Server: Protected hook: delete geometry info by id. */
 
-int ClientImplementation::_deleteGeometryInfoById(T::SessionId sessionId,T::GenerationId /*generationId*/,T::GeometryId geometryId,T::ParamLevelId levelId)
+int ClientImplementation::_deleteGeometryInfoById(T::SessionId sessionId,T::GenerationId generationId,T::GeometryId geometryId,T::ParamLevelId levelId)
 {
   try
   {
@@ -1434,6 +1434,7 @@ int ClientImplementation::_deleteGeometryInfoById(T::SessionId sessionId,T::Gene
 
     request.addLine("method","deleteGeometryInfoById");
     request.addLine("sessionId",sessionId);
+    request.addLine("generationId",generationId);
     request.addLine("geometryId",geometryId);
     request.addLine("levelId",levelId);
 
@@ -1543,7 +1544,7 @@ int ClientImplementation::_deleteGeometryInfoListBySourceId(T::SessionId session
 
 /*! \brief Content Server: Protected hook: get geometry info by id. */
 
-int ClientImplementation::_getGeometryInfoById(T::SessionId sessionId,T::GenerationId /*generationId*/,T::GeometryId geometryId,T::ParamLevelId levelId,T::GeometryInfo& geometryInfo)
+int ClientImplementation::_getGeometryInfoById(T::SessionId sessionId,T::GenerationId generationId,T::GeometryId geometryId,T::ParamLevelId levelId,T::GeometryInfo& geometryInfo)
 {
   try
   {
@@ -1551,6 +1552,7 @@ int ClientImplementation::_getGeometryInfoById(T::SessionId sessionId,T::Generat
 
     request.addLine("method","getGeometryInfoById");
     request.addLine("sessionId",sessionId);
+    request.addLine("generationId",generationId);
     request.addLine("geometryId",geometryId);
     request.addLine("levelId",levelId);
 
@@ -1654,7 +1656,7 @@ int ClientImplementation::_getGeometryInfoListByGenerationId(T::SessionId sessio
 
 /*! \brief Content Server: Protected hook: get geometry info list by producer id. */
 
-int ClientImplementation::_getGeometryInfoListByProducerId(T::SessionId sessionId,T::ProducerId /*producerId*/,T::GeometryInfoList& geometryInfoList)
+int ClientImplementation::_getGeometryInfoListByProducerId(T::SessionId sessionId,T::ProducerId producerId,T::GeometryInfoList& geometryInfoList)
 {
   try
   {
@@ -1662,7 +1664,7 @@ int ClientImplementation::_getGeometryInfoListByProducerId(T::SessionId sessionI
 
     request.addLine("method","getGeometryInfoListByProducerId");
     request.addLine("sessionId",sessionId);
-    request.addLine("producerId",sessionId);
+    request.addLine("producerId",producerId);
 
     T::ResponseMessage response;
 

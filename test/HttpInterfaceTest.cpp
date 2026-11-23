@@ -13,6 +13,8 @@
 #include <vector>
 #include "TestCommon.h"
 #include "ContentFixtures.h"
+#include "contentServer/definition/GeometryInfo.h"
+#include "contentServer/definition/GeometryInfoList.h"
 #include "contentServer/definition/ServiceResults.h"
 #include "contentServer/http/client/ClientImplementation.h"
 #include "contentServer/http/common/RequestMessage.h"
@@ -178,4 +180,29 @@ BOOST_AUTO_TEST_CASE(added_geometry_is_returned_to_the_client)
 
   BOOST_TEST(response.getLineValueByKey("result") == 0);
   BOOST_TEST(response.getLineByKey("geometryInfo") == geometry.getCsv());
+}
+
+BOOST_AUTO_TEST_CASE(geometry_requests_of_the_client)
+{
+  World w;
+  T::GeometryInfo geometry;
+  geometry.mProducerId = w.producer.mProducerId;
+  geometry.mGenerationId = w.generation.mGenerationId;
+  geometry.mGeometryId = 1008;
+  geometry.mLevelId = 1;
+  BOOST_TEST_REQUIRE(w.storage.addGeometryInfo(SESSION, geometry) == 0);
+
+  T::GeometryInfo found;
+  BOOST_TEST(w.client.getGeometryInfoById(SESSION, w.generation.mGenerationId, 1008, 1, found) == 0);
+  BOOST_TEST(found.mGeometryId == 1008);
+  BOOST_TEST(found.mGenerationId == w.generation.mGenerationId);
+
+  T::GeometryInfoList list;
+  BOOST_TEST(w.client.getGeometryInfoListByProducerId(SESSION, w.producer.mProducerId, list) == 0);
+  BOOST_TEST(list.getLength() == 1U);
+
+  BOOST_TEST(w.client.deleteGeometryInfoById(SESSION, w.generation.mGenerationId, 1008, 1) == 0);
+  uint count = 1;
+  BOOST_TEST_REQUIRE(w.storage.getGeometryInfoCount(SESSION, count) == 0);
+  BOOST_TEST(count == 0U);
 }
