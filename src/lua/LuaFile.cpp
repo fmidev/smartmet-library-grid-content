@@ -266,14 +266,7 @@ bool LuaFile::checkUpdates()
       }
 
 
-      for (auto& t : mLuaState)
-      {
-        if (t != nullptr)
-        {
-          lua_close((lua_State*)t);
-          t = nullptr;
-        }
-      }
+      // The old states are replaced only if the file can be loaded (see loadFile()).
 
       loadFile();
       mFunctions.clear();
@@ -1574,14 +1567,13 @@ void LuaFile::loadFile()
 {
   try
   {
-    for (auto& t : mLuaState)
-    {
-      if (t != nullptr)
-      {
-        lua_close((lua_State*)t);
-        t = nullptr;
-      }
+    // Loading the file into new states first, so that the current states stay usable
+    // if the loading fails.
 
+    void *newState[NUM_OF_LUA_HANDLES]{};
+
+    for (auto& t : newState)
+    {
       t = luaL_newstate();
       luaL_openlibs((lua_State*)t);
 
@@ -1591,8 +1583,22 @@ void LuaFile::loadFile()
         exception.addParameter("Filename",mFilename);
         exception.addParameter("Lua message",lua_tostring((lua_State*)t, -1));
         lua_pop((lua_State*)t, 1);
+
+        for (auto& n : newState)
+        {
+          if (n != nullptr)
+            lua_close((lua_State*)n);
+        }
         throw exception;
       }
+    }
+
+    for (uint t=0; t<NUM_OF_LUA_HANDLES; t++)
+    {
+      if (mLuaState[t] != nullptr)
+        lua_close((lua_State*)mLuaState[t]);
+
+      mLuaState[t] = newState[t];
     }
 
     mLastModified = getFileModificationTime(mFilename.c_str());
