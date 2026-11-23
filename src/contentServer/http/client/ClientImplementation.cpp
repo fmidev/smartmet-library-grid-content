@@ -3080,7 +3080,7 @@ int ClientImplementation::_deleteContentListByFileName(T::SessionId sessionId,co
   {
     T::RequestMessage request;
 
-    request.addLine("method","deleteContentListByFileId");
+    request.addLine("method","deleteContentListByFileName");
     request.addLine("sessionId",sessionId);
     request.addLine("filename",filename);
 

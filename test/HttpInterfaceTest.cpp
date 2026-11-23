@@ -220,3 +220,11 @@ BOOST_AUTO_TEST_CASE(last_generation_by_status)
                  SESSION, "P", T::GenerationInfo::Status::Ready, byName) == 0);
   BOOST_TEST(byName.mGenerationId == w.generation.mGenerationId);
 }
+
+BOOST_AUTO_TEST_CASE(deleting_content_by_file_name)
+{
+  World w;
+  BOOST_TEST(w.client.deleteContentListByFileName(SESSION, "p_001.grib") == 0);
+  BOOST_TEST(contentCount(w.storage) == 6U);
+  BOOST_TEST(fileCount(w.storage) == 3U);
+}
