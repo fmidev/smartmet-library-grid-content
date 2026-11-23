@@ -376,6 +376,66 @@ BOOST_AUTO_TEST_CASE(batch_additions_report_every_new_file)
   BOOST_TEST(contentCount(cs) == 24U + 3U - 3U + 1U);
 }
 
+BOOST_AUTO_TEST_CASE(batch_additions_do_not_keep_the_records_of_the_caller)
+{
+  // The server must store its own copies of the records of a batch: the caller may change or
+  // destroy the batch after the call
+  World w;
+  auto &cs = *w.cs;
+
+  {
+    std::vector<T::FileAndContent> batch(3);
+    for (int i = 0; i < 3; i++)
+    {
+      batch[i].mFileInfo = makeFile(w.producer, w.gen2, fmt::format("batch_{}.grib", i));
+      batch[i].mContentInfoList.addContentInfo(
+          makeContent(153, "T-K", 1, 0, BASE_TIME + 3600 * (10 + i), 0));
+    }
+    BOOST_TEST_REQUIRE(cs.addFileInfoListWithContent(SESSION, 0, batch) == 0);
+
+    for (auto &ff : batch)
+    {
+      T::ContentInfo *c = ff.mContentInfoList.getContentInfoByIndex(0);
+      c->mFmiParameterId = 999;
+      c->mFmiParameterLevelId = 99;
+      c->setForecastTime(BASE_TIME - 86400);
+    }
+  }
+
+  // The parameter searches use another list than the searches by file
+  T::ContentInfoList list;
+  BOOST_TEST(cs.getContentListByParameterAndGenerationId(SESSION,
+                                                         w.gen2,
+                                                         T::ParamKeyTypeValue::FMI_ID,
+                                                         "153",
+                                                         1,
+                                                         0,
+                                                         0,
+                                                         -1,
+                                                         -1,
+                                                         -1,
+                                                         BASE_TIME + 10 * 3600,
+                                                         BASE_TIME + 12 * 3600,
+                                                         0,
+                                                         list) == 0);
+  BOOST_TEST_REQUIRE(list.getLength() == 3U);
+  for (uint i = 0; i < 3; i++)
+  {
+    const T::ContentInfo *c = list.getContentInfoByIndex(i);
+    BOOST_TEST(c->mFmiParameterId == 153U);
+    BOOST_TEST(c->mForecastTimeUTC == BASE_TIME + 3600 * (10 + i));
+  }
+
+  // A change to a file of the batch is seen also when the file is searched by its name
+  T::FileInfo file;
+  BOOST_TEST_REQUIRE(cs.getFileInfoByName(SESSION, "batch_1.grib", file) == 0);
+  file.mSourceId = 555;
+  BOOST_TEST_REQUIRE(cs.setFileInfo(SESSION, file) == 0);
+  T::FileInfo byName;
+  BOOST_TEST_REQUIRE(cs.getFileInfoByName(SESSION, "batch_1.grib", byName) == 0);
+  BOOST_TEST(byName.mSourceId == 555U);
+}
+
 BOOST_AUTO_TEST_CASE(content_directory_round_trip)
 {
   // A content server saving its content to a directory, and another one loading it (the

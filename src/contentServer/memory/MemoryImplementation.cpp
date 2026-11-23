@@ -90,8 +90,9 @@ void collectFileContents(T::FileAndContent& ff,bool existingFile,uint requestFla
       info->mFlags = info->mFlags;
 
 
+      // The caller owns the records of the batch, so the database gets its own copies.
       //mContentInfoList[0].addContentInfo(cInfo);
-      tmpContentList.addContentInfo(info);
+      tmpContentList.addContentInfo(info->duplicate());
 
       if (existingFile  &&  (requestFlags & 0x00000001) == 0)
         tmpEventList.addEventInfo(new T::EventInfo(0,0,EventType::CONTENT_ADDED,info->mFileId,info->mMessageIndex,0,0,""));
@@ -2595,14 +2596,24 @@ int MemoryImplementation::_addFileInfoListWithContent(T::SessionId sessionId,uin
     {
       T::ProducerInfo *producerInfo = mProducerInfoList.getProducerInfoById(ff.mFileInfo.mProducerId);
       if (producerInfo == nullptr)
+      {
+        tmpFileList.setReleaseObjects(true);
+        tmpContentList.setReleaseObjects(true);
         return Result::UNKNOWN_PRODUCER_ID;
+      }
 
       T::GenerationInfo* generationInfo = mGenerationInfoList.getGenerationInfoById(ff.mFileInfo.mGenerationId);
       if (generationInfo == nullptr)
+      {
+        tmpFileList.setReleaseObjects(true);
+        tmpContentList.setReleaseObjects(true);
         return Result::UNKNOWN_GENERATION_ID;
+      }
 
       if (producerInfo->mProducerId != generationInfo->mProducerId)
       {
+        tmpFileList.setReleaseObjects(true);
+        tmpContentList.setReleaseObjects(true);
         return Result::PRODUCER_AND_GENERATION_DO_NOT_MATCH;
       }
 
@@ -2638,12 +2649,22 @@ int MemoryImplementation::_addFileInfoListWithContent(T::SessionId sessionId,uin
         mContentInfoList[t].deleteMarkedContent();
     }
 
+    // The temporary lists contain new objects, which the owning lists (mFileInfoList and
+    // mContentInfoList[0]) must take as they are (i.e. without duplicating them), because
+    // the other lists point to the same objects.
+
+    mFileInfoList.setReleaseObjects(false);
     mFileInfoList.addFileInfoList(tmpFileList);
+    mFileInfoList.setReleaseObjects(true);
     mFileInfoListByName.addFileInfoList(tmpFileList);
 
-    for (auto& t : mContentInfoList)
+    mContentInfoList[0].setReleaseObjects(false);
+    mContentInfoList[0].addContentInfoList(tmpContentList);
+    mContentInfoList[0].setReleaseObjects(true);
+
+    for (int t=1; t<CONTENT_LIST_COUNT; t++)
     {
-      t.addContentInfoList(tmpContentList);
+      mContentInfoList[t].addContentInfoList(tmpContentList);
     }
 
     auto *it = tmpEventList.getFirstEvent();
