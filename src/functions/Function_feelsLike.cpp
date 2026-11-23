@@ -236,9 +236,18 @@ void Function_feelsLike::executeFunctionCall9(uint /*columns*/,uint /*rows*/,std
     for (uint t=0; t<len; t++)
     {
       double wind = inParameters[0][t];
-      double rh = inParameters[1][t];
-      double temp = inParameters[2][t];
-      double rad = inParameters[3][t];
+      double rh = ParamValueMissing;
+      double temp = ParamValueMissing;
+      double rad = ParamValueMissing;
+
+      if (t < inParameters[1].size())
+        rh = inParameters[1][t];
+
+      if (t < inParameters[2].size())
+        temp = inParameters[2][t];
+
+      if (t < inParameters[3].size())
+        rad = inParameters[3][t];
 
       outParameters.emplace_back(feelsLike(wind,rh,temp,rad));
     }
@@ -267,9 +276,18 @@ void Function_feelsLike::executeFunctionCall9(uint /*columns*/,uint /*rows*/,std
     for (uint t=0; t<len; t++)
     {
       double wind = inParameters[0][t];
-      double rh = inParameters[1][t];
-      double temp = inParameters[2][t];
-      double rad = inParameters[3][t];
+      double rh = ParamValueMissing;
+      double temp = ParamValueMissing;
+      double rad = ParamValueMissing;
+
+      if (t < inParameters[1].size())
+        rh = inParameters[1][t];
+
+      if (t < inParameters[2].size())
+        temp = inParameters[2][t];
+
+      if (t < inParameters[3].size())
+        rad = inParameters[3][t];
 
       outParameters.emplace_back(feelsLike(wind,rh,temp,rad));
     }

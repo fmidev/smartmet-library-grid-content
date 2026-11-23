@@ -29,6 +29,7 @@
 #include "functions/Function_diff.h"
 #include "functions/Function_div.h"
 #include "functions/Function_eq.h"
+#include "functions/Function_feelsLike.h"
 #include "functions/Function_gt.h"
 #include "functions/Function_gte.h"
 #include "functions/Function_hypotenuse.h"
@@ -499,4 +500,42 @@ BOOST_AUTO_TEST_CASE(out_prcnt_grid_with_missing_members)
   BOOST_TEST(out[0] == M);
   BOOST_TEST(out[1] == 50.0);
   BOOST_TEST(out[2] == 100.0);
+}
+
+BOOST_AUTO_TEST_CASE(sub_and_feels_like_grids_with_a_shorter_input)
+{
+  // An input which has no data for a time step is an empty grid: the result is missing,
+  // and the other inputs must not be read past their ends
+  const std::vector<double> ext;
+
+  Function_sub sub;
+  std::vector<std::vector<double>> grids = {{1, 2, 3}, {}};
+  std::vector<double> out;
+  sub.executeFunctionCall9(3, 1, grids, ext, out);
+  BOOST_TEST_REQUIRE(out.size() == 3U);
+  for (auto v : out)
+    BOOST_TEST(v == M);
+
+  std::vector<std::vector<float>> fgrids = {{1, 2, 3}, {}};
+  std::vector<float> fout;
+  sub.executeFunctionCall9(3, 1, fgrids, ext, fout);
+  BOOST_TEST_REQUIRE(fout.size() == 3U);
+  for (auto v : fout)
+    BOOST_TEST(v == static_cast<float>(M));
+
+  // wind, relative humidity, temperature (K), radiation
+  Function_feelsLike feels;
+  std::vector<std::vector<double>> grids4 = {{2, 2}, {}, {280, 280}, {}};
+  std::vector<double> out4;
+  feels.executeFunctionCall9(2, 1, grids4, ext, out4);
+  BOOST_TEST_REQUIRE(out4.size() == 2U);
+  for (auto v : out4)
+    BOOST_TEST(v == M);
+
+  std::vector<std::vector<float>> fgrids4 = {{2, 2}, {50, 50}, {}, {0, 0}};
+  std::vector<float> fout4;
+  feels.executeFunctionCall9(2, 1, fgrids4, ext, fout4);
+  BOOST_TEST_REQUIRE(fout4.size() == 2U);
+  for (auto v : fout4)
+    BOOST_TEST(v == static_cast<float>(M));
 }

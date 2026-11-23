@@ -128,7 +128,9 @@ void Function_sub::executeFunctionCall9(uint /*columns*/,uint /*rows*/,std::vect
       for (uint t=0; t<len; t++)
       {
         double a = inParameters[0][t];
-        double b = inParameters[1][t];
+        double b = ParamValueMissing;
+        if (t < inParameters[1].size())
+          b = inParameters[1][t];
 
         if (a != ParamValueMissing  &&  b != ParamValueMissing)
         {
@@ -189,7 +191,9 @@ void Function_sub::executeFunctionCall9(uint /*columns*/,uint /*rows*/,std::vect
       for (uint t=0; t<len; t++)
       {
         double a = inParameters[0][t];
-        double b = inParameters[1][t];
+        double b = ParamValueMissing;
+        if (t < inParameters[1].size())
+          b = inParameters[1][t];
 
         if (a != ParamValueMissing  &&  b != ParamValueMissing)
         {
