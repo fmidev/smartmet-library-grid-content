@@ -462,11 +462,13 @@ void FileListStorage::getFileInfoList(T::FileId startFileId,int maxRecords,FileI
     {
       mFileLists[idx].getFileInfoListNoClear(startFileId,maxRecords,fileInfoList);
 
+      // The sub-lists append their records until the result has maxRecords records,
+      // so the limit is the same for each of them.
+
       int len = fileInfoList.getLength();
       if (len >= maxRecords)
         return;
 
-      maxRecords -= len;
       idx++;
     }
   }

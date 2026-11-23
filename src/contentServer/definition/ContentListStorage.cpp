@@ -462,16 +462,20 @@ void ContentListStorage::getContentInfoList(T::FileId startFileId,T::MessageInde
 {
   try
   {
+    contentInfoList.clear();
+
+    // The sub-lists append their records until the result has maxRecords records,
+    // so the limit is the same for each of them.
+
     uint idx = getFileStorageIndex(startFileId);
     while (idx < MAX_CONTENT_SOURCES)
     {
-      mContentLists[idx].getContentInfoList(startFileId,startMessageIndex,maxRecords,contentInfoList);
+      mContentLists[idx].getContentInfoListNoClear(startFileId,startMessageIndex,maxRecords,contentInfoList);
 
       int len = contentInfoList.getLength();
       if (len >= maxRecords)
         return;
 
-      maxRecords -= len;
       idx++;
     }
   }
