@@ -6277,10 +6277,12 @@ int CacheImplementation::_updateCachedFiles(T::SessionId sessionId,std::set<T::F
       //
       //   mCachedFiles = fileIdList;
 
-      for (auto it = mCachedFiles.begin(); it != mCachedFiles.end(); ++it)
+      for (auto it = mCachedFiles.begin(); it != mCachedFiles.end(); )
       {
         if (fileIdList.find(*it) == fileIdList.end())
-          mCachedFiles.erase(*it);
+          it = mCachedFiles.erase(it);
+        else
+          ++it;
       }
 
       for (unsigned long it : fileIdList)

@@ -82,6 +82,8 @@ class Cache : public CS::CacheImplementation
     mContentUpdateRequired = true;
     updateContent();
   }
+
+  std::set<T::FileId> cachedFiles() const { return {mCachedFiles.begin(), mCachedFiles.end()}; }
 };
 
 const std::vector<std::pair<T::FmiParamId, std::string>> PARAMS = {
@@ -235,6 +237,28 @@ BOOST_DATA_TEST_CASE(follows_clear, bdata::make(MODES), swap)
   cache.sync();
   requireSame(storage, cache);
   BOOST_TEST(contentCount(cache) == 6U);
+}
+
+BOOST_AUTO_TEST_CASE(cached_file_list_follows_the_data_server)
+{
+  // The data server (session 1) reports the files it has in its local cache; the files it no
+  // longer reports must be dropped from the list
+  Storage storage;
+  Cache cache(storage, true);
+
+  std::set<T::FileId> all;
+  for (T::FileId id = 1; id <= 1000; id++)
+    all.insert(id);
+  BOOST_TEST_REQUIRE(cache.updateCachedFiles(1, all) == 0);
+  BOOST_TEST(cache.cachedFiles().size() == 1000U);
+
+  std::set<T::FileId> some = {3, 500, 1000, 1001};
+  BOOST_TEST_REQUIRE(cache.updateCachedFiles(1, some) == 0);
+  BOOST_TEST(cache.cachedFiles() == some, boost::test_tools::per_element());
+
+  std::set<T::FileId> none;
+  BOOST_TEST_REQUIRE(cache.updateCachedFiles(1, none) == 0);
+  BOOST_TEST(cache.cachedFiles().empty());
 }
 
 BOOST_DATA_TEST_CASE(follows_content_replacement, bdata::make(MODES), swap)
