@@ -230,7 +230,10 @@ void EventInfo::setCsv(const char *csv)
     uint c = 0;
     field[0] = tmp.data();
     char *p = tmp.data();
-    while (*p != '\0'  &&  c < 100)
+    // The event data (the last field) is itself CSV with several fields and lines,
+    // so the splitting stops when the fields before it have been found.
+
+    while (*p != '\0'  &&  c < 8)
     {
       if (*p == ';'  ||  *p == '\n')
       {
