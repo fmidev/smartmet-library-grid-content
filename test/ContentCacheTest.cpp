@@ -206,6 +206,37 @@ BOOST_DATA_TEST_CASE(follows_additions_and_deletions, bdata::make(MODES), swap)
   BOOST_TEST(contentCount(cache) == 0U);
 }
 
+BOOST_DATA_TEST_CASE(follows_clear, bdata::make(MODES), swap)
+{
+  // Clearing the storage must empty the cache too, and the cache must follow the storage
+  // also after that
+  Storage storage;
+  T::ProducerInfo p = makeProducer("P");
+  storage.addProducerInfo(SESSION, p);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  storage.addGenerationInfo(SESSION, g);
+  addFiles(storage, p.mProducerId, g.mGenerationId, "p", 3, PARAMS);
+
+  Cache cache(storage, swap);
+  cache.sync();
+  BOOST_TEST(contentCount(cache) == 9U);
+
+  BOOST_TEST_REQUIRE(storage.clear(SESSION) == 0);
+  cache.sync();
+  requireSame(storage, cache);
+  BOOST_TEST(producerCount(cache) == 0U);
+  BOOST_TEST(contentCount(cache) == 0U);
+
+  T::ProducerInfo p2 = makeProducer("Q");
+  storage.addProducerInfo(SESSION, p2);
+  T::GenerationInfo g2 = makeGeneration(p2.mProducerId, "Q:1", BASE_TIME);
+  storage.addGenerationInfo(SESSION, g2);
+  addFiles(storage, p2.mProducerId, g2.mGenerationId, "q", 2, PARAMS);
+  cache.sync();
+  requireSame(storage, cache);
+  BOOST_TEST(contentCount(cache) == 6U);
+}
+
 BOOST_DATA_TEST_CASE(follows_content_replacement, bdata::make(MODES), swap)
 {
   // A file registered again with new content (e.g. a rewritten file) must have its new content

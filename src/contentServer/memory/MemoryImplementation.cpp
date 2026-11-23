@@ -431,6 +431,10 @@ int MemoryImplementation::_clear(T::SessionId sessionId)
     for (int t=CONTENT_LIST_COUNT-1; t>=0; t--)
       mContentInfoList[t].clear();
 
+    // The caches that follow the event list must clear their content too.
+
+    addEvent(EventType::CLEAR,0,0,0,0);
+
     return Result::OK;
   }
   catch (...)
