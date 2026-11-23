@@ -1212,7 +1212,7 @@ int ClientImplementation::_getLastGenerationInfoByProducerIdAndStatus(T::Session
     request.addLine("method","getLastGenerationInfoByProducerIdAndStatus");
     request.addLine("sessionId",sessionId);
     request.addLine("producerId",producerId);
-    request.addLine("status",generationStatus);
+    request.addLine("generationStatus",generationStatus);
 
     T::ResponseMessage response;
 
@@ -1245,7 +1245,7 @@ int ClientImplementation::_getLastGenerationInfoByProducerNameAndStatus(T::Sessi
     request.addLine("method","getLastGenerationInfoByProducerNameAndStatus");
     request.addLine("sessionId",sessionId);
     request.addLine("producerName",producerName);
-    request.addLine("status",generationStatus);
+    request.addLine("generationStatus",generationStatus);
 
     T::ResponseMessage response;
 

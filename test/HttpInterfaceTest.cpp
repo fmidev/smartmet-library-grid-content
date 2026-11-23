@@ -206,3 +206,17 @@ BOOST_AUTO_TEST_CASE(geometry_requests_of_the_client)
   BOOST_TEST_REQUIRE(w.storage.getGeometryInfoCount(SESSION, count) == 0);
   BOOST_TEST(count == 0U);
 }
+
+BOOST_AUTO_TEST_CASE(last_generation_by_status)
+{
+  World w;
+  T::GenerationInfo byId;
+  BOOST_TEST(w.client.getLastGenerationInfoByProducerIdAndStatus(
+                 SESSION, w.producer.mProducerId, T::GenerationInfo::Status::Ready, byId) == 0);
+  BOOST_TEST(byId.mGenerationId == w.generation.mGenerationId);
+
+  T::GenerationInfo byName;
+  BOOST_TEST(w.client.getLastGenerationInfoByProducerNameAndStatus(
+                 SESSION, "P", T::GenerationInfo::Status::Ready, byName) == 0);
+  BOOST_TEST(byName.mGenerationId == w.generation.mGenerationId);
+}
