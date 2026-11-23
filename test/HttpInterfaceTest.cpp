@@ -155,3 +155,27 @@ BOOST_AUTO_TEST_CASE(content_by_file_id_and_by_file_id_list)
     found.insert(two.getContentInfoByIndex(i)->mFileId);
   BOOST_TEST(found == std::set<T::FileId>(ids.begin(), ids.end()), boost::test_tools::per_element());
 }
+
+BOOST_AUTO_TEST_CASE(added_geometry_is_returned_to_the_client)
+{
+  // The server answers with the stored record, which the client reads with the key geometryInfo
+  World w;
+  CS::HTTP::ServerInterface server;
+  server.init(&w.storage, true, true);
+
+  T::GeometryInfo geometry;
+  geometry.mProducerId = w.producer.mProducerId;
+  geometry.mGenerationId = w.generation.mGenerationId;
+  geometry.mGeometryId = 1008;
+  geometry.mLevelId = 1;
+
+  T::RequestMessage request;
+  request.addLine("method", "addGeometryInfo");
+  request.addLine("sessionId", static_cast<UInt64>(SESSION));
+  request.addLine("geometryInfo", geometry.getCsv());
+  T::ResponseMessage response;
+  server.processRequest(request, response);
+
+  BOOST_TEST(response.getLineValueByKey("result") == 0);
+  BOOST_TEST(response.getLineByKey("geometryInfo") == geometry.getCsv());
+}

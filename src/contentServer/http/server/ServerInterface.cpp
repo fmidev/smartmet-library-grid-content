@@ -2102,7 +2102,7 @@ void ServerInterface::addGeometryInfo(T::RequestMessage& request,T::ResponseMess
     if (result == Result::OK)
     {
       response.addLine("geometryInfoHeader",geometryInfo.getCsvHeader());
-      response.addLine("fgeometryInfo",geometryInfo.getCsv());
+      response.addLine("geometryInfo",geometryInfo.getCsv());
     }
     else
     {
