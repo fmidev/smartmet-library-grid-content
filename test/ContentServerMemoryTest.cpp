@@ -436,6 +436,59 @@ BOOST_AUTO_TEST_CASE(batch_additions_do_not_keep_the_records_of_the_caller)
   BOOST_TEST(byName.mSourceId == 555U);
 }
 
+BOOST_AUTO_TEST_CASE(deleting_files_by_forecast_time_deletes_all_their_content)
+{
+  // A file with messages for two forecast times: when the file is deleted because of one
+  // of the times, no content may be left pointing to the deleted file
+  World w;
+  auto &cs = *w.cs;
+  const time_t t1 = BASE_TIME + 20 * 3600;
+  const time_t t2 = BASE_TIME + 26 * 3600;
+
+  for (int method = 0; method < 2; method++)
+  {
+    BOOST_TEST_CONTEXT("method " << method)
+    {
+      T::FileInfo f = makeFile(w.producer, w.gen1, fmt::format("twotimes_{}.grib", method));
+      T::ContentInfoList contents;
+      contents.addContentInfo(makeContent(153, "T-K", 1, 0, t1, 0));
+      contents.addContentInfo(makeContent(153, "T-K", 1, 0, t2, 1));
+      BOOST_TEST_REQUIRE(cs.addFileInfoWithContentList(SESSION, f, contents) == 0);
+      BOOST_TEST(fileCount(cs) == 9U);
+      BOOST_TEST(contentCount(cs) == 26U);
+
+      const T::EventId before = lastEventId(cs);
+      if (method == 0)
+      {
+        BOOST_TEST_REQUIRE(
+            cs.deleteFileInfoListByGenerationIdAndForecastTime(SESSION, w.gen1, 1008, 1, -1, t1) == 0);
+      }
+      else
+      {
+        std::vector<T::ForecastTime> times(1);
+        times[0].mGenerationId = w.gen1;
+        times[0].mGeometryId = 1008;
+        times[0].mForecastType = 1;
+        times[0].mForecastNumber = -1;
+        times[0].mForecastTime = "20260101T200000";
+        BOOST_TEST_REQUIRE(cs.deleteFileInfoListByForecastTimeList(SESSION, times) == 0);
+      }
+
+      T::FileInfo deleted;
+      BOOST_TEST(cs.getFileInfoById(SESSION, f.mFileId, deleted) != 0);
+      T::ContentInfoList left;
+      BOOST_TEST(cs.getContentListByFileId(SESSION, f.mFileId, left) == 0);
+      BOOST_TEST(left.getLength() == 0U);
+      BOOST_TEST(fileCount(cs) == 8U);
+      BOOST_TEST(contentCount(cs) == 24U);
+
+      const std::vector<uint> expected = {static_cast<uint>(CS::EventType::FILE_DELETED)};
+      const auto types = eventTypes(cs, before + 1);
+      BOOST_TEST(types == expected, boost::test_tools::per_element());
+    }
+  }
+}
+
 BOOST_AUTO_TEST_CASE(content_directory_round_trip)
 {
   // A content server saving its content to a directory, and another one loading it (the

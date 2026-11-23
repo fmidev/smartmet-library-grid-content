@@ -2795,12 +2795,13 @@ int MemoryImplementation::_deleteFileInfoListByForecastTimeList(T::SessionId ses
               info->mForecastNumber == fTime.mForecastNumber &&
               info->mForecastTimeUTC == forecastTimeUTC)
           {
-            T::ContentInfo *cInfo = mContentInfoList[0].getContentInfoByFileIdAndMessageIndex(info->mFileId,info->mMessageIndex);
-            if (cInfo != nullptr)
-              cInfo->mFlags = cInfo->mFlags | T::ContentInfo::Flags::DeletedContent;
+            // The file is deleted, so all its content must be deleted (not only the content
+            // that matches the forecast time).
+
+            mContentInfoList[0].markDeletedByFileId(info->mFileId);
 
             T::FileInfo *fileInfo = mFileInfoList.getFileInfoById(info->mFileId);
-            if (fileInfo != nullptr)
+            if (fileInfo != nullptr  &&  (fileInfo->mFlags & T::FileInfo::Flags::DeletedFile) == 0)
             {
               fileInfo->mFlags = fileInfo->mFlags | T::FileInfo::Flags::DeletedFile;
               addEvent(EventType::FILE_DELETED,fileInfo->mFileId,fileInfo->mFileType,0,0);
@@ -2962,12 +2963,13 @@ int MemoryImplementation::_deleteFileInfoListByGenerationIdAndForecastTime(T::Se
       T::ContentInfo *info = contentInfoList.getContentInfoByIndex(t);
       if (info->mGeometryId == geometryId  &&  info->mForecastType == forecastType  &&  info->mForecastNumber == forecastNumber)
       {
-        T::ContentInfo *cInfo = mContentInfoList[0].getContentInfoByFileIdAndMessageIndex(info->mFileId,info->mMessageIndex);
-        if (cInfo != nullptr)
-          cInfo->mFlags = cInfo->mFlags | T::ContentInfo::Flags::DeletedContent;
+        // The file is deleted, so all its content must be deleted (not only the content
+        // that matches the forecast time).
+
+        mContentInfoList[0].markDeletedByFileId(info->mFileId);
 
         T::FileInfo *fileInfo = mFileInfoList.getFileInfoById(info->mFileId);
-        if (fileInfo != nullptr)
+        if (fileInfo != nullptr  &&  (fileInfo->mFlags & T::FileInfo::Flags::DeletedFile) == 0)
         {
           fileInfo->mFlags = fileInfo->mFlags | T::FileInfo::Flags::DeletedFile;
           addEvent(EventType::FILE_DELETED,fileInfo->mFileId,fileInfo->mFileType,0,0);
