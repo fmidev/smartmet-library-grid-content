@@ -115,7 +115,11 @@ GRID::GridFile_sptr usableGridFile(const GRID::GridFile_sptr& gridFile)
   }
   time_t deletionTime = gridFile->getDeletionTime();
   if (deletionTime == 0)
+  {
+    // The files that have not been accessed for a while are removed (see cleanupFiles()).
+    gridFile->setAccessTime(time(nullptr));
     return gridFile;
+  }
 
   if ((time(nullptr) + 180) > deletionTime)
   {

@@ -1,0 +1,138 @@
+// Tests for the data server (DataServer::ServiceImplementation) with an in-memory content
+// server and the GRIB files of the ensemble fixtures (ensemble/make_ensemble.sh).
+//
+// No event processing thread is started: the data server loads a file when it is first asked for.
+
+#define BOOST_TEST_MODULE DataServerTest
+#include <boost/test/included/unit_test.hpp>
+#include <grid-files/grid/GridFile.h>
+#include <grid-files/grid/Message.h>
+#include <grid-files/identification/GridDef.h>
+#include <grid-files/grid/Typedefs.h>
+#include <filesystem>
+#include <ctime>
+#include <string>
+#include "TestCommon.h"
+#include "ContentFixtures.h"
+#include "contentServer/memory/MemoryImplementation.h"
+#include "dataServer/definition/GridData.h"
+#include "dataServer/definition/ServiceResults.h"
+#include "dataServer/implementation/ServiceImplementation.h"
+
+using namespace SmartMet;
+using namespace GridTest;
+
+namespace
+{
+const std::string GRIB = std::filesystem::absolute("ensemble/control.grib").string();
+
+class TestDataServer : public DataServer::ServiceImplementation
+{
+ public:
+  using DataServer::ServiceImplementation::getGridFile;
+};
+
+// A content server with one file, and a data server with the given data directory
+
+struct World
+{
+  struct GridDefInit
+  {
+    GridDefInit() { Identification::gridDef.init(CONFIG); }
+  } gridDefInit;
+
+  ContentServer::MemoryImplementation contentServer;
+  TestDataServer dataServer;
+  T::FileId fileId = 0;
+
+  // fileName is the name of the file in the content server
+  World(const std::string &dataDir, const std::string &fileName)
+  {
+    contentServer.init(false, false, false, true, "/nonexistent", 0);
+    dataServer.init(0, 1, "test", "", dataDir, &contentServer);
+
+    T::ProducerInfo p = makeProducer("P");
+    BOOST_TEST_REQUIRE(contentServer.addProducerInfo(SESSION, p) == 0);
+    T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+    BOOST_TEST_REQUIRE(contentServer.addGenerationInfo(SESSION, g) == 0);
+
+    GRID::GridFile gridFile;
+    gridFile.read(GRIB);
+
+    T::FileInfo f = makeFile(p.mProducerId, g.mGenerationId, fileName);
+    f.mFileType = gridFile.getFileType();
+    f.mServerType = T::FileInfo::ServerType::Filesys;
+
+    T::ContentInfoList contents;
+    for (uint i = 0; i < gridFile.getNumberOfMessages(); i++)
+    {
+      GRID::Message *message = gridFile.getMessageByIndex(i);
+      auto *c = new T::ContentInfo();
+      c->mMessageIndex = i;
+      c->mFileType = message->getMessageType();
+      c->mFilePosition = message->getFilePosition();
+      c->mMessageSize = message->getMessageSize();
+      c->setForecastTime(message->getForecastTime());
+      c->mFmiParameterId = message->getFmiParameterId();
+      c->setFmiParameterName(message->getFmiParameterName());
+      c->mFmiParameterLevelId = message->getFmiParameterLevelId();
+      c->mParameterLevel = message->getGridParameterLevel();
+      c->mForecastType = message->getForecastType();
+      c->mForecastNumber = message->getForecastNumber();
+      c->mGeometryId = message->getGridGeometryId();
+      c->mSourceId = 100;
+      contents.addContentInfo(c);
+    }
+    BOOST_TEST_REQUIRE(contents.getLength() > 0U);
+    BOOST_TEST_REQUIRE(contentServer.addFileInfoWithContentList(SESSION, f, contents) == 0);
+    fileId = f.mFileId;
+  }
+
+  ~World()
+  {
+    dataServer.shutdown();
+    contentServer.shutdown();
+  }
+};
+}  // namespace
+
+BOOST_AUTO_TEST_SUITE(data_server, *fixtures({CONFIG}))
+
+BOOST_AUTO_TEST_CASE(grid_data_of_a_file)
+{
+  requireFixture(CONFIG);
+  World w("", GRIB);
+
+  T::GridData data;
+  BOOST_TEST_REQUIRE(w.dataServer.getGridData(SESSION, w.fileId, 0, data) == 0);
+  BOOST_TEST(data.mFileId == w.fileId);
+  BOOST_TEST(data.mColumns > 0U);
+  BOOST_TEST(data.mValues.size() == static_cast<std::size_t>(data.mColumns) * data.mRows);
+
+  uint count = 0;
+  BOOST_TEST_REQUIRE(w.dataServer.getGridFileCount(SESSION, count) == 0);
+  BOOST_TEST(count == 1U);
+}
+
+BOOST_AUTO_TEST_CASE(access_time_follows_the_requests)
+{
+  // The files not accessed for a while are removed from the memory, so every request must
+  // refresh the access time, also when the file has no deletion time
+  requireFixture(CONFIG);
+  World w("", GRIB);
+
+  T::GridData data;
+  BOOST_TEST_REQUIRE(w.dataServer.getGridData(SESSION, w.fileId, 0, data) == 0);
+
+  GRID::GridFile_sptr file = w.dataServer.getGridFile(w.fileId);
+  BOOST_TEST_REQUIRE(file.get() != nullptr);
+  BOOST_TEST(file->getDeletionTime() == 0);
+
+  file->setAccessTime(1000);
+  const time_t now = time(nullptr);
+  T::GridData data2;
+  BOOST_TEST_REQUIRE(w.dataServer.getGridData(SESSION, w.fileId, 0, data2) == 0);
+  BOOST_TEST(file->getAccessTime() >= now);
+}
+
+BOOST_AUTO_TEST_SUITE_END()
