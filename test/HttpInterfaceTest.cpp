@@ -15,6 +15,7 @@
 #include "ContentFixtures.h"
 #include "contentServer/definition/GeometryInfo.h"
 #include "contentServer/definition/GeometryInfoList.h"
+#include "contentServer/definition/ProducerInfoList.h"
 #include "contentServer/definition/ServiceResults.h"
 #include "contentServer/http/client/ClientImplementation.h"
 #include "contentServer/http/common/RequestMessage.h"
@@ -297,4 +298,18 @@ BOOST_AUTO_TEST_CASE(content_searches_by_parameter)
       BOOST_TEST(l5.getLength() == expected);
     }
   }
+}
+
+BOOST_AUTO_TEST_CASE(failed_request_is_not_a_success)
+{
+  // Nothing listens on this port: the requests cannot succeed
+  CS::HTTP::ClientImplementation client;
+  client.init("http://127.0.0.1:1/");
+
+  BOOST_TEST(client.deleteFileInfoById(SESSION, 1) != 0);
+  BOOST_TEST(client.clear(SESSION) != 0);
+
+  T::ProducerInfoList producers;
+  BOOST_TEST(client.getProducerInfoList(SESSION, producers) ==
+             CS::Result::NO_CONNECTION_TO_PERMANENT_STORAGE);
 }

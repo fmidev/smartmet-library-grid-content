@@ -4764,7 +4764,15 @@ void ClientImplementation::sendRequest(T::RequestMessage& request,T::ResponseMes
 
       CURLcode res = curl_easy_perform(curl);
       if (res != CURLE_OK)
+      {
         fprintf(stderr, "curl_easy_perform() failed: %s\n",curl_easy_strerror(res));
+
+        // A response without the "result" line would be taken as a successful request.
+
+        response = T::ResponseMessage();
+        response.addLine("result",Result::NO_CONNECTION_TO_PERMANENT_STORAGE);
+        response.addLine("resultString",curl_easy_strerror(res));
+      }
     }
 
     response.addChar('\0');
