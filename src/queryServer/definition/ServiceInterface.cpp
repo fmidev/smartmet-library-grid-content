@@ -850,14 +850,20 @@ int ServiceInterface::_getParameterValueVectorByGeometryAndTime(T::SessionId ses
 
     // An exact time: "starttime" would be rounded up to the next full timestep (one hour by
     // default), so 10:20 returned the 11:00 value and no time interpolation was ever done
-    attributeList.addAttribute("timelist",timeString);
-    attributeList.addAttribute("producer",producer);
-    attributeList.addAttribute("param",parameter);
+    qAttributeList.addAttribute("timelist",timeString);
+    qAttributeList.addAttribute("producer",producer);
+    qAttributeList.addAttribute("param",parameter);
 
     QueryConfigurator configurator;
 
     Query query;
     configurator.configure(query,qAttributeList);
+
+    if (query.mQueryParameterList.size() == 1)
+    {
+      query.mQueryParameterList[0].mType = QueryParameter::Type::Vector;
+      query.mQueryParameterList[0].mLocationType = QueryParameter::LocationType::Geometry;
+    }
 
     uint len = attributeList.getLength();
     for (uint t=0; t<len; t++)
@@ -873,7 +879,7 @@ int ServiceInterface::_getParameterValueVectorByGeometryAndTime(T::SessionId ses
       return result;
 
 
-    if (query.mQueryParameterList.size() == 1  &&  query.mQueryParameterList[0].mValueList.size() == 1  &&  (*query.mQueryParameterList[0].mValueList.begin())->mValueList.getLength() == 1)
+    if (query.mQueryParameterList.size() == 1  &&  query.mQueryParameterList[0].mValueList.size() == 1)
     {
       values = (*query.mQueryParameterList[0].mValueList[0]).mValueVector;
     }

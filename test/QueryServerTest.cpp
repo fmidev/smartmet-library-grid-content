@@ -544,6 +544,35 @@ BOOST_FIXTURE_TEST_CASE(point_values_of_a_long_time_list, Fixture)
       });
 }
 
+BOOST_FIXTURE_TEST_CASE(value_vector_of_a_geometry, Fixture)
+{
+  // The grid of the parameter in the requested geometry (here the geometry of the data itself)
+  withFmiErrors(
+      [&]
+      {
+        const std::string time = "20080805T060000";
+        GRID::Message *m = message("Temperature", time);
+        T::ParamValue_vec expected;
+        m->getGridValueVector(expected);
+        BOOST_TEST_REQUIRE(!expected.empty());
+
+        T::AttributeList attributes;
+        attributes.addAttribute("grid.geometryId", std::to_string(m->getGridGeometryId()));
+        const uint attributeCount = attributes.getLength();
+
+        T::ParamValue_vec values;
+        int ret = world->queryServer.getParameterValueVectorByGeometryAndTime(
+            0, PRODUCER, "Temperature", time, attributes, values);
+        BOOST_TEST_REQUIRE(ret == 0);
+        BOOST_TEST_REQUIRE(values.size() == expected.size());
+        for (std::size_t i = 0; i < values.size(); i += 97)
+          BOOST_TEST(close(values[i], expected[i]), "index " << i << " query " << values[i] << ", grib " << expected[i]);
+
+        // The attribute list of the caller is not changed
+        BOOST_TEST(attributes.getLength() == attributeCount);
+      });
+}
+
 
 BOOST_AUTO_TEST_CASE(forecast_without_a_type_is_the_control_forecast)
 {
