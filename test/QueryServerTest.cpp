@@ -607,6 +607,56 @@ BOOST_FIXTURE_TEST_CASE(value_vector_of_a_geometry, Fixture)
         BOOST_TEST(attributes.getLength() == attributeCount);
       });
 }
+BOOST_AUTO_TEST_CASE(height_level_values_of_point_lists_with_the_same_first_point)
+{
+  // The value at a height is interpolated between the pressure levels around it using the
+  // geopotential heights at the point. The heights of a point list are cached: a second list
+  // of the same length and first point must not get the heights of the first list.
+  requireFixture(ECP);
+  withFmiErrors(
+      []
+      {
+        GridWorld world;
+        world.addProducer(PRESSURE_PRODUCER, "20080909T000000", {ECP});
+        world.start("", PRESSURE_PRODUCER + ";2;" + PRESSURE_PRODUCER + ";GeopHeight;1.0\n");
+
+        const std::string param = "Temperature:" + PRESSURE_PRODUCER + ":5901:2:M2000";
+        const std::string time = "20080909T120000";
+
+        auto run = [&](std::vector<T::Coordinate> points)
+        {
+          std::vector<T::ParamValue> values;
+          int ret = world.queryServer.getParameterValuesByPointListAndTime(
+              0,
+              PRESSURE_PRODUCER,
+              param,
+              T::CoordinateTypeValue::LATLON_COORDINATES,
+              points,
+              time,
+              T::AreaInterpolationMethod::Linear,
+              T::TimeInterpolationMethod::Linear,
+              T::LevelInterpolationMethod::Linear,
+              values);
+          BOOST_TEST_REQUIRE(ret == 0);
+          BOOST_TEST_REQUIRE(values.size() == points.size());
+          for (auto v : values)
+            BOOST_TEST_REQUIRE(v != ParamValueMissing);
+          return values;
+        };
+
+        const T::Coordinate helsinki(LON1, LAT1);
+        const T::Coordinate lapland(LON2, LAT2);
+        const T::Coordinate norway(8.0, 61.0);
+
+        const double expected = run({norway})[0];
+        const auto first = run({helsinki, lapland});
+        const auto second = run({helsinki, norway});
+        BOOST_TEST(first[0] == second[0]);
+        BOOST_TEST(first[1] != second[1]);
+        BOOST_TEST(second[1] == expected, "in a list " << second[1] << ", alone " << expected);
+      });
+}
+
 
 BOOST_AUTO_TEST_CASE(height_polygon_in_grid_coordinates)
 {

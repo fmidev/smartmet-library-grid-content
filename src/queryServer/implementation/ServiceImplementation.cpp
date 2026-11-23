@@ -12284,9 +12284,10 @@ bool ServiceImplementation::getClosestLevelsByHeight(T::ProducerId producerId,T:
 
     std::size_t coordinateHash = 0;
     uint clen = coordinates.size();
-    for (uint t=0; t<clen; t = t + 100)
+    Fmi::hash_merge(coordinateHash,clen);
+    Fmi::hash_merge(coordinateHash,coordinateType);
+    for (uint t=0; t<clen; t++)
     {
-      Fmi::hash_merge(coordinateHash,clen);
       Fmi::hash_merge(coordinateHash,coordinates[t].x());
       Fmi::hash_merge(coordinateHash,coordinates[t].y());
     }
