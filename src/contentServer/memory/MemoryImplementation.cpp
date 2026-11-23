@@ -589,7 +589,7 @@ int MemoryImplementation::_setProducerInfo(T::SessionId sessionId,T::ProducerInf
       return Result::UNKNOWN_PRODUCER_ID;
 
     T::ProducerInfo *info2 = mProducerInfoList.getProducerInfoByName(producerInfo.mName);
-    if (info != nullptr && info2->mProducerId != producerInfo.mProducerId)
+    if (info2 != nullptr && info2->mProducerId != producerInfo.mProducerId)
       return Result::PRODUCER_NAME_ALREADY_REGISTERED;
 
     *info = producerInfo;

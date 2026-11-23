@@ -589,3 +589,26 @@ BOOST_AUTO_TEST_CASE(many_records_stay_consistent)
   BOOST_TEST(fileCount(*cs) == files);
   BOOST_TEST(contentCount(*cs) == 3 * files);
 }
+
+BOOST_AUTO_TEST_CASE(producer_can_be_renamed)
+{
+  // setProducerInfo with a new name that no producer has; a name of another producer is refused
+  auto cs = newServer();
+  T::ProducerInfo a = makeProducer("A");
+  BOOST_TEST_REQUIRE(cs->addProducerInfo(SESSION, a) == 0);
+  T::ProducerInfo c = makeProducer("C");
+  BOOST_TEST_REQUIRE(cs->addProducerInfo(SESSION, c) == 0);
+
+  a.mName = "B";
+  BOOST_TEST_REQUIRE(cs->setProducerInfo(SESSION, a) == 0);
+  T::ProducerInfo info;
+  BOOST_TEST_REQUIRE(cs->getProducerInfoByName(SESSION, "B", info) == 0);
+  BOOST_TEST(info.mProducerId == a.mProducerId);
+  BOOST_TEST(cs->getProducerInfoByName(SESSION, "A", info) != 0);
+
+  a.mName = "C";
+  BOOST_TEST(cs->setProducerInfo(SESSION, a) == CS::Result::PRODUCER_NAME_ALREADY_REGISTERED);
+  a.mName = "B";
+  a.mTitle = "new title";
+  BOOST_TEST(cs->setProducerInfo(SESSION, a) == 0);
+}
