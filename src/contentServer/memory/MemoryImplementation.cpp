@@ -555,6 +555,7 @@ int MemoryImplementation::_addProducerInfo(T::SessionId sessionId,T::ProducerInf
       if (info != nullptr)
         return Result::PRODUCER_ID_ALREADY_REGISTERED;
 
+      mMaxProducerId = std::max(producerInfo.mProducerId, mMaxProducerId);
       mProducerInfoList.addProducerInfo(producerInfo.duplicate());
     }
 

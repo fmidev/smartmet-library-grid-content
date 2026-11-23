@@ -612,3 +612,27 @@ BOOST_AUTO_TEST_CASE(producer_can_be_renamed)
   a.mTitle = "new title";
   BOOST_TEST(cs->setProducerInfo(SESSION, a) == 0);
 }
+
+BOOST_AUTO_TEST_CASE(automatic_producer_id_skips_explicit_ids)
+{
+  // A producer added with an explicit id must not be given again as an automatic id
+  auto cs = newServer();
+  T::ProducerInfo a = makeProducer("A");
+  a.mProducerId = 1;
+  BOOST_TEST_REQUIRE(cs->addProducerInfo(SESSION, a) == 0);
+  T::ProducerInfo c = makeProducer("C");
+  c.mProducerId = 3;
+  BOOST_TEST_REQUIRE(cs->addProducerInfo(SESSION, c) == 0);
+
+  T::ProducerInfo b = makeProducer("B");
+  BOOST_TEST_REQUIRE(cs->addProducerInfo(SESSION, b) == 0);
+  BOOST_TEST(b.mProducerId != a.mProducerId);
+  BOOST_TEST(b.mProducerId != c.mProducerId);
+  BOOST_TEST(producerCount(*cs) == 3U);
+
+  T::ProducerInfo info;
+  BOOST_TEST_REQUIRE(cs->getProducerInfoByName(SESSION, "B", info) == 0);
+  BOOST_TEST(info.mProducerId == b.mProducerId);
+  BOOST_TEST_REQUIRE(cs->getProducerInfoById(SESSION, a.mProducerId, info) == 0);
+  BOOST_TEST(info.mName == "A");
+}
