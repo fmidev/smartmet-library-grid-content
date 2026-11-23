@@ -135,3 +135,23 @@ BOOST_AUTO_TEST_CASE(methods_of_the_client_are_known_to_the_server)
   BOOST_TEST(fileCount(w.storage) == 2U);
   BOOST_TEST(contentCount(w.storage) == 6U);
 }
+
+BOOST_AUTO_TEST_CASE(content_by_file_id_and_by_file_id_list)
+{
+  World w;
+
+  T::ContentInfoList one;
+  BOOST_TEST(w.client.getContentListByFileId(SESSION, w.files[1], one) == 0);
+  BOOST_TEST_REQUIRE(one.getLength() == 3U);
+  for (uint i = 0; i < 3; i++)
+    BOOST_TEST(one.getContentInfoByIndex(i)->mFileId == w.files[1]);
+
+  std::vector<T::FileId> ids = {w.files[0], w.files[2]};
+  T::ContentInfoList two;
+  BOOST_TEST(w.client.getContentListByFileIdList(SESSION, ids, two) == 0);
+  BOOST_TEST_REQUIRE(two.getLength() == 6U);
+  std::set<T::FileId> found;
+  for (uint i = 0; i < 6; i++)
+    found.insert(two.getContentInfoByIndex(i)->mFileId);
+  BOOST_TEST(found == std::set<T::FileId>(ids.begin(), ids.end()), boost::test_tools::per_element());
+}

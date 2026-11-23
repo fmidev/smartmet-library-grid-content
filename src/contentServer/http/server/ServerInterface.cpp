@@ -4890,9 +4890,9 @@ void ServerInterface::getContentList(T::RequestMessage& request,T::ResponseMessa
 
 
 
-/*! \brief Content Server: Get content list by file id. */
+/*! \brief Content Server: Get content list by file id list. */
 
-void ServerInterface::getContentListByFileId(T::RequestMessage& request,T::ResponseMessage& response)
+void ServerInterface::getContentListByFileIdList(T::RequestMessage& request,T::ResponseMessage& response)
 {
   FUNCTION_TRACE
   try
@@ -4951,9 +4951,9 @@ void ServerInterface::getContentListByFileId(T::RequestMessage& request,T::Respo
 
 
 
-/*! \brief Content Server: Get content list by file id list. */
+/*! \brief Content Server: Get content list by file id. */
 
-void ServerInterface::getContentListByFileIdList(T::RequestMessage& request,T::ResponseMessage& response)
+void ServerInterface::getContentListByFileId(T::RequestMessage& request,T::ResponseMessage& response)
 {
   FUNCTION_TRACE
   try
