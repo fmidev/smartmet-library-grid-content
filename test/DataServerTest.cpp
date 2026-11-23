@@ -135,4 +135,27 @@ BOOST_AUTO_TEST_CASE(access_time_follows_the_requests)
   BOOST_TEST(file->getAccessTime() >= now);
 }
 
+BOOST_AUTO_TEST_CASE(file_name_of_the_grid_data)
+{
+  // The file name is given as it is in the content server, i.e. without the data directory
+  requireFixture(CONFIG);
+  const std::string dir = std::filesystem::absolute(".").lexically_normal().parent_path().string();
+
+  struct Case
+  {
+    std::string dataDir;
+    std::string fileName;
+  };
+  for (const auto &c : {Case{"", GRIB}, Case{"/", GRIB}, Case{dir, "ensemble/control.grib"}})
+  {
+    BOOST_TEST_CONTEXT("data directory '" << c.dataDir << "'")
+    {
+      World w(c.dataDir, c.fileName);
+      T::GridData data;
+      BOOST_TEST_REQUIRE(w.dataServer.getGridData(SESSION, w.fileId, 0, data) == 0);
+      BOOST_TEST(data.mFileName == c.fileName);
+    }
+  }
+}
+
 BOOST_AUTO_TEST_SUITE_END()

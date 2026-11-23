@@ -740,9 +740,11 @@ int ServiceImplementation::_getGridData(T::SessionId sessionId,T::FileId fileId,
     data.mGenerationId = gridFile->getGenerationId();
     data.mFileId = gridFile->getFileId();
     data.mFileType = gridFile->getFileType();
+    // The data directory is removed from the name only if it was added to it (see addFile()).
+
     std::string fname = gridFile->getFileName();
-    if (fname.substr(0,1) == "/")
-      data.mFileName = gridFile->getFileName().substr(mDataDir.length()+1);
+    if (fname.substr(0,1) == "/"  &&  !mDataDir.empty()  &&  mDataDir != "/"  &&  fname.compare(0,mDataDir.length()+1,mDataDir + "/") == 0)
+      data.mFileName = fname.substr(mDataDir.length()+1);
     else
       data.mFileName = fname;
     data.mMessageIndex = messageIndex;
