@@ -319,3 +319,24 @@ BOOST_AUTO_TEST_CASE(event_list_assignment_does_not_relock)
   BOOST_TEST(copy.getFirstEvent()->mEventId == 1U);
   BOOST_TEST(copy.getLastEvent()->mEventId == 3U);
 }
+
+BOOST_AUTO_TEST_CASE(marking_the_content_of_a_source_deleted)
+{
+  // The marked records stay in the list until deleteMarkedContent() is called
+  T::ContentListStorage storage;
+  addContents(storage, 0, 2);
+  addContents(storage, 1, 3);
+
+  BOOST_TEST(storage.markDeletedByStorageId(1) == 3U);
+  BOOST_TEST_REQUIRE(storage.getLength() == 5U);
+  for (uint i = 0; i < 5; i++)
+  {
+    const T::ContentInfo *c = storage.getContentInfoByIndex(i);
+    BOOST_TEST_REQUIRE(c != nullptr);
+    const bool marked = (c->mFlags & T::ContentInfo::Flags::DeletedContent) != 0;
+    BOOST_TEST(marked == (c->mStorageId == 1U));
+  }
+
+  storage.deleteMarkedContent();
+  BOOST_TEST(storage.getLength() == 2U);
+}

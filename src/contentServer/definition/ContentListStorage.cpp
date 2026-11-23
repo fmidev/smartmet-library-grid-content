@@ -360,7 +360,7 @@ uint ContentListStorage::markDeletedByStorageId(T::StorageId storageId)
       exception.addParameter("maxContentSources",std::to_string(MAX_CONTENT_SOURCES));
       throw exception;
     }
-    return mContentLists[storageId].deleteContentInfoByStorageId(storageId);
+    return mContentLists[storageId].markDeletedByStorageId(storageId);
   }
   catch (...)
   {
