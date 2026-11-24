@@ -1636,6 +1636,9 @@ bool FileInfoList::deleteFileInfoById(T::FileId fileId)
       mArray[t] = nullptr;
     }
 
+    // The last record is deleted without the loop above: its pointer must not be left in the array
+    mArray[mLength-1] = nullptr;
+
     if (mReleaseObjects)
       delete info;
 
@@ -1679,6 +1682,9 @@ bool FileInfoList::deleteFileInfoByName(const std::string& filename)
       mArray[t-1] = mArray[t];
       mArray[t] = nullptr;
     }
+
+    // The last record is deleted without the loop above: its pointer must not be left in the array
+    mArray[mLength-1] = nullptr;
 
     if (mReleaseObjects)
       delete info;

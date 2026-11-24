@@ -632,6 +632,9 @@ bool GeometryInfoList::deleteGeometryInfoById(T::GenerationId generationId,T::Ge
       mArray[t] = nullptr;
     }
 
+    // The last record is deleted without the loop above: its pointer must not be left in the array
+    mArray[mLength-1] = nullptr;
+
     if (mReleaseObjects)
       delete info;
 
