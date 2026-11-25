@@ -733,4 +733,45 @@ BOOST_AUTO_TEST_CASE(parameter_with_empty_parentheses_is_an_error)
   BOOST_TEST(q.mQueryParameterList[0].mTimestepsAfter == 1U);
 }
 
+BOOST_FIXTURE_TEST_CASE(grid_file_of_a_small_grid, Fixture)
+{
+  // A GRIB file of the parameter in a requested latlon grid: also a grid of a few points, whose
+  // GRIB headers take more room than its values
+  withFmiErrors(
+      [&]
+      {
+        for (const char *size : {"50,50", "4,4", "1,1"})
+        {
+          BOOST_TEST_CONTEXT("grid.size " << size)
+          {
+            T::AttributeList attributes;
+            attributes.addAttribute("timelist", "20080805T060000");
+            attributes.addAttribute("producer", PRODUCER);
+            attributes.addAttribute("param", "Temperature");
+
+            QueryServer::Query q;
+            QueryServer::QueryConfigurator configurator;
+            configurator.configure(q, attributes);
+            BOOST_TEST_REQUIRE(q.mQueryParameterList.size() == 1U);
+            q.mQueryParameterList[0].mType = QueryServer::QueryParameter::Type::GridFile;
+            q.mAttributeList.addAttribute("grid.crs", "EPSG:4326");
+            q.mAttributeList.addAttribute("grid.bbox", "20,60,30,70");
+            q.mAttributeList.addAttribute("grid.size", size);
+            q.mCoordinateType = T::CoordinateTypeValue::LATLON_COORDINATES;
+            T::Coordinate_vec point;
+            point.emplace_back(LON1, LAT1);
+            q.mAreaCoordinates.push_back(point);
+            BOOST_TEST_REQUIRE(world->queryServer.executeQuery(0, q) == 0);
+
+            BOOST_TEST_REQUIRE(q.mQueryParameterList[0].mValueList.size() == 1U);
+            const auto &data = q.mQueryParameterList[0].mValueList[0]->mValueData;
+            BOOST_TEST_REQUIRE(data.size() == 1U);
+            BOOST_TEST_REQUIRE(data[0].size() > 8U);
+            BOOST_TEST(std::string(data[0].begin(), data[0].begin() + 4) == "GRIB");
+            BOOST_TEST(std::string(data[0].end() - 4, data[0].end()) == "7777");
+          }
+        }
+      });
+}
+
 BOOST_AUTO_TEST_SUITE_END()

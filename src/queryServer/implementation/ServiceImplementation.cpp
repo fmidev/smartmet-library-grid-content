@@ -7598,7 +7598,8 @@ bool ServiceImplementation::getGridFiles(
     uint height = d.ny();
     uint numOfValues = width*height;
     uint numOfBytes = 4*numOfValues;
-    UInt64 sz = 2 * numOfBytes;
+    // Room for the values and for the sections of the message, which take more than the values of a small grid
+    UInt64 sz = 2 * (UInt64)numOfBytes + 10000;
 
 
     if (contentLen == 1  &&  contentInfo1->mForecastTimeUTC != forecastTime /*|| timeInterpolationMethod == T::TimeInterpolationMethod::None || timeInterpolationMethod == T::TimeInterpolationMethod::Nearest*/)
