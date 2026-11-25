@@ -122,6 +122,17 @@ class Merge : public CS::MergeImplementation
  public:
   explicit Merge(CS::ContentServer_sptr_vec sources) { init(SESSION, 1, sources); }
 
+  // The records the merge keeps, with the ones that are only marked as deleted
+  std::string storedRecords()
+  {
+    return fmt::format("{} producers, {} generations, {} geometries, {} files, {} contents",
+                       mProducerInfoList.getLength(),
+                       mGenerationInfoList.getLength(),
+                       mGeometryInfoList.getLength(),
+                       mFileInfoList.getLength(),
+                       mContentInfoList.getLength());
+  }
+
   void sync()
   {
     processEvents(true);
@@ -663,4 +674,55 @@ BOOST_AUTO_TEST_CASE(merge_follows_a_restarted_source)
   merge.sync();
   BOOST_TEST(fileCount(merge) == 6U);
   BOOST_TEST(contentCount(merge) == 18U);
+}
+
+BOOST_AUTO_TEST_CASE(merge_removes_the_deleted_records)
+{
+  // The records deleted in a source are first only marked as deleted in the merge. They must
+  // be removed too, or the lists of the merge grow for as long as the process lives.
+  auto s0 = std::make_shared<Storage>();
+  Merge merge({s0});
+  merge.sync();
+  BOOST_TEST(merge.storedRecords() == "0 producers, 0 generations, 0 geometries, 0 files, 0 contents");
+
+  T::ProducerInfo keep = makeProducer("KEEP");
+  BOOST_TEST_REQUIRE(s0->addProducerInfo(SESSION, keep) == 0);
+  T::GenerationInfo g0 = makeGeneration(keep.mProducerId, "KEEP:1", BASE_TIME);
+  BOOST_TEST_REQUIRE(s0->addGenerationInfo(SESSION, g0) == 0);
+  auto files = addFiles(*s0, keep.mProducerId, g0.mGenerationId, "k", 3, PARAMS);
+  merge.sync();
+  BOOST_TEST(merge.storedRecords() == "1 producers, 1 generations, 0 geometries, 3 files, 9 contents");
+
+  // A deleted file
+  BOOST_TEST_REQUIRE(s0->deleteFileInfoById(SESSION, files[0]) == 0);
+  merge.sync();
+  BOOST_TEST(merge.storedRecords() == "1 producers, 1 generations, 0 geometries, 2 files, 6 contents");
+
+  // A producer that comes and goes with its generation, geometry, files and contents
+  for (int round = 0; round < 3; round++)
+  {
+    T::ProducerInfo p = makeProducer("P");
+    BOOST_TEST_REQUIRE(s0->addProducerInfo(SESSION, p) == 0);
+    T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+    BOOST_TEST_REQUIRE(s0->addGenerationInfo(SESSION, g) == 0);
+    T::GeometryInfo geom;
+    geom.mProducerId = p.mProducerId;
+    geom.mGenerationId = g.mGenerationId;
+    geom.mGeometryId = 1008;
+    geom.mLevelId = 1;
+    geom.mSourceId = 100;
+    BOOST_TEST_REQUIRE(s0->addGeometryInfo(SESSION, geom) == 0);
+    addFiles(*s0, p.mProducerId, g.mGenerationId, "p", 2, PARAMS);
+    merge.sync();
+    BOOST_TEST(merge.storedRecords() == "2 producers, 2 generations, 1 geometries, 4 files, 12 contents");
+
+    BOOST_TEST_REQUIRE(s0->deleteProducerInfoById(SESSION, p.mProducerId) == 0);
+    merge.sync();
+    BOOST_TEST_CONTEXT("round " << round)
+    {
+      BOOST_TEST(merge.storedRecords() == "1 producers, 1 generations, 0 geometries, 2 files, 6 contents");
+      BOOST_TEST(fileCount(merge) == 2U);
+      BOOST_TEST(contentCount(merge) == 6U);
+    }
+  }
 }

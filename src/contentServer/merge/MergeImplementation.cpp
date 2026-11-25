@@ -6883,6 +6883,60 @@ bool MergeImplementation::processSourceEvents(uint s,bool eventThread,uint& tlen
 
 
 
+/*! \brief Delete the records that are marked to be deleted from the primary lists. The delete events only mark
+           the records, and the marked records are left out when a new search structure is built, so without
+           this they would stay allocated for the lifetime of the process (as in the content cache). */
+
+void MergeImplementation::deleteMarkedRecords()
+{
+  try
+  {
+    if ((mContentDeleteCounter == 0 && mFileDeleteCounter == 0 && mGenerationDeleteCounter == 0 &&
+         mGeometryDeleteCounter == 0 && mProducerDeleteCounter == 0)  ||  mShutdownRequested)
+      return;
+
+    AutoWriteLock writeLock(&mModificationLock);
+
+    if (mContentDeleteCounter > 0)
+    {
+      mContentInfoList.deleteMarkedContent();
+      mContentDeleteCounter = 0;
+    }
+
+    if (mFileDeleteCounter > 0)
+    {
+      mFileInfoList.deleteMarkedFiles();
+      mFileDeleteCounter = 0;
+    }
+
+    if (mGenerationDeleteCounter > 0)
+    {
+      mGenerationInfoList.deleteMarkedGenerations();
+      mGenerationDeleteCounter = 0;
+    }
+
+    if (mGeometryDeleteCounter > 0)
+    {
+      mGeometryInfoList.deleteMarkedGeometries();
+      mGeometryDeleteCounter = 0;
+    }
+
+    if (mProducerDeleteCounter > 0)
+    {
+      mProducerInfoList.deleteMarkedProducers();
+      mProducerDeleteCounter = 0;
+    }
+  }
+  catch (...)
+  {
+    throw Fmi::Exception(BCP,"Operation failed!",nullptr);
+  }
+}
+
+
+
+
+
 /*! \brief Remove the cached forecast times of the generations that are not in the active search structure. */
 
 void MergeImplementation::removeUnknownGenerationTimes()
@@ -7276,6 +7330,8 @@ void MergeImplementation::updateContent()
 
     if (t1 == t2)
       return;
+
+    deleteMarkedRecords();
 
     auto ssp = activeSearchStructure();
     // We create totally new search structure and replace the the old one.

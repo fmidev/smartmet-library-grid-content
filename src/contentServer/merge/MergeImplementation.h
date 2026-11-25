@@ -257,6 +257,7 @@ class MergeImplementation : public ServiceInterface
     bool                 reloadAfterRestart(uint s,const T::EventInfo& eventInfo);
     bool                 processEventInfoList(uint s,T::EventInfoList& eventInfoList,uint& ecnt);
     bool                 processSourceEvents(uint s,bool eventThread,uint& tlen,uint& ecnt);
+    void                 deleteMarkedRecords();
     void                 removeUnknownGenerationTimes();
     bool                 isSearchStructureCurrent(SearchStructure& ss);
     bool                 isCachedFileWaitAllowed();
