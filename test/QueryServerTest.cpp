@@ -1015,4 +1015,58 @@ BOOST_FIXTURE_TEST_CASE(grid_file_of_a_small_grid, Fixture)
       });
 }
 
+BOOST_AUTO_TEST_CASE(levels_of_a_parameter_that_arrives_after_the_first_query)
+{
+  // A parameter queried before the generation has any content of it is cached as "no content on
+  // any level". When the content arrives, the cached entry must not be refreshed with the
+  // content of the level of the next query only: the other levels are searched from it too.
+  requireFixture(ECP);
+  withFmiErrors(
+      []
+      {
+        // The same file under two names: first without the temperatures, then they only
+        TempFile name("", "gridlink");
+        const std::string link = name.name() + ".grib";
+        BOOST_TEST_REQUIRE(symlink(ECP.c_str(), link.c_str()) == 0);
+        struct Unlink
+        {
+          const std::string &file;
+          ~Unlink() { unlink(file.c_str()); }
+        } removeLink{link};
+        auto isTemperature = [](const GRID::Message &m) { return m.getFmiParameterName() == std::string("Temperature"); };
+
+        GridWorld world;
+        const auto generationId = world.addProducer(PRESSURE_PRODUCER, "20080909T000000", {});
+        world.addFiles(PRESSURE_PRODUCER, generationId, {link}, [&](const GRID::Message &m) { return !isTemperature(m); });
+        world.start();
+
+        auto query = [&](int level)
+        {
+          T::ParamValue value = ParamValueMissing;
+          world.queryServer.getParameterValueByPointAndTime(
+              0,
+              PRESSURE_PRODUCER,
+              "Temperature:" + PRESSURE_PRODUCER + ":5901:2:" + std::to_string(level),
+              T::CoordinateTypeValue::LATLON_COORDINATES,
+              LON1,
+              LAT1,
+              "20080909T120000",
+              T::AreaInterpolationMethod::Linear,
+              T::TimeInterpolationMethod::Linear,
+              T::LevelInterpolationMethod::Linear,
+              value);
+          return value;
+        };
+
+        BOOST_TEST(query(85000) == ParamValueMissing);
+
+        world.addFiles(PRESSURE_PRODUCER, generationId, {ECP}, isTemperature);
+        world.contentServer.contentChanged();
+
+        BOOST_TEST(query(85000) != ParamValueMissing);
+        BOOST_TEST(query(50000) != ParamValueMissing);
+        BOOST_TEST(query(85000) != query(50000));
+      });
+}
+
 BOOST_AUTO_TEST_SUITE_END()

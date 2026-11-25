@@ -15,10 +15,15 @@
 #include <grid-files/common/Typedefs.h>
 #include <grid-files/grid/Typedefs.h>
 #include <boost/test/included/unit_test.hpp>
+#include <atomic>
+#include <chrono>
+#include <ctime>
+#include <functional>
 #include <map>
 #include <set>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 #include "TestCommon.h"
 #include "contentServer/memory/MemoryImplementation.h"
@@ -38,6 +43,50 @@ inline std::string engineFile(const std::string &name)
 {
   return std::string(GRID_TEST_DIR) + "/engine/" + name;
 }
+
+// The memory content server does not keep the content change time the query server polls (the
+// content cache does). A test that changes the content after start() calls contentChanged(), which
+// returns when the query server has the changed producers.
+class TestContentServer : public ContentServer::MemoryImplementation
+{
+ public:
+  void contentChanged()
+  {
+    // The producer hashes are refreshed only when they are asked for
+    T::ProducerInfoList producers;
+    getProducerInfoList(0, producers);
+    for (uint i = 0; i < producers.getLength(); i++)
+    {
+      UInt64 hash = 0;
+      getHashByProducerId(0, producers.getProducerInfoByIndex(i)->mProducerId, hash);
+    }
+    changeTime = time(nullptr) + 10;
+
+    // The update thread of the query server reads the producers once a second when the change
+    // time is newer than its producers. Its second read starts after the first one is in use.
+    const uint calls = producerListCalls;
+    for (int i = 0; i < 200 && producerListCalls < calls + 2; i++)
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    BOOST_TEST_REQUIRE(producerListCalls >= calls + 2, "the query server did not read the producers");
+  }
+
+ protected:
+  int _getContentChangeTime(T::SessionId sessionId, time_t &t) override
+  {
+    t = changeTime;
+    return 0;
+  }
+
+  int _getProducerInfoList(T::SessionId sessionId, T::ProducerInfoList &producerInfoList) override
+  {
+    producerListCalls++;
+    return ContentServer::MemoryImplementation::_getProducerInfoList(sessionId, producerInfoList);
+  }
+
+ private:
+  std::atomic<uint> producerListCalls{0};
+  std::atomic<time_t> changeTime{0};
+};
 
 class GridWorld
 {
@@ -122,7 +171,19 @@ class GridWorld
     g.mStatus = T::GenerationInfo::Status::Ready;
     g.mSourceId = 100;
     BOOST_TEST_REQUIRE(contentServer.addGenerationInfo(0, g) == 0);
+    addFiles(producer, g.mGenerationId, files);
+    return g.mGenerationId;
+  }
 
+  // Register GRIB files into a generation of the producer. With a filter only the accepted
+  // messages are registered (the parameter mappings are generated for all of them, so that the
+  // rest can be registered after start()).
+  void addFiles(const std::string &producer,
+                T::GenerationId generationId,
+                const std::vector<std::string> &files,
+                const std::function<bool(const GRID::Message &)> &filter = {})
+  {
+    const T::ProducerId producerId = producerIds[producer];
     for (const auto &file : files)
     {
       GRID::GridFile gridFile;
@@ -130,17 +191,20 @@ class GridWorld
 
       T::FileInfo f;
       f.mProducerId = producerId;
-      f.mGenerationId = g.mGenerationId;
+      f.mGenerationId = generationId;
       f.mName = file;
       f.mFileType = gridFile.getFileType();
       f.mServerType = T::FileInfo::ServerType::Filesys;
       f.mSourceId = 100;
 
       T::ContentInfoList contents;
+      T::ContentInfo ignored;
       for (uint i = 0; i < gridFile.getNumberOfMessages(); i++)
       {
         GRID::Message *message = gridFile.getMessageByIndex(i);
-        auto *c = new T::ContentInfo();
+        const char *name = message->getFmiParameterName();
+        const bool accepted = (!filter || filter(*message));
+        auto *c = (accepted ? new T::ContentInfo() : &ignored);
         c->mMessageIndex = i;
         c->mFileType = message->getMessageType();
         c->mFilePosition = message->getFilePosition();
@@ -154,11 +218,11 @@ class GridWorld
         c->mForecastNumber = message->getForecastNumber();
         c->mGeometryId = message->getGridGeometryId();
         c->mSourceId = 100;
-        contents.addContentInfo(c);
+        if (accepted)
+          contents.addContentInfo(c);
 
         // producer;mapping name;FMI_NAME;name;geometry;FMI level type;level id;level;
         // area/time/level interpolation;group flags;search match;functions;precision
-        const char *name = message->getFmiParameterName();
         if (name != nullptr && *name != '\0')
           mappingLines.insert(producer + ";" + name + ";2;" + name + ";" +
                               std::to_string(c->mGeometryId) + ";1;" +
@@ -167,7 +231,6 @@ class GridWorld
       }
       BOOST_TEST_REQUIRE(contentServer.addFileInfoWithContentList(0, f, contents) == 0);
     }
-    return g.mGenerationId;
   }
 
   // The grid definitions are needed already when the services are constructed
@@ -176,7 +239,7 @@ class GridWorld
     GridDefInit() { Identification::gridDef.init(CONFIG); }
   } gridDefInit;
 
-  ContentServer::MemoryImplementation contentServer;
+  TestContentServer contentServer;
   DataServer::ServiceImplementation dataServer;
   QueryServer::ServiceImplementation queryServer;
 

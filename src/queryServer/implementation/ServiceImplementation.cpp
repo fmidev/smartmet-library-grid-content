@@ -6312,7 +6312,14 @@ void ServiceImplementation::updateContentCacheEntry(ContentCacheEntry& entry,boo
     time_t startTime = 0;
     time_t endTime = 0xFFFFFFFF;
 
-    mContentServerPtr->getContentListByParameterAndGenerationId(sessionId,generationId,parameterKeyType,parameterKey,parameterLevelId,level,level,forecastType,forecastNumber,geometryId,startTime,endTime,0,entry.contentInfoList);
+    // An entry found with the level independent hash is shared by all levels: it must not be filled
+    // with the contents of the requested level only.
+
+    if (hash == hash3)
+      entry.contentInfoList.clear();
+    else
+      mContentServerPtr->getContentListByParameterAndGenerationId(sessionId,generationId,parameterKeyType,parameterKey,parameterLevelId,level,level,forecastType,forecastNumber,geometryId,startTime,endTime,0,entry.contentInfoList);
+
     if (entry.contentInfoList.getLength() == 0)
     {
       // It seems that the content information on the required level is not available. Let's ignore
