@@ -706,4 +706,31 @@ BOOST_AUTO_TEST_CASE(forecast_without_a_type_with_two_control_forecasts)
       });
 }
 
+BOOST_AUTO_TEST_CASE(parameter_with_empty_parentheses_is_an_error)
+{
+  // "name(parameter:before:after)" is a time series function of the parameter: without a
+  // parameter the request is refused
+  for (const char *param : {"Temperature()", "()", "mean_t()"})
+  {
+    T::AttributeList attributes;
+    attributes.addAttribute("producer", PRODUCER);
+    attributes.addAttribute("param", param);
+
+    QueryServer::Query q;
+    QueryServer::QueryConfigurator configurator;
+    BOOST_CHECK_THROW(configurator.configure(q, attributes), Fmi::Exception);
+  }
+
+  T::AttributeList attributes;
+  attributes.addAttribute("producer", PRODUCER);
+  attributes.addAttribute("param", "mean_t(Temperature:3h:1h)");
+  QueryServer::Query q;
+  QueryServer::QueryConfigurator configurator;
+  configurator.configure(q, attributes);
+  BOOST_TEST_REQUIRE(q.mQueryParameterList.size() == 1U);
+  BOOST_TEST(q.mQueryParameterList[0].mParam == "Temperature");
+  BOOST_TEST(q.mQueryParameterList[0].mTimestepsBefore == 3U);
+  BOOST_TEST(q.mQueryParameterList[0].mTimestepsAfter == 1U);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

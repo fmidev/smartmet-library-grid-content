@@ -632,6 +632,13 @@ void QueryConfigurator::configureParameter(const Query& /*query*/,QueryParameter
         std::vector<std::string> partList;
         splitString(p1,':',partList);
 
+        if (partList.empty())
+        {
+          Fmi::Exception exception(BCP,"The parameter inside the parentheses is missing!");
+          exception.addParameter("Parameter",param.mOrigParam);
+          throw exception;
+        }
+
         param.mParam = partList[0];
         param.mParameterKey = partList[0];
         param.mSymbolicName = partList[0];
