@@ -210,12 +210,15 @@ void Function_mode::executeFunctionCall9(uint columns,uint rows,std::vector<std:
         {
           val = inParameters[t][s];
 
-          auto  key = (Int64)std::llround(val*mul);
-          auto it = valueCount.find(key);
-          if (it != valueCount.end())
-            it->second++;
-          else
-            valueCount.insert(std::pair<Int64 ,int>(key,1));
+          if (val != ParamValueMissing)
+          {
+            auto  key = (Int64)std::llround(val*mul);
+            auto it = valueCount.find(key);
+            if (it != valueCount.end())
+              it->second++;
+            else
+              valueCount.insert(std::pair<Int64 ,int>(key,1));
+          }
         }
       }
 
@@ -279,12 +282,15 @@ void Function_mode::executeFunctionCall9(uint columns,uint rows,std::vector<std:
         {
           val = inParameters[t][s];
 
-          auto  key = (Int64)std::llround(val*mul);
-          auto it = valueCount.find(key);
-          if (it != valueCount.end())
-            it->second++;
-          else
-            valueCount.insert(std::pair<Int64 ,int>(key,1));
+          if (val != ParamValueMissing)
+          {
+            auto  key = (Int64)std::llround(val*mul);
+            auto it = valueCount.find(key);
+            if (it != valueCount.end())
+              it->second++;
+            else
+              valueCount.insert(std::pair<Int64 ,int>(key,1));
+          }
         }
       }
 

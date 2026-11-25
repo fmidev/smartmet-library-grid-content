@@ -539,3 +539,30 @@ BOOST_AUTO_TEST_CASE(sub_and_feels_like_grids_with_a_shorter_input)
   for (auto v : fout4)
     BOOST_TEST(v == static_cast<float>(M));
 }
+
+BOOST_AUTO_TEST_CASE(mode_grid_skips_missing_members)
+{
+  // Three members and three grid points: missing members are not candidates for the most
+  // common value, as in the point version (MODE{0;M;1;2} is 1)
+  Function_mode f;
+  const std::vector<double> ext = {0};
+  std::vector<double> scalar = {0, M, 1, 2};
+  BOOST_TEST(f.executeFunctionCall1(scalar) == 1.0);
+
+  std::vector<std::vector<double>> grids = {{M, M, M}, {1, M, M}, {2, 3, M}};
+  std::vector<double> out;
+  f.executeFunctionCall9(3, 1, grids, ext, out);
+  BOOST_TEST_REQUIRE(out.size() == 3U);
+  BOOST_TEST(out[0] == 1.0);
+  BOOST_TEST(out[1] == 3.0);
+  BOOST_TEST(out[2] == M);
+
+  const float FM = static_cast<float>(M);
+  std::vector<std::vector<float>> fgrids = {{FM, FM, FM}, {1, FM, FM}, {2, 3, FM}};
+  std::vector<float> fout;
+  f.executeFunctionCall9(3, 1, fgrids, ext, fout);
+  BOOST_TEST_REQUIRE(fout.size() == 3U);
+  BOOST_TEST(fout[0] == 1.0F);
+  BOOST_TEST(fout[1] == 3.0F);
+  BOOST_TEST(fout[2] == FM);
+}
