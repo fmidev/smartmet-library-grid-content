@@ -230,6 +230,22 @@ void checkDataTimesAgree(GridWorld &world, const std::map<std::string, double> &
     BOOST_TEST(pointValue(world, param, time) == value, time);
 }
 
+// A second name for a file (a file can be registered only once), removed when the object goes out of scope
+class TempLink
+{
+ public:
+  explicit TempLink(const std::string &file) : itsFile("", "gridlink"), itsName(itsFile.name() + ".grib")
+  {
+    BOOST_TEST_REQUIRE(symlink(file.c_str(), itsName.c_str()) == 0);
+  }
+  ~TempLink() { unlink(itsName.c_str()); }
+  const std::string &name() const { return itsName; }
+
+ private:
+  TempFile itsFile;
+  std::string itsName;
+};
+
 }  // namespace
 
 BOOST_AUTO_TEST_SUITE(query_server, *fixtures({CONFIG, PAL}))
@@ -1025,14 +1041,8 @@ BOOST_AUTO_TEST_CASE(levels_of_a_parameter_that_arrives_after_the_first_query)
       []
       {
         // The same file under two names: first without the temperatures, then they only
-        TempFile name("", "gridlink");
-        const std::string link = name.name() + ".grib";
-        BOOST_TEST_REQUIRE(symlink(ECP.c_str(), link.c_str()) == 0);
-        struct Unlink
-        {
-          const std::string &file;
-          ~Unlink() { unlink(file.c_str()); }
-        } removeLink{link};
+        TempLink ecp(ECP);
+        const std::string link = ecp.name();
         auto isTemperature = [](const GRID::Message &m) { return m.getFmiParameterName() == std::string("Temperature"); };
 
         GridWorld world;
@@ -1066,6 +1076,48 @@ BOOST_AUTO_TEST_CASE(levels_of_a_parameter_that_arrives_after_the_first_query)
         BOOST_TEST(query(85000) != ParamValueMissing);
         BOOST_TEST(query(50000) != ParamValueMissing);
         BOOST_TEST(query(85000) != query(50000));
+      });
+}
+
+BOOST_AUTO_TEST_CASE(height_level_point_value_beyond_the_newest_run)
+{
+  // The 06 run ends at 00 UTC of the next day, the 00 run goes on: a time after the end of the
+  // newest run comes from the previous run, on a height level as on a pressure level
+  requireFixture(ECP);
+  withFmiErrors(
+      []
+      {
+        TempLink ecp(ECP);
+        GridWorld world;
+        world.addProducer(PRESSURE_PRODUCER, "20080909T000000", {ECP});
+        const auto next = world.addProducer(PRESSURE_PRODUCER, "20080909T060000", {});
+        world.addFiles(PRESSURE_PRODUCER,
+                       next,
+                       {ecp.name()},
+                       [](const GRID::Message &m) { return m.getForecastTime() <= std::string("20080910T000000"); });
+        world.start("", PRESSURE_PRODUCER + ";2;" + PRESSURE_PRODUCER + ";GeopHeight;1.0\n");
+
+        auto query = [&](const std::string &level, const std::string &time)
+        {
+          T::ParamValue value = ParamValueMissing;
+          world.queryServer.getParameterValueByPointAndTime(0,
+                                                            PRESSURE_PRODUCER,
+                                                            "Temperature::5901:2:" + level,
+                                                            T::CoordinateTypeValue::LATLON_COORDINATES,
+                                                            LON1,
+                                                            LAT1,
+                                                            time,
+                                                            T::AreaInterpolationMethod::Linear,
+                                                            T::TimeInterpolationMethod::Linear,
+                                                            T::LevelInterpolationMethod::Linear,
+                                                            value);
+          return value;
+        };
+
+        BOOST_TEST(query("85000", "20080909T120000") != ParamValueMissing);
+        BOOST_TEST(query("M2000", "20080909T120000") != ParamValueMissing);
+        BOOST_TEST(query("85000", "20080912T120000") != ParamValueMissing);
+        BOOST_TEST(query("M2000", "20080912T120000") != ParamValueMissing);
       });
 }
 

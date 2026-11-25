@@ -8176,12 +8176,14 @@ bool ServiceImplementation::getPointValuesByHeight(
     std::vector<std::string> functionParams;
     bool conversionByFunction = getValueConversion(pInfo,function,functionParams,modificationOperation,modificationParameters);
 
+    // Without the height levels of the time there are no values: the search continues from the next generation or producer
+
     HeightRec_vec recs;
-    if (getClosestLevelsByHeight(producerInfo.mProducerId,generationId,producerGeometryId,qParam.mParameterLevelId,qParam.mForecastType,qParam.mForecastNumber,forecastTime,coordinateType,coordinates,paramLevel,recs)  &&  recs.size() == coordinates.size())
-    {
-      if (!addPointValuesByHeight(query,coordinates,recs,qParam,producerInfo,producerGeometryId,generationId,analysisTime,generationFlags,pInfo,forecastTime,paramLevelId,paramLevel,newProducerId,areaInterpolationMethod,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,valueList))
-        return false;
-    }
+    if (!getClosestLevelsByHeight(producerInfo.mProducerId,generationId,producerGeometryId,qParam.mParameterLevelId,qParam.mForecastType,qParam.mForecastNumber,forecastTime,coordinateType,coordinates,paramLevel,recs)  ||  recs.size() != coordinates.size())
+      return false;
+
+    if (!addPointValuesByHeight(query,coordinates,recs,qParam,producerInfo,producerGeometryId,generationId,analysisTime,generationFlags,pInfo,forecastTime,paramLevelId,paramLevel,newProducerId,areaInterpolationMethod,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,valueList))
+      return false;
 
     if (conversionByFunction)
       executeConversion(function, functionParams, forecastTime, valueList.mValueList);
