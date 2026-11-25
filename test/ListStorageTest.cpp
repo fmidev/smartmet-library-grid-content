@@ -211,3 +211,46 @@ BOOST_AUTO_TEST_CASE(deleted_last_file_is_not_copied)
   BOOST_TEST(copy2.getFileInfoById(1) != nullptr);
   BOOST_TEST(copy2.getFileInfoById(2) == nullptr);
 }
+
+// The copy constructors must leave out the records marked as deleted without leaving holes
+// into the array: the binary search reads every slot below the length of the list.
+
+BOOST_AUTO_TEST_CASE(copy_constructor_skips_a_generation_marked_deleted)
+{
+  T::GenerationInfoList list;
+  list.setComparisonMethod(T::GenerationInfo::ComparisonMethod::generationId);
+  for (uint id = 1; id <= 3; id++)
+  {
+    auto *g = new T::GenerationInfo();
+    g->mGenerationId = id;
+    list.addGenerationInfo(g);
+  }
+  BOOST_TEST_REQUIRE(list.markDeletedById(2) == 1U);
+
+  T::GenerationInfoList copy(list);
+  BOOST_TEST_REQUIRE(copy.getLength() == 2U);
+  BOOST_TEST(copy.getGenerationInfoById(1) != nullptr);
+  BOOST_TEST(copy.getGenerationInfoById(2) == nullptr);
+  BOOST_TEST(copy.getGenerationInfoById(3) != nullptr);
+}
+
+BOOST_AUTO_TEST_CASE(copy_constructor_skips_a_geometry_marked_deleted)
+{
+  T::GeometryInfoList list;
+  list.setComparisonMethod(T::GeometryInfo::ComparisonMethod::generationId);
+  for (uint id = 1; id <= 3; id++)
+  {
+    auto *g = new T::GeometryInfo();
+    g->mGenerationId = id;
+    g->mGeometryId = 1008;
+    g->mLevelId = 1;
+    list.addGeometryInfo(g);
+  }
+  BOOST_TEST_REQUIRE(list.markDeletedById(2, 1008, 1) == 1U);
+
+  T::GeometryInfoList copy(list);
+  BOOST_TEST_REQUIRE(copy.getLength() == 2U);
+  BOOST_TEST(copy.getGeometryInfoById(1, 1008, 1) != nullptr);
+  BOOST_TEST(copy.getGeometryInfoById(2, 1008, 1) == nullptr);
+  BOOST_TEST(copy.getGeometryInfoById(3, 1008, 1) != nullptr);
+}

@@ -148,18 +148,20 @@ GeometryInfoList::GeometryInfoList(GeometryInfoList& geometryInfoList)
     {
       mArray = new GeometryInfoPtr[mSize];
 
+      // The records marked as deleted are left out: no holes into the sorted range
+
+      uint p = 0;
       for (uint t=0; t<mSize; t++)
       {
+        mArray[t] = nullptr;
         GeometryInfo *info = geometryInfoList.getGeometryInfoByIndexNoCheck(t);
         if (info != nullptr && (info->mFlags & T::GeometryInfo::Flags::DeletedGeometry) == 0)
         {
-          mArray[t] = info->duplicate();
-        }
-        else
-        {
-          mArray[t] = nullptr;
+          mArray[p] = info->duplicate();
+          p++;
         }
       }
+      mLength = p;
     }
     if (geometryInfoList.getModificationLockPtr() != mModificationLockPtr)
       geometryInfoList.unlock();

@@ -148,18 +148,20 @@ GenerationInfoList::GenerationInfoList(GenerationInfoList& generationInfoList)
     {
       mArray = new GenerationInfoPtr[mSize];
 
+      // The records marked as deleted are left out: no holes into the sorted range
+
+      uint p = 0;
       for (uint t=0; t<mSize; t++)
       {
+        mArray[t] = nullptr;
         GenerationInfo *info = generationInfoList.getGenerationInfoByIndexNoCheck(t);
         if (info != nullptr && (info->mFlags & T::GenerationInfo::Flags::DeletedGeneration) == 0)
         {
-          mArray[t] = info->duplicate();
-        }
-        else
-        {
-          mArray[t] = nullptr;
+          mArray[p] = info->duplicate();
+          p++;
         }
       }
+      mLength = p;
     }
     if (generationInfoList.getModificationLockPtr() != mModificationLockPtr)
       generationInfoList.unlock();
