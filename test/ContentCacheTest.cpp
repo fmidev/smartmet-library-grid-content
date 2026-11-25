@@ -588,3 +588,24 @@ BOOST_AUTO_TEST_CASE(merge_does_not_claim_to_add_a_producer)
   BOOST_TEST(merge.addGenerationInfo(SESSION, g) == CS::Result::NO_PERMANENT_STORAGE_DEFINED);
   BOOST_TEST(producerCount(merge) == 0U);
 }
+
+BOOST_DATA_TEST_CASE(reload_does_not_duplicate_the_records, bdata::make(MODES), swap)
+{
+  // A reload reads everything again; the records the cache already has must not be there twice
+  Storage storage;
+  T::ProducerInfo p = makeProducer("P");
+  storage.addProducerInfo(SESSION, p);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  storage.addGenerationInfo(SESSION, g);
+  addFiles(storage, p.mProducerId, g.mGenerationId, "p", 4, PARAMS);
+
+  Cache cache(storage, swap);
+  cache.sync();
+  BOOST_TEST_REQUIRE(contentCount(cache) == 12U);
+
+  cache.reloadData();
+  cache.sync();
+  requireSame(storage, cache);
+  BOOST_TEST(contentCount(cache) == 12U);
+  BOOST_TEST(fileCount(cache) == 4U);
+}

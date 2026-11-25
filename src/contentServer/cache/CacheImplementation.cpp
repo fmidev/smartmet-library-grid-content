@@ -571,6 +571,27 @@ void CacheImplementation::reloadData()
 
       readContentList();
 
+      if (!mContentSwapEnabled)
+      {
+        // Without the content swap the next update adds the lists just read into the search structure,
+        // which must not keep the old records.
+
+        auto ssp = activeSearchStructure();
+        if (ssp)
+        {
+          AutoWriteLock writeLock(&mSearchModificationLock);
+
+          for (int t=CONTENT_LIST_COUNT-1; t>= 0; t--)
+            ssp->mContentInfoList[t].clear();
+
+          ssp->mFileInfoListByName.clear();
+          ssp->mFileInfoList.clear();
+          ssp->mGeometryInfoList.clear();
+          ssp->mGenerationInfoList.clear();
+          ssp->mProducerInfoList.clear();
+        }
+      }
+
       mUpdateInProgress = false;
       mContentUpdateTime = 0;
     }
