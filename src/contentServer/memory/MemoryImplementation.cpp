@@ -6415,6 +6415,13 @@ bool MemoryImplementation::syncFileList()
 
 
 
+// The mark of the content records that were found in the csv-file. ContentInfo::mFlags has 16 bits
+// (the files, generations, geometries and producers have 32 bit flags and use the highest bit).
+
+const ushort ContentFoundInFile = 0x8000;
+
+
+
 /*! \brief Memory backend: add or mark the content of one line of the content csv-file. Added contents are also
            collected to contentToAdd. Returns false when too many events were added. */
 
@@ -6433,7 +6440,7 @@ bool MemoryImplementation::syncContentCsvLine(char *st,T::ContentInfoList& conte
     T::ContentInfo *info = mContentInfoList[0].getContentInfoByFileIdAndMessageIndex(rec->mFileId,rec->mMessageIndex);
     if (info != nullptr)
     {
-      info->mFlags = info->mFlags | 0x80000000;
+      info->mFlags = info->mFlags | ContentFoundInFile;
       delete rec;
       return true;
     }
@@ -6446,7 +6453,7 @@ bool MemoryImplementation::syncContentCsvLine(char *st,T::ContentInfoList& conte
       return true;
     }
 
-    rec->mFlags = rec->mFlags | 0x80000000;
+    rec->mFlags = rec->mFlags | ContentFoundInFile;
     contentToAdd.addContentInfo(rec);
     mContentInfoList[0].addContentInfo(rec);
     addEvent(EventType::CONTENT_ADDED,rec->mFileId,rec->mMessageIndex,0,0);
@@ -6473,14 +6480,14 @@ bool MemoryImplementation::deleteUnsyncedContents(T::EventId startEventId,uint m
     for (uint t=0; t<len; t++)
     {
       T::ContentInfo *info = mContentInfoList[0].getContentInfoByIndex(t);
-      if ((info->mFlags &  0x80000000) == 0)
+      if ((info->mFlags &  ContentFoundInFile) == 0)
       {
         // The generation is not in the csv-file anymore. We should delete it.
         info->mFlags = info->mFlags | T::ContentInfo::Flags::DeletedContent;
         addEvent(EventType::CONTENT_DELETED,info->mFileId,info->mMessageIndex,0,0);
         if ((mMaxEventId - startEventId) > maxLen)
         {
-          info->mFlags = info->mFlags & 0x7FFFFFFF;
+          info->mFlags = info->mFlags & ~ContentFoundInFile;
           for (int t=CONTENT_LIST_COUNT-1; t>=0; t--)
           {
             mContentInfoList[t].deleteMarkedContent();
@@ -6488,7 +6495,7 @@ bool MemoryImplementation::deleteUnsyncedContents(T::EventId startEventId,uint m
           return false;
         }
       }
-      info->mFlags = info->mFlags & 0x7FFFFFFF;
+      info->mFlags = info->mFlags & ~ContentFoundInFile;
     }
 
     for (int t=CONTENT_LIST_COUNT-1; t>=0; t--)
@@ -6528,7 +6535,7 @@ bool MemoryImplementation::syncContentList()
     for (uint t=0; t<len; t++)
     {
       T::ContentInfo *info = mContentInfoList[0].getContentInfoByIndex(t);
-      info->mFlags = info->mFlags & 0x7FFFFFFF;
+      info->mFlags = info->mFlags & ~ContentFoundInFile;
     }
 
     T::ContentInfoList contentToAdd;

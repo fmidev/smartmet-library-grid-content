@@ -722,3 +722,57 @@ BOOST_AUTO_TEST_CASE(content_directory_has_the_changed_records)
   BOOST_TEST(contents.getContentInfoByIndex(0)->mFmiParameterId == 154);
   std::filesystem::remove_all(dir);
 }
+
+namespace
+{
+// A content server following the files of a content directory (the "file" content source), with
+// the synchronization run by the test instead of the background thread
+class SyncedServer : public CS::MemoryImplementation
+{
+ public:
+  explicit SyncedServer(const std::string &dir)
+  {
+    init(true, false, false, true, dir, 0);
+    mContentSyncEnabled = true;
+  }
+
+  using CS::MemoryImplementation::syncContentList;
+  using CS::MemoryImplementation::syncFileList;
+  using CS::MemoryImplementation::syncGeometryList;
+};
+}  // namespace
+
+BOOST_AUTO_TEST_CASE(synchronization_keeps_the_content_that_is_still_in_the_file)
+{
+  char tmpl[] = "/tmp/gridcontent-XXXXXX";
+  const std::string dir = mkdtemp(tmpl);
+  {
+    CS::MemoryImplementation saver;
+    saver.init(false, true, false, true, dir, 0);
+    T::ProducerInfo p = makeProducer("P");
+    BOOST_TEST_REQUIRE(saver.addProducerInfo(SESSION, p) == 0);
+    T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+    BOOST_TEST_REQUIRE(saver.addGenerationInfo(SESSION, g) == 0);
+    auto files = addFiles(saver, p.mProducerId, g.mGenerationId, "a", 2, PARAMS);
+
+    SyncedServer cs(dir);
+    BOOST_TEST_REQUIRE(contentCount(cs) == 6U);
+
+    // One file more: its content is added and nothing is deleted
+    addFiles(saver, p.mProducerId, g.mGenerationId, "b", 1, PARAMS);
+    BOOST_TEST_REQUIRE(cs.syncFileList());
+    T::EventId before = lastEventId(cs);
+    BOOST_TEST_REQUIRE(cs.syncContentList());
+    BOOST_TEST(contentCount(cs) == 9U);
+    BOOST_TEST(contentKeys(cs, g.mGenerationId) == contentKeys(saver, g.mGenerationId), boost::test_tools::per_element());
+    const std::vector<uint> added(3, uint(CS::EventType::CONTENT_ADDED));
+    BOOST_TEST(eventTypes(cs, before + 1) == added, boost::test_tools::per_element());
+
+    // A deleted file: only its content is deleted
+    BOOST_TEST_REQUIRE(saver.deleteFileInfoById(SESSION, files[0]) == 0);
+    BOOST_TEST_REQUIRE(cs.syncContentList());
+    BOOST_TEST(contentCount(cs) == 6U);
+    BOOST_TEST(contentKeys(cs, g.mGenerationId) == contentKeys(saver, g.mGenerationId), boost::test_tools::per_element());
+  }
+  std::filesystem::remove_all(dir);
+}
