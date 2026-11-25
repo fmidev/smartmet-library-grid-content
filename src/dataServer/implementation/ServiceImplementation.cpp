@@ -6066,13 +6066,18 @@ void ServiceImplementation::fullUpdate()
   {
     PRINT_DATA(mDebugLog,"****************** FULL UPDATE START *********************\n");
 
-    T::ContentInfoList fullContentList;
-    readContentList(fullContentList);
-    fullContentList.sort(T::ContentInfo::ComparisonMethod::file_message);
+    // The last event is asked before the content is read: the content added while the content list is read
+    // is not necessarily in the list, so its events must be processed after the update (processing the event
+    // of a content that is in the list is harmless).
 
     T::EventInfo eventInfo;
 
     int result  = mContentServer->getLastEventInfo(mServerSessionId,mServerId,eventInfo);
+
+    T::ContentInfoList fullContentList;
+    readContentList(fullContentList);
+    fullContentList.sort(T::ContentInfo::ComparisonMethod::file_message);
+
     if (result == Result::OK)
     {
       mLastProcessedEventId = eventInfo.mEventId;

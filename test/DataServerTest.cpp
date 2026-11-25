@@ -10,6 +10,7 @@
 #include <grid-files/identification/GridDef.h>
 #include <grid-files/grid/Typedefs.h>
 #include <filesystem>
+#include <functional>
 #include <ctime>
 #include <string>
 #include "TestCommon.h"
@@ -31,6 +32,39 @@ class TestDataServer : public DataServer::ServiceImplementation
  public:
   using DataServer::ServiceImplementation::fullUpdate;
   using DataServer::ServiceImplementation::getGridFile;
+  using DataServer::ServiceImplementation::processEvents;
+};
+
+// A content server that can change its content right after the whole content list has been read
+class TestContentServer : public ContentServer::MemoryImplementation
+{
+ public:
+  std::function<void()> afterContentListRead;
+
+ protected:
+  int _getContentList(T::SessionId sessionId,
+                      T::FileId startFileId,
+                      T::MessageIndex startMessageIndex,
+                      int maxRecords,
+                      T::ContentInfoList &contentInfoList) override
+  {
+    int result = ContentServer::MemoryImplementation::_getContentList(
+        sessionId, startFileId, startMessageIndex, maxRecords, contentInfoList);
+    if (result == 0 && contentInfoList.getLength() == 0 && afterContentListRead)
+    {
+      auto action = afterContentListRead;
+      afterContentListRead = nullptr;
+      action();
+    }
+    return result;
+  }
+};
+
+enum class Messages
+{
+  All,
+  WithBrokenMessage,  // one more message (index messageCount) registered beyond the end of the file
+  WithoutLastMessage  // the last message (lastMessage, index messageCount) is not registered
 };
 
 // A content server with one file, and a data server with the given data directory
@@ -42,15 +76,16 @@ struct World
     GridDefInit() { Identification::gridDef.init(CONFIG); }
   } gridDefInit;
 
-  ContentServer::MemoryImplementation contentServer;
+  TestContentServer contentServer;
   TestDataServer dataServer;
   T::FileId fileId = 0;
 
-  // fileName is the name of the file in the content server. With brokenMessage the file gets one
-  // more message (index messageCount) that is registered beyond the end of the file.
+  // The number of the registered messages that can be read
   uint messageCount = 0;
+  T::ContentInfo lastMessage;
 
-  World(const std::string &dataDir, const std::string &fileName, bool brokenMessage = false)
+  // fileName is the name of the file in the content server
+  World(const std::string &dataDir, const std::string &fileName, Messages messages = Messages::All)
   {
     contentServer.init(false, false, false, true, "/nonexistent", 0);
     dataServer.init(0, 1, "test", "", dataDir, &contentServer);
@@ -85,11 +120,17 @@ struct World
       c->mForecastNumber = message->getForecastNumber();
       c->mGeometryId = message->getGridGeometryId();
       c->mSourceId = 100;
-      contents.addContentInfo(c);
+      if (messages == Messages::WithoutLastMessage && i > 0 && i + 1 == gridFile.getNumberOfMessages())
+      {
+        lastMessage = *c;
+        delete c;
+      }
+      else
+        contents.addContentInfo(c);
     }
     BOOST_TEST_REQUIRE(contents.getLength() > 0U);
     messageCount = contents.getLength();
-    if (brokenMessage)
+    if (messages == Messages::WithBrokenMessage)
     {
       auto *c = new T::ContentInfo(*contents.getContentInfoByIndex(0));
       c->mMessageIndex = messageCount;
@@ -99,6 +140,9 @@ struct World
     }
     BOOST_TEST_REQUIRE(contentServer.addFileInfoWithContentList(SESSION, f, contents) == 0);
     fileId = f.mFileId;
+    lastMessage.mFileId = f.mFileId;
+    lastMessage.mProducerId = p.mProducerId;
+    lastMessage.mGenerationId = g.mGenerationId;
   }
 
   ~World()
@@ -218,7 +262,7 @@ BOOST_AUTO_TEST_CASE(file_with_a_message_position_error_gets_a_deletion_time)
   // being written) makes the whole file unusable. The file is then marked to be deleted within
   // a minute, so that it is loaded again, also when it had no deletion time.
   requireFixture(CONFIG);
-  World w("", GRIB, true);
+  World w("", GRIB, Messages::WithBrokenMessage);
 
   T::GridData data;
   BOOST_TEST_REQUIRE(w.dataServer.getGridData(SESSION, w.fileId, 0, data) == 0);
@@ -243,6 +287,26 @@ BOOST_AUTO_TEST_CASE(file_with_a_message_position_error_gets_a_deletion_time)
   BOOST_TEST(w.dataServer.getGridFile(w.fileId).get() == nullptr);
   BOOST_TEST(file->getDeletionTime() >= now);
   BOOST_TEST(file->getDeletionTime() <= time(nullptr) + 60);
+}
+
+BOOST_AUTO_TEST_CASE(content_added_during_a_full_update_is_not_lost)
+{
+  // A message registered while the full update reads the content list is not in the list. Its
+  // event must still be processed after the update.
+  requireFixture(CONFIG);
+  World w("", GRIB, Messages::WithoutLastMessage);
+  w.contentServer.afterContentListRead = [&]
+  { BOOST_TEST_REQUIRE(w.contentServer.addContentInfo(SESSION, w.lastMessage) == 0); };
+
+  w.dataServer.fullUpdate();
+  BOOST_TEST(!w.contentServer.afterContentListRead);
+  w.dataServer.processEvents();
+
+  T::GridData data;
+  BOOST_TEST(w.dataServer.getGridData(SESSION, w.fileId, 0, data) == 0);
+  T::GridData last;
+  BOOST_TEST(w.dataServer.getGridData(SESSION, w.fileId, w.messageCount, last) == 0);
+  BOOST_TEST(!last.mValues.empty());
 }
 
 BOOST_AUTO_TEST_SUITE_END()
