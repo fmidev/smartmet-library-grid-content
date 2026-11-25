@@ -826,3 +826,40 @@ BOOST_AUTO_TEST_CASE(synchronization_in_parts_adds_the_content_to_the_searches)
   }
   std::filesystem::remove_all(dir);
 }
+
+BOOST_AUTO_TEST_CASE(synchronized_geometry_event_has_the_level_id)
+{
+  // The content caches read an added geometry with the three ids of the event
+  char tmpl[] = "/tmp/gridcontent-XXXXXX";
+  const std::string dir = mkdtemp(tmpl);
+  {
+    CS::MemoryImplementation saver;
+    saver.init(false, true, false, true, dir, 0);
+    T::ProducerInfo p = makeProducer("P");
+    BOOST_TEST_REQUIRE(saver.addProducerInfo(SESSION, p) == 0);
+    T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+    BOOST_TEST_REQUIRE(saver.addGenerationInfo(SESSION, g) == 0);
+
+    SyncedServer cs(dir);
+    BOOST_TEST_REQUIRE(generationCount(cs) == 1U);
+
+    T::GeometryInfo geom;
+    geom.mProducerId = p.mProducerId;
+    geom.mGenerationId = g.mGenerationId;
+    geom.mGeometryId = 1008;
+    geom.mLevelId = 2;
+    geom.mSourceId = 100;
+    BOOST_TEST_REQUIRE(saver.addGeometryInfo(SESSION, geom) == 0);
+
+    BOOST_TEST_REQUIRE(cs.syncGeometryList());
+    T::EventInfo e;
+    BOOST_TEST_REQUIRE(cs.getLastEventInfo(SESSION, 0, e) == 0);
+    BOOST_TEST_REQUIRE(e.mType == uint(CS::EventType::GEOMETRY_ADDED));
+    BOOST_TEST(e.mId1 == g.mGenerationId);
+    BOOST_TEST(e.mId2 == 1008U);
+    BOOST_TEST(e.mId3 == 2U);
+    T::GeometryInfo found;
+    BOOST_TEST(cs.getGeometryInfoById(SESSION, e.mId1, e.mId2, e.mId3, found) == 0);
+  }
+  std::filesystem::remove_all(dir);
+}

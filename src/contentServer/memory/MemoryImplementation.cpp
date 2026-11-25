@@ -6205,7 +6205,7 @@ bool MemoryImplementation::syncGeometryList()
           {
             rec->mFlags = rec->mFlags | 0x80000000;
             mGeometryInfoList.addGeometryInfo(rec);
-            addEvent(EventType::GEOMETRY_ADDED,rec->mGenerationId,rec->mGeometryId,0,0);
+            addEvent(EventType::GEOMETRY_ADDED,rec->mGenerationId,rec->mGeometryId,rec->mLevelId,0);
           }
           else
           {
