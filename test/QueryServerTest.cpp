@@ -1121,4 +1121,48 @@ BOOST_AUTO_TEST_CASE(height_level_point_value_beyond_the_newest_run)
       });
 }
 
+BOOST_AUTO_TEST_CASE(height_level_value_vector_has_its_source_information)
+{
+  // The grid of a height level tells where it came from and that data was found, like the grid
+  // of a pressure level
+  requireFixture(ECP);
+  withFmiErrors(
+      []
+      {
+        GridWorld world;
+        const auto generationId = world.addProducer(PRESSURE_PRODUCER, "20080909T000000", {ECP});
+        world.start("", PRESSURE_PRODUCER + ";2;" + PRESSURE_PRODUCER + ";GeopHeight;1.0\n");
+
+        for (const char *level : {"85000", "M2000"})
+        {
+          BOOST_TEST_CONTEXT("level " << level)
+          {
+            T::AttributeList attributes;
+            attributes.addAttribute("timelist", "20080909T120000");
+            attributes.addAttribute("producer", PRESSURE_PRODUCER);
+            attributes.addAttribute("param", "Temperature:" + PRESSURE_PRODUCER + ":5901:2:" + level);
+
+            QueryServer::Query q;
+            QueryServer::QueryConfigurator configurator;
+            configurator.configure(q, attributes);
+            BOOST_TEST_REQUIRE(q.mQueryParameterList.size() == 1U);
+            q.mQueryParameterList[0].mType = QueryServer::QueryParameter::Type::Vector;
+            q.mQueryParameterList[0].mLocationType = QueryServer::QueryParameter::LocationType::Geometry;
+            q.mAttributeList.addAttribute("grid.geometryId", "5901");
+            BOOST_TEST_REQUIRE(world.queryServer.executeQuery(0, q) == 0);
+
+            BOOST_TEST_REQUIRE(q.mQueryParameterList[0].mValueList.size() == 1U);
+            const auto &values = *q.mQueryParameterList[0].mValueList[0];
+            BOOST_TEST(!values.mValueVector.empty());
+            BOOST_TEST((values.mFlags & QueryServer::ParameterValues::Flags::DataAvailable) != 0U);
+            BOOST_TEST(values.mProducerId != 0U);
+            BOOST_TEST(values.mGenerationId == generationId);
+            BOOST_TEST(values.mGeometryId == 5901);
+            BOOST_TEST(values.mAnalysisTime == "20080909T000000");
+            BOOST_TEST(values.mForecastTimeUTC == utcTimeToTimeT("20080909T120000"));
+          }
+        }
+      });
+}
+
 BOOST_AUTO_TEST_SUITE_END()

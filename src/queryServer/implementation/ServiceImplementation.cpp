@@ -8377,11 +8377,11 @@ bool ServiceImplementation::getValueVectorsByHeight(
     const T::ProducerInfo& producerInfo,
     T::GeometryId producerGeometryId,
     T::GenerationId generationId,
-    const std::string& /*analysisTime*/,
-    UInt64 /*generationFlags*/,
+    const std::string& analysisTime,
+    UInt64 generationFlags,
     ParameterMapping& pInfo,
     time_t forecastTime,
-    T::ParamLevelId /*paramLevelId*/,
+    T::ParamLevelId paramLevelId,
     T::ParamLevel paramLevel,
     const T::ProducerId& /*newProducerId*/,
     ParameterValues& valueList)
@@ -8439,6 +8439,23 @@ bool ServiceImplementation::getValueVectorsByHeight(
     }
 
     setHeightValueVector(qParam,pInfo,conversionByFunction,function,functionParams,forecastTime,coordinates,valueVector,valueList);
+
+    // The source of the values. The values are interpolated from several contents, so there is no file,
+    // message or modification time of their own.
+
+    valueList.mParameterKeyType = pInfo.mParameterKeyType;
+    valueList.mParameterKey = pInfo.mParameterKey;
+    valueList.mParameterLevelId = paramLevelId;
+    valueList.mParameterLevel = paramLevel;
+    valueList.mForecastTimeUTC = forecastTime;
+    valueList.mProducerId = producerInfo.mProducerId;
+    valueList.mGenerationId = generationId;
+    valueList.mGenerationFlags = generationFlags;
+    valueList.mGeometryId = producerGeometryId;
+    valueList.mAnalysisTime = analysisTime;
+    valueList.mForecastType = qParam.mForecastType;
+    valueList.mForecastNumber = qParam.mForecastNumber;
+    valueList.mFlags = ParameterValues::Flags::DataAvailable;
 
     return true;
   }
