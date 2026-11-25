@@ -5545,6 +5545,28 @@ T::EventId MemoryImplementation::addEvent(uint eventType,UInt64 id1,UInt64 id2,U
   FUNCTION_TRACE
   try
   {
+    // The saving compares the record counts. A change can keep the count (an updated record,
+    // a file registered again), so the lists the event belongs to are marked as changed.
+
+    const uint unknownCount = 1000000000;
+    if (eventType >= EventType::PRODUCER_ADDED  &&  eventType < EventType::GENERATION_ADDED)
+      mProducerCount = unknownCount;
+    else
+    if (eventType >= EventType::GENERATION_ADDED  &&  eventType < EventType::GEOMETRY_ADDED)
+      mGenerationCount = unknownCount;
+    else
+    if (eventType >= EventType::GEOMETRY_ADDED  &&  eventType < EventType::FILE_ADDED)
+      mGeometryCount = unknownCount;
+    else
+    if (eventType >= EventType::FILE_ADDED  &&  eventType < EventType::CONTENT_ADDED)
+    {
+      mFileCount = unknownCount;
+      mContentCount = unknownCount;
+    }
+    else
+    if (eventType >= EventType::CONTENT_ADDED  &&  eventType < EventType::DELETE_VIRTUAL_CONTENT)
+      mContentCount = unknownCount;
+
     saveData();
 
     if (!mEventsEnabled)

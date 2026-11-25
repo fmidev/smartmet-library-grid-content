@@ -671,3 +671,54 @@ BOOST_AUTO_TEST_CASE(producers_by_parameter)
         BOOST_TEST(list.getLength() == 0U);
       });
 }
+
+BOOST_AUTO_TEST_CASE(content_directory_has_the_changed_records)
+{
+  // A change that keeps the number of the records (a new generation status, a renamed producer,
+  // a file registered again with other content) must reach the saved files too
+  char tmpl[] = "/tmp/gridcontent-XXXXXX";
+  const std::string dir = mkdtemp(tmpl);
+
+  T::GenerationId generationId = 0;
+  T::ProducerId producerId = 0;
+  T::FileId fileId = 0;
+  {
+    CS::MemoryImplementation saver;
+    saver.init(false, true, false, true, dir, 0);
+    T::ProducerInfo p = makeProducer("P");
+    BOOST_TEST_REQUIRE(saver.addProducerInfo(SESSION, p) == 0);
+    T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME, T::GenerationInfo::Status::Running);
+    BOOST_TEST_REQUIRE(saver.addGenerationInfo(SESSION, g) == 0);
+    auto files = addFiles(saver, p.mProducerId, g.mGenerationId, "g1", 2, PARAMS);
+    generationId = g.mGenerationId;
+    producerId = p.mProducerId;
+    fileId = files[1];
+
+    BOOST_TEST_REQUIRE(saver.setGenerationInfoStatusById(SESSION, generationId, T::GenerationInfo::Status::Ready) == 0);
+    p.mTitle = "new title";
+    BOOST_TEST_REQUIRE(saver.setProducerInfo(SESSION, p) == 0);
+
+    // The last file again, with three other content records
+    T::FileInfo f = makeFile(p.mProducerId, g.mGenerationId, "g1_001.grib");
+    T::ContentInfoList contents;
+    for (T::MessageIndex i = 0; i < 3; i++)
+      contents.addContentInfo(makeContent(154, "TD-K", 1, 0, BASE_TIME + 7200, i));
+    BOOST_TEST_REQUIRE(saver.addFileInfoWithContentList(SESSION, f, contents) == 0);
+    BOOST_TEST_REQUIRE(f.mFileId == fileId);
+    BOOST_TEST(contentCount(saver) == 6U);
+  }
+
+  CS::MemoryImplementation loader;
+  loader.init(true, false, false, false, dir, 0);
+  T::GenerationInfo g;
+  BOOST_TEST_REQUIRE(loader.getGenerationInfoById(SESSION, generationId, g) == 0);
+  BOOST_TEST(static_cast<int>(g.mStatus) == static_cast<int>(T::GenerationInfo::Status::Ready));
+  T::ProducerInfo p;
+  BOOST_TEST_REQUIRE(loader.getProducerInfoById(SESSION, producerId, p) == 0);
+  BOOST_TEST(p.mTitle == "new title");
+  T::ContentInfoList contents;
+  BOOST_TEST_REQUIRE(loader.getContentListByFileId(SESSION, fileId, contents) == 0);
+  BOOST_TEST_REQUIRE(contents.getLength() == 3U);
+  BOOST_TEST(contents.getContentInfoByIndex(0)->mFmiParameterId == 154);
+  std::filesystem::remove_all(dir);
+}
