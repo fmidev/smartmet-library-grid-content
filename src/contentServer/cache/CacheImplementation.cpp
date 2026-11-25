@@ -7441,6 +7441,59 @@ void CacheImplementation::addCachedContent(T::ContentInfo *contentInfo)
 
 
 
+/*! \brief Returns true if the content swap is not in use and the search structure already has the file
+           (the files and contents are moved there from the primary lists). */
+
+bool CacheImplementation::isFileInSearchStructure(T::FileId fileId)
+{
+  try
+  {
+    if (mContentSwapEnabled)
+      return false;
+
+    auto ssp = activeSearchStructure();
+    if (!ssp)
+      return false;
+
+    AutoReadLock readLock(&mSearchModificationLock);
+    return ssp->mFileInfoList.getFileInfoById(fileId) != nullptr;
+  }
+  catch (...)
+  {
+    throw Fmi::Exception(BCP,"Operation failed!",nullptr);
+  }
+}
+
+
+
+
+
+/*! \brief Returns true if the content swap is not in use and the search structure already has the content. */
+
+bool CacheImplementation::isContentInSearchStructure(T::FileId fileId,T::MessageIndex messageIndex)
+{
+  try
+  {
+    if (mContentSwapEnabled)
+      return false;
+
+    auto ssp = activeSearchStructure();
+    if (!ssp)
+      return false;
+
+    AutoReadLock readLock(&mSearchModificationLock);
+    return ssp->mContentInfoList[0].getContentInfoByFileIdAndMessageIndex(fileId,messageIndex) != nullptr;
+  }
+  catch (...)
+  {
+    throw Fmi::Exception(BCP,"Operation failed!",nullptr);
+  }
+}
+
+
+
+
+
 /*! \brief Add the file (first line) and the contents (other lines) of the FILE_ADDED event data that are not yet in the lists. */
 
 void CacheImplementation::addEventFileAndContents(const std::string& eventData)
@@ -7462,7 +7515,7 @@ void CacheImplementation::addEventFileAndContents(const std::string& eventData)
         auto *fileInfo = new T::FileInfo();
         fileInfo->setCsv(s);
 
-        if (mFileInfoList.getFileInfoById(fileInfo->mFileId) == nullptr)
+        if (mFileInfoList.getFileInfoById(fileInfo->mFileId) == nullptr  &&  !isFileInSearchStructure(fileInfo->mFileId))
         {
           mFileInfoList.addFileInfo(fileInfo);
         }
@@ -7475,7 +7528,8 @@ void CacheImplementation::addEventFileAndContents(const std::string& eventData)
       {
         auto *contentInfo = new T::ContentInfo();
         contentInfo->setCsv(s);
-        if (mContentInfoList.getContentInfoByFileIdAndMessageIndex(contentInfo->mFileId,contentInfo->mMessageIndex) == nullptr)
+        if (mContentInfoList.getContentInfoByFileIdAndMessageIndex(contentInfo->mFileId,contentInfo->mMessageIndex) == nullptr  &&
+            !isContentInSearchStructure(contentInfo->mFileId,contentInfo->mMessageIndex))
         {
           addCachedContent(contentInfo);
         }
@@ -7508,7 +7562,7 @@ void CacheImplementation::addStoredFileAndContents(T::EventInfo& eventInfo)
       return;
 
     // As in the event data path, a file that is already in the list is not added twice
-    if (mFileInfoList.getFileInfoById(fileInfo.mFileId) == nullptr)
+    if (mFileInfoList.getFileInfoById(fileInfo.mFileId) == nullptr  &&  !isFileInSearchStructure(fileInfo.mFileId))
       mFileInfoList.addFileInfo(fileInfo.duplicate());
 
     if (eventInfo.mId3 == 0)
@@ -7525,7 +7579,8 @@ void CacheImplementation::addStoredFileAndContents(T::EventInfo& eventInfo)
 
       // The lookup does not return deleted contents. A content marked deleted (old content of a file that was
       // registered again) is replaced by the new content in addOrReplaceContent.
-      if (info != nullptr  &&  mContentInfoList.getContentInfoByFileIdAndMessageIndex(info->mFileId,info->mMessageIndex) == nullptr)
+      if (info != nullptr  &&  mContentInfoList.getContentInfoByFileIdAndMessageIndex(info->mFileId,info->mMessageIndex) == nullptr  &&
+          !isContentInSearchStructure(info->mFileId,info->mMessageIndex))
         addCachedContent(info->duplicate());
     }
   }

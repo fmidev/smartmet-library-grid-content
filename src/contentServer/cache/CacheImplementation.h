@@ -250,6 +250,8 @@ class CacheImplementation : public ServiceInterface
     bool                 hasInvalidIntegrity(SearchStructure& ss,T::ContentInfo& cInfo);
     void                 getCachedContentTimeList(SearchStructure& ss,T::GenerationInfo& generationInfo,std::set<std::string>& contentTimeList);
     void                 addCachedContent(T::ContentInfo *contentInfo);
+    bool                 isFileInSearchStructure(T::FileId fileId);
+    bool                 isContentInSearchStructure(T::FileId fileId,T::MessageIndex messageIndex);
     void                 addEventFileAndContents(const std::string& eventData);
     void                 addStoredFileAndContents(T::EventInfo& eventInfo);
     bool                 processEventInfoList(T::EventInfoList& eventInfoList,uint& ecnt);

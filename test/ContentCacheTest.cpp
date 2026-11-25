@@ -609,3 +609,23 @@ BOOST_DATA_TEST_CASE(reload_does_not_duplicate_the_records, bdata::make(MODES), 
   BOOST_TEST(contentCount(cache) == 12U);
   BOOST_TEST(fileCount(cache) == 4U);
 }
+
+BOOST_DATA_TEST_CASE(file_added_during_the_load_is_not_added_twice, bdata::make(MODES), swap)
+{
+  // The cache takes the last event id before it reads the lists, so the lists can already have
+  // a file whose FILE_ADDED event is processed after the load
+  Storage storage;
+  T::ProducerInfo p = makeProducer("P");
+  storage.addProducerInfo(SESSION, p);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  storage.addGenerationInfo(SESSION, g);
+  addFiles(storage, p.mProducerId, g.mGenerationId, "p", 2, PARAMS);
+
+  storage.whenProducersAreRead = [&]() { addFiles(storage, p.mProducerId, g.mGenerationId, "q", 2, PARAMS); };
+  Cache cache(storage, swap);
+  BOOST_TEST_REQUIRE(!storage.whenProducersAreRead);
+  cache.sync();
+  requireSame(storage, cache);
+  BOOST_TEST(contentCount(cache) == 12U);
+  BOOST_TEST(fileCount(cache) == 4U);
+}
