@@ -6554,6 +6554,13 @@ bool MemoryImplementation::syncContentList()
       if (st[0] != '#'  &&  !syncContentCsvLine(st,contentToAdd,startEventId,maxLen))
       {
         (void)fclose(file);
+
+        // The records added so far are already in the first list: the next round does not add them again
+
+        for (int t=1; t<CONTENT_LIST_COUNT; t++)
+        {
+          mContentInfoList[t].addContentInfoList(contentToAdd);
+        }
         return false;
       }
     }

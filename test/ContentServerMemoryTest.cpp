@@ -776,3 +776,53 @@ BOOST_AUTO_TEST_CASE(synchronization_keeps_the_content_that_is_still_in_the_file
   }
   std::filesystem::remove_all(dir);
 }
+
+BOOST_AUTO_TEST_CASE(synchronization_in_parts_adds_the_content_to_the_searches)
+{
+  // When the content file has more new records than the event list can take, the synchronization
+  // stops and continues later. The records added before the stop must be found by parameter too.
+  char tmpl[] = "/tmp/gridcontent-XXXXXX";
+  const std::string dir = mkdtemp(tmpl);
+  {
+    CS::MemoryImplementation saver;
+    saver.init(false, true, false, true, dir, 0);
+    T::ProducerInfo p = makeProducer("P");
+    BOOST_TEST_REQUIRE(saver.addProducerInfo(SESSION, p) == 0);
+    T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+    BOOST_TEST_REQUIRE(saver.addGenerationInfo(SESSION, g) == 0);
+    addFiles(saver, p.mProducerId, g.mGenerationId, "a", 1, PARAMS);
+
+    SyncedServer cs(dir);
+    cs.setEventListMaxLength(1000);
+    BOOST_TEST_REQUIRE(contentCount(cs) == 3U);
+
+    // 20 files with 3 parameters each: 60 new records
+    addFiles(saver, p.mProducerId, g.mGenerationId, "b", 20, PARAMS);
+
+    BOOST_TEST_REQUIRE(cs.syncFileList());
+    cs.setEventListMaxLength(40);  // at most 30 events at a time
+    int rounds = 1;
+    while (!cs.syncContentList() && rounds < 10)
+      rounds++;
+    BOOST_TEST(rounds == 2);
+    BOOST_TEST(contentCount(cs) == 63U);
+
+    T::ContentInfoList list;
+    BOOST_TEST(cs.getContentListByParameterAndGenerationId(SESSION,
+                                                           g.mGenerationId,
+                                                           T::ParamKeyTypeValue::FMI_ID,
+                                                           "153",
+                                                           1,
+                                                           0,
+                                                           0,
+                                                           -1,
+                                                           -1,
+                                                           -1,
+                                                           BASE_TIME,
+                                                           BASE_TIME + 100 * 3600,
+                                                           0,
+                                                           list) == 0);
+    BOOST_TEST(list.getLength() == 21U);
+  }
+  std::filesystem::remove_all(dir);
+}
