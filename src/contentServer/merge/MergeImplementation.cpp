@@ -620,7 +620,7 @@ int MergeImplementation::_addProducerInfo(T::SessionId /*sessionId*/,T::Producer
   FUNCTION_TRACE
   try
   {
-    return Result::OK;
+    return Result::NO_PERMANENT_STORAGE_DEFINED;
   }
   catch (...)
   {

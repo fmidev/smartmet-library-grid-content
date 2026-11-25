@@ -555,3 +555,18 @@ BOOST_AUTO_TEST_CASE(merge_maps_the_generation_of_geometry_events)
   BOOST_TEST(status(gen1) == running);
   BOOST_TEST(lastEventGeneration() == gen1);
 }
+
+BOOST_AUTO_TEST_CASE(merge_does_not_claim_to_add_a_producer)
+{
+  // The merge has no storage of its own: a producer cannot be added through it, and the request
+  // must say so like the other modifying requests do
+  auto s0 = std::make_shared<Storage>();
+  Merge merge({s0});
+  merge.sync();
+
+  T::ProducerInfo p = makeProducer("P");
+  BOOST_TEST(merge.addProducerInfo(SESSION, p) == CS::Result::NO_PERMANENT_STORAGE_DEFINED);
+  T::GenerationInfo g = makeGeneration(1, "P:1", BASE_TIME);
+  BOOST_TEST(merge.addGenerationInfo(SESSION, g) == CS::Result::NO_PERMANENT_STORAGE_DEFINED);
+  BOOST_TEST(producerCount(merge) == 0U);
+}
