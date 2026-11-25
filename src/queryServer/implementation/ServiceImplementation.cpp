@@ -12304,7 +12304,11 @@ bool ServiceImplementation::getClosestLevelsByHeight(T::ProducerId producerId,T:
     uint clen = coordinates.size();
     Fmi::hash_merge(coordinateHash,clen);
     Fmi::hash_merge(coordinateHash,coordinateType);
-    for (uint t=0; t<clen; t++)
+    // Sample about 100 coordinates (at most every 100th one) of large lists for speed. Small
+    // lists are hashed fully: since projections are mostly continuous, sampled matches of
+    // different large lists are extremely unlikely.
+    uint step = std::min(100u,std::max(1u,clen/100));
+    for (uint t=0; t<clen; t = t + step)
     {
       Fmi::hash_merge(coordinateHash,coordinates[t].x());
       Fmi::hash_merge(coordinateHash,coordinates[t].y());
