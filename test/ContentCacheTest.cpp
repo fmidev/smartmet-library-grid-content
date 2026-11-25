@@ -726,3 +726,37 @@ BOOST_AUTO_TEST_CASE(merge_removes_the_deleted_records)
     }
   }
 }
+
+BOOST_DATA_TEST_CASE(updated_file_record_reaches_the_cache_and_the_merge, bdata::make(MODES), swap)
+{
+  // A file whose record changes (a new deletion time, a new size) keeps its id and its content.
+  // The search structures must be rebuilt for such a change too.
+  auto s0 = std::make_shared<Storage>();
+  T::ProducerInfo p = makeProducer("P");
+  BOOST_TEST_REQUIRE(s0->addProducerInfo(SESSION, p) == 0);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  BOOST_TEST_REQUIRE(s0->addGenerationInfo(SESSION, g) == 0);
+  auto files = addFiles(*s0, p.mProducerId, g.mGenerationId, "a", 2, PARAMS);
+  Merge merge({s0});
+  merge.sync();
+  Cache cache(*s0, swap);
+  cache.sync();
+
+  T::FileInfo f;
+  BOOST_TEST_REQUIRE(s0->getFileInfoById(SESSION, files[0], f) == 0);
+  f.mDeletionTime = BASE_TIME + 777;
+  f.mSize = 4242;
+  BOOST_TEST_REQUIRE(s0->setFileInfo(SESSION, f) == 0);
+  merge.sync();
+  cache.sync();
+  T::FileInfo m;
+  BOOST_TEST_REQUIRE(merge.getFileInfoById(SESSION, files[0], m) == 0);
+  BOOST_TEST(m.mDeletionTime == BASE_TIME + 777);
+  BOOST_TEST(m.mSize == 4242U);
+  BOOST_TEST(contentCount(merge) == 6U);
+  T::FileInfo c;
+  BOOST_TEST_REQUIRE(cache.getFileInfoById(SESSION, files[0], c) == 0);
+  BOOST_TEST(c.mDeletionTime == BASE_TIME + 777);
+  BOOST_TEST(c.mSize == 4242U);
+  BOOST_TEST(contentCount(cache) == 6U);
+}

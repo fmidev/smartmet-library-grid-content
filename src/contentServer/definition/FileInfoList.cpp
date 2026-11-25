@@ -1250,6 +1250,12 @@ std::size_t FileInfoList::getHash()
       if (isLiveFile(info))
       {
         Fmi::hash_merge(hash,info->mFileId);
+
+        // An updated file keeps its id: without these the search structures of the content cache and
+        // the content merge are not rebuilt when only the file record has changed.
+        Fmi::hash_merge(hash,info->mModificationTime);
+        Fmi::hash_merge(hash,info->mDeletionTime);
+        Fmi::hash_merge(hash,info->mSize);
       }
     }
     return hash;
