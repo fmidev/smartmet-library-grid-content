@@ -46,8 +46,11 @@ struct World
   TestDataServer dataServer;
   T::FileId fileId = 0;
 
-  // fileName is the name of the file in the content server
-  World(const std::string &dataDir, const std::string &fileName)
+  // fileName is the name of the file in the content server. With brokenMessage the file gets one
+  // more message (index messageCount) that is registered beyond the end of the file.
+  uint messageCount = 0;
+
+  World(const std::string &dataDir, const std::string &fileName, bool brokenMessage = false)
   {
     contentServer.init(false, false, false, true, "/nonexistent", 0);
     dataServer.init(0, 1, "test", "", dataDir, &contentServer);
@@ -85,6 +88,15 @@ struct World
       contents.addContentInfo(c);
     }
     BOOST_TEST_REQUIRE(contents.getLength() > 0U);
+    messageCount = contents.getLength();
+    if (brokenMessage)
+    {
+      auto *c = new T::ContentInfo(*contents.getContentInfoByIndex(0));
+      c->mMessageIndex = messageCount;
+      c->mFilePosition = 1000000000;
+      c->setForecastTime("20300101T000000");
+      contents.addContentInfo(c);
+    }
     BOOST_TEST_REQUIRE(contentServer.addFileInfoWithContentList(SESSION, f, contents) == 0);
     fileId = f.mFileId;
   }
@@ -198,6 +210,39 @@ BOOST_AUTO_TEST_CASE(nonexistent_file_fails_on_first_access)
   }
   BOOST_TEST(result == DataServer::Result::FILE_NOT_FOUND);
   BOOST_TEST(w.dataServer.getGridFile(w.fileId).get() == nullptr);
+}
+
+BOOST_AUTO_TEST_CASE(file_with_a_message_position_error_gets_a_deletion_time)
+{
+  // A message registered beyond the end of the file (the file was mapped while it was still
+  // being written) makes the whole file unusable. The file is then marked to be deleted within
+  // a minute, so that it is loaded again, also when it had no deletion time.
+  requireFixture(CONFIG);
+  World w("", GRIB, true);
+
+  T::GridData data;
+  BOOST_TEST_REQUIRE(w.dataServer.getGridData(SESSION, w.fileId, 0, data) == 0);
+  GRID::GridFile_sptr file = w.dataServer.getGridFile(w.fileId);
+  BOOST_TEST_REQUIRE(file.get() != nullptr);
+  BOOST_TEST(file->getDeletionTime() == 0);
+
+  int result = 0;
+  try
+  {
+    T::GridData broken;
+    result = w.dataServer.getGridData(SESSION, w.fileId, w.messageCount, broken);
+  }
+  catch (...)
+  {
+    result = -1;
+  }
+  BOOST_TEST(result != 0);
+  BOOST_TEST_REQUIRE(file->hasMessagePositionError());
+
+  const time_t now = time(nullptr);
+  BOOST_TEST(w.dataServer.getGridFile(w.fileId).get() == nullptr);
+  BOOST_TEST(file->getDeletionTime() >= now);
+  BOOST_TEST(file->getDeletionTime() <= time(nullptr) + 60);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -105,7 +105,7 @@ GRID::GridFile_sptr usableGridFile(const GRID::GridFile_sptr& gridFile)
   if (gridFile->hasMessagePositionError() || gridFile->hasMemoryMapperError())
   {
     time_t deletionTime = gridFile->getDeletionTime();
-    if ((time(nullptr) + 60) < deletionTime)
+    if (deletionTime == 0  ||  (time(nullptr) + 60) < deletionTime)
     {
       //printf("SET DELETION TIME  %s  %ld %ld\n",gridFile->getFileName().c_str(),deletionTime,time(nullptr) + 60);
       gridFile->setDeletionTime(time(nullptr) + 60);
