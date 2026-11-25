@@ -14,6 +14,7 @@
 #include <fmt/format.h>
 #include <grid-files/grid/Typedefs.h>
 #include <atomic>
+#include <functional>
 #include <map>
 #include <set>
 #include <thread>
@@ -56,7 +57,22 @@ class Storage : public CS::MemoryImplementation
 
   std::set<T::GenerationId> failingGenerations;
 
+  // Called once when the producer list is read the next time, i.e. in the middle of a (re)load of
+  // the cache, after the cache has taken the last event id
+  std::function<void()> whenProducersAreRead;
+
  protected:
+  int _getProducerInfoList(T::SessionId sessionId, T::ProducerInfoList &producerInfoList) override
+  {
+    if (whenProducersAreRead)
+    {
+      auto f = whenProducersAreRead;
+      whenProducersAreRead = nullptr;
+      f();
+    }
+    return CS::MemoryImplementation::_getProducerInfoList(sessionId, producerInfoList);
+  }
+
   int _getGenerationInfoById(T::SessionId sessionId,
                              T::GenerationId generationId,
                              T::GenerationInfo &generationInfo) override
@@ -73,8 +89,8 @@ class Cache : public CS::CacheImplementation
  public:
   explicit Cache(Storage &storage, bool swap)
   {
-    if (swap)
-      setContentSwap(true, 0, 0);
+    // (the default is true)
+    setContentSwap(swap, 0, 0);
     init(SESSION, 1, &storage);
   }
 
@@ -86,6 +102,8 @@ class Cache : public CS::CacheImplementation
     mContentUpdateRequired = true;
     updateContent();
   }
+
+  using CS::CacheImplementation::reloadData;
 
   std::set<T::FileId> cachedFiles() const { return {mCachedFiles.begin(), mCachedFiles.end()}; }
 };

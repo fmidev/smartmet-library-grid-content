@@ -7597,6 +7597,20 @@ void CacheImplementation::event_fileUpdated(T::EventInfo& eventInfo)
       }
       else
       {
+        if (!mContentSwapEnabled)
+        {
+          // The file and its old contents can already be in the search structure, where they are replaced
+          // by the new ones in the next update
+
+          auto ssp = activeSearchStructure();
+          if (ssp)
+          {
+            AutoReadLock readLock(&mSearchModificationLock);
+            mFileDeleteCounter += ssp->mFileInfoList.markDeletedById(eventInfo.mId1);
+            mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedByFileId(eventInfo.mId1);
+          }
+        }
+
         T::FileInfo *fInfo = fileInfo.duplicate();
         mFileInfoList.addFileInfo(fInfo);
       }
