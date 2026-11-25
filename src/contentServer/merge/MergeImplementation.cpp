@@ -555,10 +555,12 @@ void MergeImplementation::reloadData()
           T::EventInfo eventInfo;
           eventInfo.mEventId = 0;
           if (mContentSources[t].mContentStorage->getLastEventInfo(mSessionId,0,eventInfo) == 0)
-          {
-            mContentSources[t].mLastProcessedEventId = eventInfo.mEventId;
             mContentSources[t].mContentStorageStartTime = eventInfo.mServerTime;
-          }
+
+          // A restarted storage that has no events yet starts its event ids from the beginning: the
+          // old id must not stay (as in the content cache)
+
+          mContentSources[t].mLastProcessedEventId = eventInfo.mEventId;
 
           readProducerList(t,mContentSources[t].mContentStorage);
           readGenerationList(t,mContentSources[t].mContentStorage);

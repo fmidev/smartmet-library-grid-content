@@ -57,6 +57,14 @@ class Storage : public CS::MemoryImplementation
 
   std::set<T::GenerationId> failingGenerations;
 
+  // As a restart with the content loaded from a directory: a new start time and no events
+  void restart()
+  {
+    mStartTime += 10;
+    mEventInfoList.clear();
+    mMaxEventId = 0;
+  }
+
   // Called once when the producer list is read the next time, i.e. in the middle of a (re)load of
   // the cache, after the cache has taken the last event id
   std::function<void()> whenProducersAreRead;
@@ -628,4 +636,31 @@ BOOST_DATA_TEST_CASE(file_added_during_the_load_is_not_added_twice, bdata::make(
   requireSame(storage, cache);
   BOOST_TEST(contentCount(cache) == 12U);
   BOOST_TEST(fileCount(cache) == 4U);
+}
+
+BOOST_AUTO_TEST_CASE(merge_follows_a_restarted_source)
+{
+  // A restarted content source has a new start time and numbers its events from one again. The
+  // merge reloads it, and must then follow its events from the beginning, also when the source
+  // had no events at the time of the reload.
+  auto s0 = std::make_shared<Storage>();
+  T::ProducerInfo p = makeProducer("P");
+  BOOST_TEST_REQUIRE(s0->addProducerInfo(SESSION, p) == 0);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  BOOST_TEST_REQUIRE(s0->addGenerationInfo(SESSION, g) == 0);
+
+  Merge merge({s0});
+  merge.sync();
+  addFiles(*s0, p.mProducerId, g.mGenerationId, "a", 4, PARAMS);
+  merge.sync();
+  BOOST_TEST_REQUIRE(fileCount(merge) == 4U);
+
+  s0->restart();
+  merge.sync();
+  BOOST_TEST(fileCount(merge) == 4U);
+
+  addFiles(*s0, p.mProducerId, g.mGenerationId, "b", 2, PARAMS);
+  merge.sync();
+  BOOST_TEST(fileCount(merge) == 6U);
+  BOOST_TEST(contentCount(merge) == 18U);
 }
