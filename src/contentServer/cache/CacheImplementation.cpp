@@ -6586,6 +6586,7 @@ void CacheImplementation::event_clear(T::EventInfo& /*eventInfo*/)
     mFileInfoList.clear();
     mProducerInfoList.clear();
     mGenerationInfoList.clear();
+    mGeometryInfoList.clear();
     mContentInfoList.clear();
 
     if (!mContentSwapEnabled)
@@ -6601,6 +6602,7 @@ void CacheImplementation::event_clear(T::EventInfo& /*eventInfo*/)
         ssp->mFileInfoListByName.clear();
         ssp->mFileInfoList.clear();
         ssp->mGenerationInfoList.clear();
+        ssp->mGeometryInfoList.clear();
         ssp->mProducerInfoList.clear();
       }
     }

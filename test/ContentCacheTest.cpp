@@ -33,6 +33,7 @@
 #include "../src/contentServer/definition/EventInfo.h"
 #include "../src/contentServer/definition/EventInfoList.h"
 #include "../src/contentServer/definition/GeometryInfo.h"
+#include "../src/contentServer/definition/GeometryInfoList.h"
 #include "../src/contentServer/definition/ContentInfoList.h"
 #include "../src/contentServer/definition/FileInfo.h"
 #include "../src/contentServer/definition/FileInfoList.h"
@@ -274,16 +275,30 @@ BOOST_DATA_TEST_CASE(follows_clear, bdata::make(MODES), swap)
   T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
   storage.addGenerationInfo(SESSION, g);
   addFiles(storage, p.mProducerId, g.mGenerationId, "p", 3, PARAMS);
+  T::GeometryInfo geom;
+  geom.mProducerId = p.mProducerId;
+  geom.mGenerationId = g.mGenerationId;
+  geom.mGeometryId = 1008;
+  geom.mLevelId = 1;
+  geom.mSourceId = 100;
+  BOOST_TEST_REQUIRE(storage.addGeometryInfo(SESSION, geom) == 0);
 
   Cache cache(storage, swap);
   cache.sync();
   BOOST_TEST(contentCount(cache) == 9U);
+  T::GeometryInfoList geometries;
+  BOOST_TEST_REQUIRE(cache.getGeometryInfoList(SESSION, geometries) == 0);
+  BOOST_TEST(geometries.getLength() == 1U);
 
   BOOST_TEST_REQUIRE(storage.clear(SESSION) == 0);
   cache.sync();
   requireSame(storage, cache);
   BOOST_TEST(producerCount(cache) == 0U);
   BOOST_TEST(contentCount(cache) == 0U);
+  BOOST_TEST_REQUIRE(cache.getGeometryInfoList(SESSION, geometries) == 0);
+  BOOST_TEST(geometries.getLength() == 0U);
+  T::GeometryInfo found;
+  BOOST_TEST(cache.getGeometryInfoById(SESSION, g.mGenerationId, 1008, 1, found) != 0);
 
   T::ProducerInfo p2 = makeProducer("Q");
   storage.addProducerInfo(SESSION, p2);
