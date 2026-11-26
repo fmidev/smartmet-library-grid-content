@@ -5642,13 +5642,15 @@ bool ServiceImplementation::fetchConcatenatedProducerValues(Query& query,QueryPa
   {
     bool concat = false;
     std::string prodName = producerStr;
+    std::set<std::string> searchedProducers;
 
     while (!prodName.empty() &&  hasNoValues(valueList))
     {
       //printf("CONCAT SEARCH %s\n",prodName.c_str());
       auto vec = mProducerConcatMap.find(prodName);
-      if (vec == mProducerConcatMap.end()  ||  vec->second.empty())
+      if (vec == mProducerConcatMap.end()  ||  vec->second.empty()  ||  !searchedProducers.insert(prodName).second)
       {
+        // No concatenated producers, or a cyclic concatenation
         prodName = "";
         continue;
       }

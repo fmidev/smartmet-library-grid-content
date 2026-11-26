@@ -14,6 +14,7 @@
 #include <grid-files/grid/GridValueList.h>
 #include <grid-files/grid/Message.h>
 #include <grid-files/grid/Typedefs.h>
+#include <chrono>
 #include <cmath>
 #include <map>
 #include <set>
@@ -437,6 +438,38 @@ BOOST_FIXTURE_TEST_CASE(execute_query_areas, Fixture)
         world->addProducer(PRODUCER, "20080805T050000", {PAL});
         world->start(PRODUCER + ":5900;" + PRODUCER + ":5908\n" + PRODUCER + ":5908\n");
         check("continued with another geometry");
+      });
+}
+
+BOOST_FIXTURE_TEST_CASE(cyclic_producer_concatenation_ends, Fixture)
+{
+  // Producers concatenated to each other (a configuration error) must not make a query without
+  // data loop from one to the other until the maximum processing time
+  withFmiErrors(
+      [&]
+      {
+        world = std::make_unique<GridWorld>();
+        world->addProducer(PRODUCER, "20080805T050000", {PAL});
+        world->start("nowcast:5900;" + PRODUCER + ":5900\n" + PRODUCER + ":5900;nowcast:5900\n");
+
+        T::AttributeList attributes;
+        attributes.addAttribute("timelist", "20080801T000000");
+        attributes.addAttribute("producer", PRODUCER);
+        attributes.addAttribute("param", "Temperature");
+
+        QueryServer::Query q;
+        QueryServer::QueryConfigurator configurator;
+        configurator.configure(q, attributes);
+        q.mCoordinateType = T::CoordinateTypeValue::LATLON_COORDINATES;
+        T::Coordinate_vec point;
+        point.emplace_back(LON1, LAT1);
+        q.mAreaCoordinates.push_back(point);
+
+        const auto start = std::chrono::steady_clock::now();
+        world->queryServer.executeQuery(0, q);
+        const auto seconds =
+            std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start).count();
+        BOOST_TEST(seconds < 20);
       });
 }
 
