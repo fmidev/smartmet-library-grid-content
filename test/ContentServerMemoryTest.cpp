@@ -863,3 +863,21 @@ BOOST_AUTO_TEST_CASE(synchronized_geometry_event_has_the_level_id)
   }
   std::filesystem::remove_all(dir);
 }
+
+BOOST_AUTO_TEST_CASE(deleting_unknown_ids_by_list_sends_no_events)
+{
+  World w;
+  const T::EventId start = lastEventId(*w.cs);
+
+  std::set<T::GenerationId> generations = {w.gen1, 999999};
+  BOOST_TEST_REQUIRE(w.cs->deleteGenerationInfoListByIdList(SESSION, generations) == 0);
+  std::set<T::FileId> files = {w.files2[0], 888888};
+  BOOST_TEST_REQUIRE(w.cs->deleteFileInfoListByFileIdList(SESSION, files) == 0);
+
+  const std::vector<uint> expected = {CS::EventType::GENERATION_DELETED,
+                                      CS::EventType::FILE_DELETED};
+  const auto types = eventTypes(*w.cs, start + 1);
+  BOOST_TEST(types == expected, boost::test_tools::per_element());
+  BOOST_TEST(generationCount(*w.cs) == 1U);
+  BOOST_TEST(fileCount(*w.cs) == 3U);
+}

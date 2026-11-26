@@ -1393,8 +1393,8 @@ int MemoryImplementation::_deleteGenerationInfoListByIdList(T::SessionId session
 
     for (unsigned long it : generationIdList)
     {
-      mGenerationInfoList.deleteGenerationInfoById(it);
-      addEvent(EventType::GENERATION_DELETED,it,0,0,0);
+      if (mGenerationInfoList.deleteGenerationInfoById(it))
+        addEvent(EventType::GENERATION_DELETED,it,0,0,0);
     }
 
     return Result::OK;
@@ -3075,13 +3075,21 @@ int MemoryImplementation::_deleteFileInfoListByFileIdList(T::SessionId sessionId
 
     AutoWriteLock lock(&mModificationLock);
 
+    // Only the files that exist are reported as deleted
+    std::vector<T::FileId> deletedFiles;
+    for (unsigned long it : fileIdList)
+    {
+      if (mFileInfoList.getFileInfoById(it) != nullptr)
+        deletedFiles.emplace_back(it);
+    }
+
     for (int t=CONTENT_LIST_COUNT-1; t>=0; t--)
       mContentInfoList[t].deleteContentInfoByFileIdList(fileIdList);
 
     mFileInfoListByName.deleteFileInfoByFileIdList(fileIdList);
     mFileInfoList.deleteFileInfoByFileIdList(fileIdList);
 
-    for (unsigned long it : fileIdList)
+    for (unsigned long it : deletedFiles)
     {
       addEvent(EventType::FILE_DELETED,it,0,0,0);
     }
