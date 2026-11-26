@@ -381,6 +381,8 @@ int ClientImplementation::_getProducerInfoList(T::SessionId sessionId,T::Produce
 {
   try
   {
+    producerInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getProducerInfoList");
@@ -421,6 +423,8 @@ int ClientImplementation::_getProducerInfoListByParameter(T::SessionId sessionId
 {
   try
   {
+    producerInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getProducerInfoListByParameter");
@@ -463,6 +467,8 @@ int ClientImplementation::_getProducerInfoListBySourceId(T::SessionId sessionId,
 {
   try
   {
+    producerInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getProducerInfoListBySourceId");
@@ -537,6 +543,8 @@ int ClientImplementation::_getProducerNameAndGeometryList(T::SessionId sessionId
 {
   try
   {
+    list.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getProducerNameAndGeometryList");
@@ -575,6 +583,8 @@ int ClientImplementation::_getProducerParameterList(T::SessionId sessionId,T::Pa
 {
   try
   {
+    list.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getProducerParameterList");
@@ -615,6 +625,8 @@ int ClientImplementation::_getProducerParameterListByProducerId(T::SessionId ses
 {
   try
   {
+    list.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getProducerParameterListByProducerId");
@@ -901,6 +913,8 @@ int ClientImplementation::_getGenerationIdGeometryIdAndForecastTimeList(T::Sessi
 {
   try
   {
+    list.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getGenerationIdGeometryIdAndForecastTimeList");
@@ -1003,6 +1017,8 @@ int ClientImplementation::_getGenerationInfoList(T::SessionId sessionId,T::Gener
 {
   try
   {
+    generationInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getGenerationInfoList");
@@ -1043,6 +1059,8 @@ int ClientImplementation::_getGenerationInfoListByGeometryId(T::SessionId sessio
 {
   try
   {
+    generationInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getGenerationInfoListByGeometryId");
@@ -1084,6 +1102,8 @@ int ClientImplementation::_getGenerationInfoListByProducerId(T::SessionId sessio
 {
   try
   {
+    generationInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getGenerationInfoListByProducerId");
@@ -1125,6 +1145,8 @@ int ClientImplementation::_getGenerationInfoListByProducerName(T::SessionId sess
 {
   try
   {
+    generationInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getGenerationInfoListByProducerName");
@@ -1166,6 +1188,8 @@ int ClientImplementation::_getGenerationInfoListBySourceId(T::SessionId sessionI
 {
   try
   {
+    generationInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getGenerationInfoListBySourceId");
@@ -1581,6 +1605,8 @@ int ClientImplementation::_getGeometryInfoList(T::SessionId sessionId,T::Geometr
 {
   try
   {
+    geometryInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getGeometryInfoList");
@@ -1620,6 +1646,8 @@ int ClientImplementation::_getGeometryInfoListByGenerationId(T::SessionId sessio
 {
   try
   {
+    geometryInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getGeometryInfoListByGenerationId");
@@ -1660,6 +1688,8 @@ int ClientImplementation::_getGeometryInfoListByProducerId(T::SessionId sessionI
 {
   try
   {
+    geometryInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getGeometryInfoListByProducerId");
@@ -1700,6 +1730,8 @@ int ClientImplementation::_getGeometryInfoListBySourceId(T::SessionId sessionId,
 {
   try
   {
+    geometryInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getGeometryInfoListBySourceId");
@@ -2347,6 +2379,8 @@ int ClientImplementation::_getFileInfoList(T::SessionId sessionId,T::FileId star
 {
   try
   {
+    fileInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getFileInfoList");
@@ -2389,6 +2423,8 @@ int ClientImplementation::_getFileInfoListByFileIdList(T::SessionId sessionId,st
 {
   try
   {
+    fileInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getFileInfoListByFileIdList");
@@ -2430,6 +2466,8 @@ int ClientImplementation::_getFileInfoListByProducerId(T::SessionId sessionId,T:
 {
   try
   {
+    fileInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getFileInfoListByProducerId");
@@ -2473,6 +2511,8 @@ int ClientImplementation::_getFileInfoListByProducerName(T::SessionId sessionId,
 {
   try
   {
+    fileInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getFileInfoListByProducerName");
@@ -2516,6 +2556,8 @@ int ClientImplementation::_getFileInfoListByGenerationId(T::SessionId sessionId,
 {
   try
   {
+    fileInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getFileInfoListByGenerationId");
@@ -2559,6 +2601,8 @@ int ClientImplementation::_getFileInfoListByGenerationName(T::SessionId sessionI
 {
   try
   {
+    fileInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getFileInfoListByGenerationName");
@@ -2737,6 +2781,8 @@ int ClientImplementation::_getFileInfoListBySourceId(T::SessionId sessionId,T::S
 {
   try
   {
+    fileInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getFileInfoListBySourceId");
@@ -2874,6 +2920,8 @@ int ClientImplementation::_getEventInfoList(T::SessionId sessionId,uint requesti
 {
   try
   {
+    eventInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getEventInfoList");
@@ -3291,6 +3339,8 @@ int ClientImplementation::_getContentList(T::SessionId sessionId,T::FileId start
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentList");
@@ -3334,6 +3384,8 @@ int ClientImplementation::_getContentListByFileId(T::SessionId sessionId,T::File
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentListByFileId");
@@ -3375,6 +3427,8 @@ int ClientImplementation::_getContentListByFileIdList(T::SessionId sessionId,std
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentListByFileIdList");
@@ -3418,6 +3472,8 @@ int ClientImplementation::_getContentListByFileName(T::SessionId sessionId,const
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentListByFileName");
@@ -3459,6 +3515,8 @@ int ClientImplementation::_getContentListByProducerId(T::SessionId sessionId,T::
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentListByProducerId");
@@ -3503,6 +3561,8 @@ int ClientImplementation::_getContentListByProducerName(T::SessionId sessionId,c
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentListByProducerName");
@@ -3547,6 +3607,8 @@ int ClientImplementation::_getContentListByGenerationId(T::SessionId sessionId,T
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentListByGenerationId");
@@ -3592,6 +3654,8 @@ int ClientImplementation::_getContentListByGenerationName(T::SessionId sessionId
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentListByGenerationName");
@@ -3636,6 +3700,8 @@ int ClientImplementation::_getContentListByGenerationIdAndTimeRange(T::SessionId
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentListByGenerationIdAndTimeRange");
@@ -3679,6 +3745,8 @@ int ClientImplementation::_getContentListByGenerationNameAndTimeRange(T::Session
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentListByGenerationNameAndTimeRange");
@@ -3722,6 +3790,8 @@ int ClientImplementation::_getContentListBySourceId(T::SessionId sessionId,T::So
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentListBySourceId");
@@ -3766,6 +3836,8 @@ int ClientImplementation::_getContentListByParameter(T::SessionId sessionId,T::P
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentListByParameter");
@@ -3817,6 +3889,8 @@ int ClientImplementation::_getContentListByParameterAndGenerationId(T::SessionId
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentListByParameterAndGenerationId");
@@ -3869,6 +3943,8 @@ int ClientImplementation::_getContentListByParameterAndGenerationName(T::Session
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentListByParameterAndGenerationName");
@@ -3919,6 +3995,8 @@ int ClientImplementation::_getContentListByParameterAndProducerId(T::SessionId s
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentListByParameterAndProducerId");
@@ -3970,6 +4048,8 @@ int ClientImplementation::_getContentListByParameterAndProducerName(T::SessionId
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentListByParameterAndProducerName");
@@ -4022,6 +4102,8 @@ int ClientImplementation::_getContentListByParameterGenerationIdAndForecastTime(
 {
   try
   {
+    contentInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentListByParameterGenerationIdAndForecastTime");
@@ -4068,6 +4150,8 @@ int ClientImplementation::_getContentGeometryIdListByGenerationId(T::SessionId s
 {
   try
   {
+    geometryIdList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentGeometryIdListByGenerationId");
@@ -4107,6 +4191,8 @@ int ClientImplementation::_getContentParamListByGenerationId(T::SessionId sessio
 {
   try
   {
+    contentParamList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentParamListByGenerationId");
@@ -4148,6 +4234,8 @@ int ClientImplementation::_getContentParamKeyListByGenerationId(T::SessionId ses
 {
   try
   {
+    paramKeyList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentParamKeyListByGenerationId");
@@ -4188,6 +4276,8 @@ int ClientImplementation::_getContentParamKeyListByGenerationAndGeometryId(T::Se
 {
   try
   {
+    paramKeyList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentParamKeyListByGenerationAndGeometryId");
@@ -4229,6 +4319,8 @@ int ClientImplementation::_getContentParamKeyListByGenerationGeometryAndLevelId(
 {
   try
   {
+    paramKeyList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentParamKeyListByGenerationGeometryAndLevelId");
@@ -4271,6 +4363,8 @@ int ClientImplementation::_getContentTimeListByGenerationAndGeometryId(T::Sessio
 {
   try
   {
+    contentTimeList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentTimeListByGenerationAndGeometryId");
@@ -4311,6 +4405,8 @@ int ClientImplementation::_getContentTimeListByGenerationGeometryAndLevelId(T::S
 {
   try
   {
+    contentTimeList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentTimeListByGenerationGeometryAndLevelId");
@@ -4352,6 +4448,8 @@ int ClientImplementation::_getContentLevelListByGenerationGeometryAndLevelId(T::
 {
   try
   {
+    contentLevelList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentLevelListByGenerationGeometryAndLevelId");
@@ -4393,6 +4491,8 @@ int ClientImplementation::_getContentLevelListByParameterGenerationGeometryAndLe
 {
   try
   {
+    contentLevelList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentLevelListByParameterGenerationGeometryAndLevelId");
@@ -4434,6 +4534,8 @@ int ClientImplementation::_getContentTimeListByGenerationId(T::SessionId session
 {
   try
   {
+    contentTimeList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentTimeListByGenerationId");
@@ -4542,6 +4644,8 @@ int ClientImplementation::_getContentTimeListByProducerId(T::SessionId sessionId
 {
   try
   {
+    contentTimeList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getContentTimeListByProducerId");
@@ -4677,6 +4781,8 @@ int ClientImplementation::_getLevelInfoList(T::SessionId sessionId,T::LevelInfoL
 {
   try
   {
+    levelInfoList.clear();
+
     T::RequestMessage request;
 
     request.addLine("method","getLevelInfoList");

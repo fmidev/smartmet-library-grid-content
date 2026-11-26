@@ -331,3 +331,35 @@ BOOST_AUTO_TEST_CASE(response_lines_are_assembled_whole)
   BOOST_TEST(response.getLineByIndex(0) == longLine);
   BOOST_TEST(response.getLineByIndex(1) == "result=0");
 }
+
+BOOST_AUTO_TEST_CASE(client_replaces_the_contents_of_the_result_lists)
+{
+  // As the other content server implementations, the client returns only the records of the
+  // request also in a list that has been used before
+  World w;
+
+  T::ProducerInfoList producers;
+  T::GenerationInfoList generations;
+  T::FileInfoList files;
+  T::ContentInfoList contents;
+  std::set<std::string> times;
+  for (int round = 0; round < 2; round++)
+  {
+    BOOST_TEST_REQUIRE(w.client.getProducerInfoList(SESSION, producers) == 0);
+    BOOST_TEST_REQUIRE(w.client.getGenerationInfoList(SESSION, generations) == 0);
+    BOOST_TEST_REQUIRE(w.client.getFileInfoList(SESSION, 0, 1000, files) == 0);
+    BOOST_TEST_REQUIRE(w.client.getContentList(SESSION, 0, 0, 1000, contents) == 0);
+    BOOST_TEST_REQUIRE(
+        w.client.getContentTimeListByGenerationId(SESSION, w.generation.mGenerationId, times) == 0);
+  }
+  BOOST_TEST(producers.getLength() == 1U);
+  BOOST_TEST(generations.getLength() == 1U);
+  BOOST_TEST(files.getLength() == 3U);
+  BOOST_TEST(contents.getLength() == 9U);
+
+  // A set keeps the entries of an earlier request
+  times.insert("19000101T000000");
+  BOOST_TEST_REQUIRE(
+      w.client.getContentTimeListByGenerationId(SESSION, w.generation.mGenerationId, times) == 0);
+  BOOST_TEST(times.count("19000101T000000") == 0U);
+}
