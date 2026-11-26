@@ -509,6 +509,10 @@ void RedisImplementation::lock(const char *function,uint line,UInt64 & key,uint 
 
     AutoThreadLock lock(&mThreadLock);
 
+    // The context is null after a lost connection
+    if (!isConnectionValid())
+      throw Fmi::Exception(BCP,"No connection to the Redis server!");
+
     mFunction = function;
     mLine = line;
 
@@ -606,6 +610,11 @@ void RedisImplementation::unlock(UInt64 key)
     }
 
     AutoThreadLock lock(&mThreadLock);
+
+    // The connection was lost during the operation: the lock cannot be released here (the
+    // waiters reset it when this connection no longer exists)
+    if (mContext == nullptr)
+      return;
 
     auto *reply = static_cast<redisReply*>(redisCommand(mContext,"GET %slockReleaseCounter",mTablePrefix.c_str()));
     if (reply == nullptr)

@@ -114,4 +114,27 @@ BOOST_AUTO_TEST_CASE(renaming_a_file_to_a_registered_name)
   BOOST_TEST(w.cs.getFileInfoByName(SESSION, "b.grib", info) != 0);
 }
 
+BOOST_AUTO_TEST_CASE(lost_connection_with_the_database_lock)
+{
+  // When the Redis server goes away the requests must fail, not crash the process
+  World w(true);
+  T::ProducerInfoList list;
+  BOOST_TEST_REQUIRE(w.cs.getProducerInfoList(SESSION, list) == 0);
+
+  w.redis.stop();
+  for (int i = 0; i < 3; i++)
+  {
+    int result = 0;
+    try
+    {
+      result = w.cs.getProducerInfoList(SESSION, list);
+    }
+    catch (...)
+    {
+      result = -1;
+    }
+    BOOST_TEST(result != 0);
+  }
+}
+
 BOOST_AUTO_TEST_SUITE_END()
