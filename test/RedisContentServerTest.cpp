@@ -15,6 +15,9 @@
 #include "contentServer/definition/ServiceResults.h"
 #include "contentServer/redis/RedisImplementation.h"
 #include "../src/contentServer/definition/ContentInfoList.h"
+#include "../src/contentServer/definition/ForecastTime.h"
+#include "../src/contentServer/definition/EventInfoList.h"
+#include "contentServer/definition/EventInfo.h"
 #include "../src/contentServer/definition/FileInfo.h"
 #include "../src/contentServer/definition/GenerationInfo.h"
 #include "../src/contentServer/definition/GeometryInfo.h"
@@ -207,6 +210,50 @@ BOOST_AUTO_TEST_CASE(geometries_of_a_generation_with_a_big_id)
   T::GeometryInfoList list;
   BOOST_TEST_REQUIRE(w.cs.getGeometryInfoListByGenerationId(SESSION, g.mGenerationId, list) == 0);
   BOOST_TEST(list.getLength() == 3U);
+}
+
+BOOST_AUTO_TEST_CASE(deleting_a_file_by_one_of_its_forecast_times)
+{
+  // A file with messages for two forecast times is deleted because of one of them: the file
+  // and all of its content are deleted, with one FILE_DELETED event
+  World w;
+  T::FileInfo f = makeFile(w.producer.mProducerId, w.generation.mGenerationId, "twotimes.grib");
+  T::ContentInfoList contents;
+  for (int i = 0; i < 2; i++)
+  {
+    auto *c = makeContent(153, "T-K", 1, 0, BASE_TIME + 3600 * i, i);
+    c->mProducerId = w.producer.mProducerId;
+    c->mGenerationId = w.generation.mGenerationId;
+    contents.addContentInfo(c);
+  }
+  BOOST_TEST_REQUIRE(w.cs.addFileInfoWithContentList(SESSION, f, contents) == 0);
+  T::EventInfo last;
+  BOOST_TEST_REQUIRE(w.cs.getLastEventInfo(SESSION, 0, last) == 0);
+
+  std::vector<T::ForecastTime> times(1);
+  times[0].mGenerationId = w.generation.mGenerationId;
+  times[0].mGeometryId = 1008;
+  times[0].mForecastType = 1;
+  times[0].mForecastNumber = -1;
+  times[0].mForecastTime = "20260101T000000";
+  BOOST_TEST_REQUIRE(w.cs.deleteFileInfoListByForecastTimeList(SESSION, times) == 0);
+
+  T::FileInfo deleted;
+  BOOST_TEST(w.cs.getFileInfoById(SESSION, f.mFileId, deleted) != 0);
+  T::ContentInfoList left;
+  w.cs.getContentListByFileId(SESSION, f.mFileId, left);
+  BOOST_TEST(left.getLength() == 0U);
+  T::ContentInfoList all;
+  BOOST_TEST_REQUIRE(w.cs.getContentList(SESSION, 0, 0, 1000, all) == 0);
+  BOOST_TEST(all.getLength() == 0U);
+
+  T::EventInfoList events;
+  BOOST_TEST_REQUIRE(w.cs.getEventInfoList(SESSION, 0, last.mEventId + 1, 100, events) == 0);
+  std::vector<uint> types;
+  for (T::EventInfo *e = events.getFirstEvent(); e != nullptr; e = e->nextItem)
+    types.push_back(e->mType);
+  const std::vector<uint> expected = {static_cast<uint>(CS::EventType::FILE_DELETED)};
+  BOOST_TEST(types == expected, boost::test_tools::per_element());
 }
 
 BOOST_AUTO_TEST_SUITE_END()

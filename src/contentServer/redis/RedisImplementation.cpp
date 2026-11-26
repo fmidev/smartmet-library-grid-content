@@ -4049,8 +4049,9 @@ int RedisImplementation::_deleteFileInfoListByForecastTimeList(T::SessionId sess
       T::FileInfo fileInfo;
       if (getFileById(info->mFileId,fileInfo) == Result::OK)
       {
+        // The whole file is deleted: also its content of the other times
         deleteFilename(fileInfo.mName);
-        deleteFileById(info->mFileId,false);
+        deleteFileById(info->mFileId,true);
         addEvent(EventType::FILE_DELETED,info->mFileId,fileInfo.mFileType,0,0);
       }
     }

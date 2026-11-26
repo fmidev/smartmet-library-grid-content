@@ -3252,7 +3252,9 @@ int PostgresqlImplementation::_deleteFileInfoListByForecastTimeList(T::SessionId
       T::FileInfo fileInfo;
       if (getFileById(info->mFileId,fileInfo) == Result::OK)
       {
-        deleteFileById(info->mFileId,false);
+        // The whole file is deleted: also its content of the other times (the content
+        // refers to the file)
+        deleteFileById(info->mFileId,true);
         addEvent(EventType::FILE_DELETED,info->mFileId,fileInfo.mFileType,0,0,"");
       }
     }
