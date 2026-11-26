@@ -300,6 +300,42 @@ BOOST_AUTO_TEST_CASE(content_searches_by_parameter)
   }
 }
 
+BOOST_AUTO_TEST_CASE(content_searches_with_epoch_times)
+{
+  // The time_t forms of the time based searches (used by the content cache when it forwards a
+  // request) work as the string forms
+  World w;
+  const time_t start = BASE_TIME;
+  const time_t end = BASE_TIME + 3600;
+  const auto type = T::ParamKeyTypeValue::FMI_ID;
+  auto &c = w.client;
+  const auto gen = w.generation.mGenerationId;
+
+  T::ContentInfoList l1, l2, l3, l4, l5, l6, l7, l8;
+  BOOST_TEST(c.getContentListByGenerationIdAndTimeRange(SESSION, gen, start, end, l1) == 0);
+  BOOST_TEST(l1.getLength() == 6U);
+  BOOST_TEST(c.getContentListByGenerationNameAndTimeRange(SESSION, "P:1", start, end, l2) == 0);
+  BOOST_TEST(l2.getLength() == 6U);
+  BOOST_TEST(c.getContentListByParameter(SESSION, type, "153", 1, 0, 0, -1, -1, 1008, start, end,
+                                         0, l3) == 0);
+  BOOST_TEST(l3.getLength() == 2U);
+  BOOST_TEST(c.getContentListByParameterAndGenerationId(SESSION, gen, type, "153", 1, 0, 0, -1, -1,
+                                                        1008, start, end, 0, l4) == 0);
+  BOOST_TEST(l4.getLength() == 2U);
+  BOOST_TEST(c.getContentListByParameterAndGenerationName(SESSION, "P:1", type, "153", 1, 0, 0, -1,
+                                                          -1, 1008, start, end, 0, l5) == 0);
+  BOOST_TEST(l5.getLength() == 2U);
+  BOOST_TEST(c.getContentListByParameterAndProducerId(SESSION, w.producer.mProducerId, type, "153",
+                                                      1, 0, 0, -1, -1, 1008, start, end, 0, l6) == 0);
+  BOOST_TEST(l6.getLength() == 2U);
+  BOOST_TEST(c.getContentListByParameterAndProducerName(SESSION, "P", type, "153", 1, 0, 0, -1, -1,
+                                                        1008, start, end, 0, l7) == 0);
+  BOOST_TEST(l7.getLength() == 2U);
+  BOOST_TEST(c.getContentListByParameterGenerationIdAndForecastTime(SESSION, gen, type, "153", 1, 0,
+                                                                    -1, -1, 1008, end, l8) == 0);
+  BOOST_TEST(l8.getLength() == 1U);
+}
+
 BOOST_AUTO_TEST_CASE(failed_request_is_not_a_success)
 {
   // Nothing listens on this port: the requests cannot succeed
