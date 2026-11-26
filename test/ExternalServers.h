@@ -175,6 +175,32 @@ class RedisServer
   int port() const { return itsPort; }
   void stop() { stopProgram(itsPid); }
 
+  // Send one inline command (no quoting) and return the first line of the reply
+  std::string command(const std::string &cmd) const
+  {
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0)
+      return "";
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = htons(itsPort);
+    std::string reply;
+    if (connect(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) == 0)
+    {
+      const std::string line = cmd + "\r\n";
+      if (write(fd, line.data(), line.size()) == static_cast<ssize_t>(line.size()))
+      {
+        char ch = 0;
+        while (read(fd, &ch, 1) == 1 && ch != '\n')
+          if (ch != '\r')
+            reply += ch;
+      }
+    }
+    close(fd);
+    return reply;
+  }
+
  private:
   TempDir itsDir;
   int itsPort = -1;

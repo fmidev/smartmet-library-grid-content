@@ -51,6 +51,23 @@ namespace SmartMet
 namespace ContentServer
 {
 
+namespace
+{
+// The reply of a write command. An error reply (out of memory, read-only replica, wrong type)
+// is returned as nullptr, i.e. as a failed command, so that it is not taken as success.
+
+redisReply* writeReply(void *reply)
+{
+  auto *r = static_cast<redisReply*>(reply);
+  if (r != nullptr  &&  r->type == REDIS_REPLY_ERROR)
+  {
+    freeReplyObject(r);
+    return nullptr;
+  }
+  return r;
+}
+}  // namespace
+
 // Allocates a new file-id. File-ids used in a local storage cannot use more than 32 bits,
 // so the counter is used modulo 2^32. After the counter wraps around, the ids of the
 // long-lived files are still in use and must be skipped, otherwise two files would share
@@ -65,7 +82,7 @@ bool allocateFileId(redisContext *context,const std::string& tablePrefix,T::File
 
   for (uint attempt = 0; attempt < maxAttempts; attempt++)
   {
-    auto *reply = static_cast<redisReply*>(redisCommand(context,"INCR %sfileCounter",tablePrefix.c_str()));
+    auto *reply = writeReply(redisCommand(context,"INCR %sfileCounter",tablePrefix.c_str()));
     if (reply == nullptr)
       return false;
 
@@ -402,7 +419,7 @@ void RedisImplementation::registerLockOwner(UInt64 lockRequestCounter)
     const long long clientId = idReply->integer;
     freeReplyObject(idReply);
 
-    auto *setReply = static_cast<redisReply*>(redisCommand(mContext,"SET %slockOwner %llu:%lld",mTablePrefix.c_str(),static_cast<unsigned long long>(lockRequestCounter),clientId));
+    auto *setReply = writeReply(redisCommand(mContext,"SET %slockOwner %llu:%lld",mTablePrefix.c_str(),static_cast<unsigned long long>(lockRequestCounter),clientId));
     if (setReply == nullptr)
     {
       closeConnection();
@@ -516,7 +533,7 @@ void RedisImplementation::lock(const char *function,uint line,UInt64 & key,uint 
     mFunction = function;
     mLine = line;
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"INCR %slockRequestCounter",mTablePrefix.c_str()));
+    auto *reply = writeReply(redisCommand(mContext,"INCR %slockRequestCounter",mTablePrefix.c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -575,7 +592,7 @@ void RedisImplementation::lock(const char *function,uint line,UInt64 & key,uint 
           continue;
         }
 
-        auto *reply = static_cast<redisReply*>(redisCommand(mContext,"SET %slockReleaseCounter %lu",mTablePrefix.c_str(),lockRequestCounter-1));
+        auto *reply = writeReply(redisCommand(mContext,"SET %slockReleaseCounter %lu",mTablePrefix.c_str(),lockRequestCounter-1));
         if (reply == nullptr)
         {
           closeConnection();
@@ -629,7 +646,7 @@ void RedisImplementation::unlock(UInt64 key)
 
     if (lockReleaseCounter < key)
     {
-      auto *reply = static_cast<redisReply*>(redisCommand(mContext,"SET %slockReleaseCounter %lu",mTablePrefix.c_str(),key));
+      auto *reply = writeReply(redisCommand(mContext,"SET %slockReleaseCounter %lu",mTablePrefix.c_str(),key));
       if (reply == nullptr)
       {
         closeConnection();
@@ -1087,7 +1104,7 @@ int RedisImplementation::_clear(T::SessionId sessionId)
     // Lets wait for awhile so that clients (like the grid-engine's ContentServer) receive this event)
     std::this_thread::sleep_for(std::chrono::seconds(5));
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"DEL %sproducerCounter",mTablePrefix.c_str()));
+    auto *reply = writeReply(redisCommand(mContext,"DEL %sproducerCounter",mTablePrefix.c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -1096,7 +1113,7 @@ int RedisImplementation::_clear(T::SessionId sessionId)
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"DEL %sproducers",mTablePrefix.c_str()));
+    reply = writeReply(redisCommand(mContext,"DEL %sproducers",mTablePrefix.c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -1105,7 +1122,7 @@ int RedisImplementation::_clear(T::SessionId sessionId)
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"DEL %sgenerationCounter",mTablePrefix.c_str()));
+    reply = writeReply(redisCommand(mContext,"DEL %sgenerationCounter",mTablePrefix.c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -1114,7 +1131,7 @@ int RedisImplementation::_clear(T::SessionId sessionId)
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"DEL %sgenerations",mTablePrefix.c_str()));
+    reply = writeReply(redisCommand(mContext,"DEL %sgenerations",mTablePrefix.c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -1123,7 +1140,7 @@ int RedisImplementation::_clear(T::SessionId sessionId)
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"DEL %sgeometries",mTablePrefix.c_str()));
+    reply = writeReply(redisCommand(mContext,"DEL %sgeometries",mTablePrefix.c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -1132,7 +1149,7 @@ int RedisImplementation::_clear(T::SessionId sessionId)
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"DEL %sfileCounter",mTablePrefix.c_str()));
+    reply = writeReply(redisCommand(mContext,"DEL %sfileCounter",mTablePrefix.c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -1141,7 +1158,7 @@ int RedisImplementation::_clear(T::SessionId sessionId)
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"DEL %sfiles",mTablePrefix.c_str()));
+    reply = writeReply(redisCommand(mContext,"DEL %sfiles",mTablePrefix.c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -1150,7 +1167,7 @@ int RedisImplementation::_clear(T::SessionId sessionId)
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"DEL %sfilenames",mTablePrefix.c_str()));
+    reply = writeReply(redisCommand(mContext,"DEL %sfilenames",mTablePrefix.c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -1160,7 +1177,7 @@ int RedisImplementation::_clear(T::SessionId sessionId)
     freeReplyObject(reply);
 
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"DEL %scontent",mTablePrefix.c_str()));
+    reply = writeReply(redisCommand(mContext,"DEL %scontent",mTablePrefix.c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -1169,7 +1186,7 @@ int RedisImplementation::_clear(T::SessionId sessionId)
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"DEL %sdataServers",mTablePrefix.c_str()));
+    reply = writeReply(redisCommand(mContext,"DEL %sdataServers",mTablePrefix.c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -1178,7 +1195,7 @@ int RedisImplementation::_clear(T::SessionId sessionId)
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"DEL %scontentServers",mTablePrefix.c_str()));
+    reply = writeReply(redisCommand(mContext,"DEL %scontentServers",mTablePrefix.c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -1187,7 +1204,7 @@ int RedisImplementation::_clear(T::SessionId sessionId)
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"DEL %sevents",mTablePrefix.c_str()));
+    reply = writeReply(redisCommand(mContext,"DEL %sevents",mTablePrefix.c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -1262,7 +1279,7 @@ int RedisImplementation::_addProducerInfo(T::SessionId sessionId,T::ProducerInfo
 
     if (producerInfo.mProducerId == 0)
     {
-      reply = static_cast<redisReply*>(redisCommand(mContext,"INCR %sproducerCounter",mTablePrefix.c_str()));
+      reply = writeReply(redisCommand(mContext,"INCR %sproducerCounter",mTablePrefix.c_str()));
       if (reply == nullptr)
       {
         closeConnection();
@@ -1293,7 +1310,7 @@ int RedisImplementation::_addProducerInfo(T::SessionId sessionId,T::ProducerInfo
 
       if (id < producerInfo.mProducerId)
       {
-        reply = static_cast<redisReply*>(redisCommand(mContext,"SET %sproducerCounter %u",mTablePrefix.c_str(),producerInfo.mProducerId));
+        reply = writeReply(redisCommand(mContext,"SET %sproducerCounter %u",mTablePrefix.c_str(),producerInfo.mProducerId));
         if (reply == nullptr)
         {
           closeConnection();
@@ -1304,7 +1321,7 @@ int RedisImplementation::_addProducerInfo(T::SessionId sessionId,T::ProducerInfo
       }
     }
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %sproducers %u %s",mTablePrefix.c_str(),producerInfo.mProducerId,producerInfo.getCsv().c_str()));
+    reply = writeReply(redisCommand(mContext,"ZADD %sproducers %u %s",mTablePrefix.c_str(),producerInfo.mProducerId,producerInfo.getCsv().c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -1350,7 +1367,7 @@ int RedisImplementation::_setProducerInfo(T::SessionId sessionId,T::ProducerInfo
       return Result::PRODUCER_NAME_ALREADY_REGISTERED;
 
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZREMRANGEBYSCORE %sproducers %u %u",mTablePrefix.c_str(),producerInfo.mProducerId,producerInfo.mProducerId));
+    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %sproducers %u %u",mTablePrefix.c_str(),producerInfo.mProducerId,producerInfo.mProducerId));
     if (reply == nullptr)
     {
       closeConnection();
@@ -1359,7 +1376,7 @@ int RedisImplementation::_setProducerInfo(T::SessionId sessionId,T::ProducerInfo
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %sproducers %u %s",mTablePrefix.c_str(),producerInfo.mProducerId,producerInfo.getCsv().c_str()));
+    reply = writeReply(redisCommand(mContext,"ZADD %sproducers %u %s",mTablePrefix.c_str(),producerInfo.mProducerId,producerInfo.getCsv().c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -1962,7 +1979,7 @@ int RedisImplementation::_addGenerationInfo(T::SessionId sessionId,T::Generation
     if (info != nullptr)
       return Result::GENERATION_NAME_ALREADY_REGISTERED;
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"INCR %sgenerationCounter",mTablePrefix.c_str()));
+    auto *reply = writeReply(redisCommand(mContext,"INCR %sgenerationCounter",mTablePrefix.c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -1973,7 +1990,7 @@ int RedisImplementation::_addGenerationInfo(T::SessionId sessionId,T::Generation
     generationInfo.mGenerationId = reply->integer & 0xFFFFFFFF;
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %sgenerations %u %s",mTablePrefix.c_str(),generationInfo.mGenerationId,generationInfo.getCsv().c_str()));
+    reply = writeReply(redisCommand(mContext,"ZADD %sgenerations %u %s",mTablePrefix.c_str(),generationInfo.mGenerationId,generationInfo.getCsv().c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -2022,7 +2039,7 @@ int RedisImplementation::_setGenerationInfo(T::SessionId sessionId,T::Generation
     if (info != nullptr &&  info->mGenerationId != generationInfo.mGenerationId)
       return Result::GENERATION_NAME_ALREADY_REGISTERED;
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZREMRANGEBYSCORE %sgenerations %lu %lu",mTablePrefix.c_str(),generationInfo.mGenerationId,generationInfo.mGenerationId));
+    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %sgenerations %lu %lu",mTablePrefix.c_str(),generationInfo.mGenerationId,generationInfo.mGenerationId));
     if (reply == nullptr)
     {
       closeConnection();
@@ -2031,7 +2048,7 @@ int RedisImplementation::_setGenerationInfo(T::SessionId sessionId,T::Generation
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %sgenerations %lu %s",mTablePrefix.c_str(),generationInfo.mGenerationId,generationInfo.getCsv().c_str()));
+    reply = writeReply(redisCommand(mContext,"ZADD %sgenerations %lu %s",mTablePrefix.c_str(),generationInfo.mGenerationId,generationInfo.getCsv().c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -2640,7 +2657,7 @@ int RedisImplementation::_setGenerationInfoStatusById(T::SessionId sessionId,T::
     generationInfo.mStatus = status;
 
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZREMRANGEBYSCORE %sgenerations %lu %lu",mTablePrefix.c_str(),generationInfo.mGenerationId,generationInfo.mGenerationId));
+    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %sgenerations %lu %lu",mTablePrefix.c_str(),generationInfo.mGenerationId,generationInfo.mGenerationId));
     if (reply == nullptr)
     {
       closeConnection();
@@ -2649,7 +2666,7 @@ int RedisImplementation::_setGenerationInfoStatusById(T::SessionId sessionId,T::
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %sgenerations %lu %s",mTablePrefix.c_str(),generationInfo.mGenerationId,generationInfo.getCsv().c_str()));
+    reply = writeReply(redisCommand(mContext,"ZADD %sgenerations %lu %s",mTablePrefix.c_str(),generationInfo.mGenerationId,generationInfo.getCsv().c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -2694,7 +2711,7 @@ int RedisImplementation::_setGenerationInfoStatusByName(T::SessionId sessionId,c
     generationInfo.mStatus = status;
 
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZREMRANGEBYSCORE %sgenerations %lu %lu",mTablePrefix.c_str(),generationInfo.mGenerationId,generationInfo.mGenerationId));
+    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %sgenerations %lu %lu",mTablePrefix.c_str(),generationInfo.mGenerationId,generationInfo.mGenerationId));
     if (reply == nullptr)
     {
       closeConnection();
@@ -2703,7 +2720,7 @@ int RedisImplementation::_setGenerationInfoStatusByName(T::SessionId sessionId,c
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %sgenerations %lu %s",mTablePrefix.c_str(),generationInfo.mGenerationId,generationInfo.getCsv().c_str()));
+    reply = writeReply(redisCommand(mContext,"ZADD %sgenerations %lu %s",mTablePrefix.c_str(),generationInfo.mGenerationId,generationInfo.getCsv().c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -2755,7 +2772,7 @@ int RedisImplementation::_addGeometryInfo(T::SessionId sessionId,T::GeometryInfo
 
     UInt64 id = getGeometryKey(geometryInfo.mGenerationId,geometryInfo.mGeometryId,geometryInfo.mLevelId);
 
-    redisReply *reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %sgeometries %lu %s",mTablePrefix.c_str(),id,geometryInfo.getCsv().c_str()));
+    redisReply *reply = writeReply(redisCommand(mContext,"ZADD %sgeometries %lu %s",mTablePrefix.c_str(),id,geometryInfo.getCsv().c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -3132,7 +3149,7 @@ int RedisImplementation::_setGeometryInfo(T::SessionId sessionId,T::GeometryInfo
 
     UInt64 id = getGeometryKey(geometryInfo.mGenerationId,geometryInfo.mGeometryId,geometryInfo.mLevelId);
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZREMRANGEBYSCORE %sgeometries %lu %lu",mTablePrefix.c_str(),id,id));
+    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %sgeometries %lu %lu",mTablePrefix.c_str(),id,id));
     if (reply == nullptr)
     {
       closeConnection();
@@ -3141,7 +3158,7 @@ int RedisImplementation::_setGeometryInfo(T::SessionId sessionId,T::GeometryInfo
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %sgeometries %lu %s",mTablePrefix.c_str(),id,geometryInfo.getCsv().c_str()));
+    reply = writeReply(redisCommand(mContext,"ZADD %sgeometries %lu %s",mTablePrefix.c_str(),id,geometryInfo.getCsv().c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -3186,7 +3203,7 @@ int RedisImplementation::_setGeometryInfoStatusById(T::SessionId sessionId,T::Ge
 
     UInt64 id = getGeometryKey(geometryInfo.mGenerationId,geometryInfo.mGeometryId,geometryInfo.mLevelId);
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZREMRANGEBYSCORE %sgeometries %lu %lu",mTablePrefix.c_str(),id,id));
+    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %sgeometries %lu %lu",mTablePrefix.c_str(),id,id));
     if (reply == nullptr)
     {
       closeConnection();
@@ -3195,7 +3212,7 @@ int RedisImplementation::_setGeometryInfoStatusById(T::SessionId sessionId,T::Ge
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %sgeometries %lu %s",mTablePrefix.c_str(),id,geometryInfo.getCsv().c_str()));
+    reply = writeReply(redisCommand(mContext,"ZADD %sgeometries %lu %s",mTablePrefix.c_str(),id,geometryInfo.getCsv().c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -3282,7 +3299,7 @@ int RedisImplementation::_addFileInfo(T::SessionId sessionId,T::FileInfo& fileIn
 
       // ### Adding the file information into the database.
 
-      redisReply *reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %sfiles %lu %s",mTablePrefix.c_str(),fileInfo.mFileId,fileInfo.getCsv().c_str()));
+      redisReply *reply = writeReply(redisCommand(mContext,"ZADD %sfiles %lu %s",mTablePrefix.c_str(),fileInfo.mFileId,fileInfo.getCsv().c_str()));
       if (reply == nullptr)
       {
         closeConnection();
@@ -3356,7 +3373,7 @@ int RedisImplementation::_setFileInfo(T::SessionId sessionId,T::FileInfo& fileIn
       addFilename(fileInfo.mName,fileInfo.mFileId);
     }
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZREMRANGEBYSCORE %sfiles %lu %lu",mTablePrefix.c_str(),fileInfo.mFileId,fileInfo.mFileId));
+    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %sfiles %lu %lu",mTablePrefix.c_str(),fileInfo.mFileId,fileInfo.mFileId));
     if (reply == nullptr)
     {
       closeConnection();
@@ -3368,7 +3385,7 @@ int RedisImplementation::_setFileInfo(T::SessionId sessionId,T::FileInfo& fileIn
 
     // ### Adding the file information into the database.
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %sfiles %lu %s",mTablePrefix.c_str(),fileInfo.mFileId,fileInfo.getCsv().c_str()));
+    reply = writeReply(redisCommand(mContext,"ZADD %sfiles %lu %s",mTablePrefix.c_str(),fileInfo.mFileId,fileInfo.getCsv().c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -3422,7 +3439,7 @@ int RedisImplementation::addFileContentList(const T::FileInfo& fileInfo,T::Conte
 
         // ### Adding the content record into the database.
 
-        redisReply *reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %scontent %lu %s",mTablePrefix.c_str(),id,info->getCsv().c_str()));
+        redisReply *reply = writeReply(redisCommand(mContext,"ZADD %scontent %lu %s",mTablePrefix.c_str(),id,info->getCsv().c_str()));
         if (reply == nullptr)
         {
           closeConnection();
@@ -3509,7 +3526,7 @@ int RedisImplementation::_addFileInfoWithContentList(T::SessionId sessionId,T::F
 
       // ### Adding the file information into the database.
 
-      redisReply *reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %sfiles %lu %s",mTablePrefix.c_str(),fileInfo.mFileId,fileInfo.getCsv().c_str()));
+      redisReply *reply = writeReply(redisCommand(mContext,"ZADD %sfiles %lu %s",mTablePrefix.c_str(),fileInfo.mFileId,fileInfo.getCsv().c_str()));
       if (reply == nullptr)
       {
         closeConnection();
@@ -3599,7 +3616,7 @@ int RedisImplementation::storeFileOfContentList(T::FileAndContent& ff,uint reque
 
       // ### Adding the file information into the database.
 
-      redisReply *reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %sfiles %lu %s",mTablePrefix.c_str(),ff.mFileInfo.mFileId,ff.mFileInfo.getCsv().c_str()));
+      redisReply *reply = writeReply(redisCommand(mContext,"ZADD %sfiles %lu %s",mTablePrefix.c_str(),ff.mFileInfo.mFileId,ff.mFileInfo.getCsv().c_str()));
       if (reply == nullptr)
       {
         closeConnection();
@@ -3658,7 +3675,7 @@ int RedisImplementation::storeNewContentsOfFile(T::FileAndContent& ff,uint reque
 
           // ### Adding the content record into the database.
 
-          redisReply *reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %scontent %lu %s",mTablePrefix.c_str(),id,info->getCsv().c_str()));
+          redisReply *reply = writeReply(redisCommand(mContext,"ZADD %scontent %lu %s",mTablePrefix.c_str(),id,info->getCsv().c_str()));
           if (reply == nullptr)
           {
             closeConnection();
@@ -4899,7 +4916,7 @@ int RedisImplementation::_addContentInfo(T::SessionId sessionId,T::ContentInfo& 
 
     UInt64 id = getContentKey(contentInfo.mFileId,contentInfo.mMessageIndex);
 
-    redisReply *reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %scontent %lu %s",mTablePrefix.c_str(),id,contentInfo.getCsv().c_str()));
+    redisReply *reply = writeReply(redisCommand(mContext,"ZADD %scontent %lu %s",mTablePrefix.c_str(),id,contentInfo.getCsv().c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -4961,7 +4978,7 @@ int RedisImplementation::_setContentInfo(T::SessionId sessionId,T::ContentInfo& 
 
     UInt64 id = getContentKey(contentInfo.mFileId,contentInfo.mMessageIndex);
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZREMRANGEBYSCORE %scontent %lu %lu",mTablePrefix.c_str(),id,id));
+    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %scontent %lu %lu",mTablePrefix.c_str(),id,id));
     if (reply == nullptr)
     {
       closeConnection();
@@ -4970,7 +4987,7 @@ int RedisImplementation::_setContentInfo(T::SessionId sessionId,T::ContentInfo& 
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %scontent %lu %s",mTablePrefix.c_str(),id,contentInfo.getCsv().c_str()));
+    reply = writeReply(redisCommand(mContext,"ZADD %scontent %lu %s",mTablePrefix.c_str(),id,contentInfo.getCsv().c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -5067,7 +5084,7 @@ int RedisImplementation::_addContentList(T::SessionId sessionId,T::ContentInfoLi
 
         UInt64 id = getContentKey(info->mFileId,info->mMessageIndex);
 
-        redisReply *reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %scontent %lu %s",mTablePrefix.c_str(),id,info->getCsv().c_str()));
+        redisReply *reply = writeReply(redisCommand(mContext,"ZADD %scontent %lu %s",mTablePrefix.c_str(),id,info->getCsv().c_str()));
         if (reply == nullptr)
         {
           closeConnection();
@@ -6734,7 +6751,7 @@ int RedisImplementation::deleteProducerById(T::ProducerId producerId,bool delete
     if (deleteGenerations)
       deleteGenerationListByProducerId(producerId,false,false,false);
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZREMRANGEBYSCORE %sproducers %u %u",mTablePrefix.c_str(),producerId,producerId));
+    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %sproducers %u %u",mTablePrefix.c_str(),producerId,producerId));
     if (reply == nullptr)
     {
       closeConnection();
@@ -7256,7 +7273,7 @@ int RedisImplementation::deleteGenerationById(T::GenerationId generationId,bool 
     if (deleteGeometries)
       deleteGeometryListByGenerationId(generationId,false,false);
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZREMRANGEBYSCORE %sgenerations %lu %u",mTablePrefix.c_str(),generationId,generationId));
+    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %sgenerations %lu %u",mTablePrefix.c_str(),generationId,generationId));
     if (reply == nullptr)
     {
       closeConnection();
@@ -7354,7 +7371,7 @@ int RedisImplementation::deleteFileById(T::FileId fileId,bool deleteContent)
     if (deleteContent)
       deleteContentByFileId(fileId);
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZREMRANGEBYSCORE %sfiles %lu %lu",mTablePrefix.c_str(),fileId,fileId));
+    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %sfiles %lu %lu",mTablePrefix.c_str(),fileId,fileId));
     if (reply == nullptr)
     {
       closeConnection();
@@ -7859,7 +7876,7 @@ int RedisImplementation::deleteGeometryById(T::GenerationId generationId,T::Geom
     //if (deleteFiles)
     //  deleteFileListByGeneationAndGeometryId(generationId,geometryId);
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZREMRANGEBYSCORE %sgeometries %lu %lu",mTablePrefix.c_str(),id,id));
+    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %sgeometries %lu %lu",mTablePrefix.c_str(),id,id));
     if (reply == nullptr)
     {
       closeConnection();
@@ -8318,7 +8335,7 @@ int RedisImplementation::deleteContent(T::FileId fileId,T::MessageIndex messageI
 
     UInt64 id = getContentKey(fileId,messageIndex);
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZREMRANGEBYSCORE %scontent %lu %lu",mTablePrefix.c_str(),id,id));
+    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %scontent %lu %lu",mTablePrefix.c_str(),id,id));
     if (reply == nullptr)
     {
       closeConnection();
@@ -8538,7 +8555,7 @@ int RedisImplementation::setContent(const T::ContentInfo& contentInfo)
 
     UInt64 id = getContentKey(contentInfo.mFileId,contentInfo.mMessageIndex);
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZREMRANGEBYSCORE %scontent %lu %lu",mTablePrefix.c_str(),id,id));
+    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %scontent %lu %lu",mTablePrefix.c_str(),id,id));
     if (reply == nullptr)
     {
       closeConnection();
@@ -8547,7 +8564,7 @@ int RedisImplementation::setContent(const T::ContentInfo& contentInfo)
 
     freeReplyObject(reply);
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %scontent %lu %s",mTablePrefix.c_str(),id,contentInfo.getCsv().c_str()));
+    reply = writeReply(redisCommand(mContext,"ZADD %scontent %lu %s",mTablePrefix.c_str(),id,contentInfo.getCsv().c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -9372,7 +9389,7 @@ T::EventId RedisImplementation::addEvent(uint eventType,UInt64 id1,UInt64 id2,UI
     if (!isConnectionValid())
       return Result::NO_CONNECTION_TO_PERMANENT_STORAGE;
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"INCR %seventCounter",mTablePrefix.c_str()));
+    auto *reply = writeReply(redisCommand(mContext,"INCR %seventCounter",mTablePrefix.c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -9384,7 +9401,7 @@ T::EventId RedisImplementation::addEvent(uint eventType,UInt64 id1,UInt64 id2,UI
 
     T::EventInfo eventInfo(mStartTime,eventId,eventType,id1,id2,id3,flags,"");
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"ZADD %sevents %lu %s",mTablePrefix.c_str(),eventId,eventInfo.getCsv().c_str()));
+    reply = writeReply(redisCommand(mContext,"ZADD %sevents %lu %s",mTablePrefix.c_str(),eventId,eventInfo.getCsv().c_str()));
     if (reply == nullptr)
     {
       closeConnection();
@@ -9436,7 +9453,7 @@ void RedisImplementation::truncateEvents()
 
     if (count > maxEvents)
     {
-      reply = static_cast<redisReply*>(redisCommand(mContext,"ZREMRANGEBYRANK %sevents 0 %u",mTablePrefix.c_str(),count-maxEvents+10000));
+      reply = writeReply(redisCommand(mContext,"ZREMRANGEBYRANK %sevents 0 %u",mTablePrefix.c_str(),count-maxEvents+10000));
       if (reply == nullptr)
       {
         closeConnection();
@@ -9465,7 +9482,7 @@ int RedisImplementation::addFilename(const std::string& filename,T::FileId fileI
     if (!isConnectionValid())
       return Result::NO_CONNECTION_TO_PERMANENT_STORAGE;
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"HSET %sfilenames %s %u",mTablePrefix.c_str(),filename.c_str(),fileId));
+    auto *reply = writeReply(redisCommand(mContext,"HSET %sfilenames %s %u",mTablePrefix.c_str(),filename.c_str(),fileId));
     if (reply == nullptr)
     {
       closeConnection();
@@ -9530,7 +9547,7 @@ int RedisImplementation::deleteFilename(const std::string& filename)
     if (!isConnectionValid())
       return Result::NO_CONNECTION_TO_PERMANENT_STORAGE;
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"HDEL %sfilenames %s",mTablePrefix.c_str(),filename.c_str()));
+    auto *reply = writeReply(redisCommand(mContext,"HDEL %sfilenames %s",mTablePrefix.c_str(),filename.c_str()));
     if (reply == nullptr)
     {
       closeConnection();

@@ -137,4 +137,23 @@ BOOST_AUTO_TEST_CASE(lost_connection_with_the_database_lock)
   }
 }
 
+BOOST_AUTO_TEST_CASE(rejected_writes_are_errors)
+{
+  // Redis answers a write it refuses (out of memory, read-only replica) with an error reply,
+  // which must not be reported as success
+  World w;
+  BOOST_TEST_REQUIRE(w.redis.command("CONFIG SET maxmemory 1") == "+OK");
+
+  T::GenerationInfo g = makeGeneration(w.producer.mProducerId, "P:2", BASE_TIME + 3600);
+  BOOST_TEST(w.cs.addGenerationInfo(SESSION, g) != 0);
+  T::ProducerInfo p = makeProducer("Q");
+  BOOST_TEST(w.cs.addProducerInfo(SESSION, p) != 0);
+
+  BOOST_TEST_REQUIRE(w.redis.command("CONFIG SET maxmemory 0") == "+OK");
+  T::GenerationInfo info;
+  BOOST_TEST(w.cs.getGenerationInfoByName(SESSION, "P:2", info) != 0);
+  T::ProducerInfo pinfo;
+  BOOST_TEST(w.cs.getProducerInfoByName(SESSION, "Q", pinfo) != 0);
+}
+
 BOOST_AUTO_TEST_SUITE_END()
