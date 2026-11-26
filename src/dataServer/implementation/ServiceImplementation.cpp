@@ -7078,25 +7078,41 @@ void getFileNameHash(const char *filename,std::string& hash)
 {
   try
   {
-    const char *n = filename;
-    char buf[1000];
-    char *p = buf;
-    *p = 'A';
-    p++;
-    *p = '\0';
+    // The path is written into one file name: '/' becomes '_', and '_' and '%' are escaped so
+    // that two paths never get the same name. A name too long for the file system is replaced
+    // by a hash of the whole path and the end of the name.
 
-    while (*n != '\0')
+    std::string name = "A";
+    for (const char *n = filename; *n != '\0'; n++)
     {
       char ch = *n;
       if (ch == '/')
-        ch = '_';
-
-      *p = ch;
-      p++;
-      n++;
+        name += '_';
+      else
+      if (ch == '_')
+        name += "%5F";
+      else
+      if (ch == '%')
+        name += "%25";
+      else
+        name += ch;
     }
-    *p = '\0';
-    hash = buf;
+
+    if (name.length() > 200)
+    {
+      // FNV-1a
+      unsigned long long h = 14695981039346656037ULL;
+      for (const char *n = filename; *n != '\0'; n++)
+      {
+        h ^= static_cast<unsigned char>(*n);
+        h *= 1099511628211ULL;
+      }
+      char tmp[30];
+      snprintf(tmp,sizeof(tmp),"B%016llx",h);
+      name = tmp + name.substr(name.length() - 100);
+    }
+
+    hash = name;
   }
   catch (...)
   {

@@ -10,6 +10,9 @@
 #include <grid-files/identification/GridDef.h>
 #include <grid-files/grid/Typedefs.h>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <set>
 #include <functional>
 #include <ctime>
 #include <string>
@@ -33,7 +36,31 @@ class TestDataServer : public DataServer::ServiceImplementation
   using DataServer::ServiceImplementation::fullUpdate;
   using DataServer::ServiceImplementation::getGridFile;
   using DataServer::ServiceImplementation::processEvents;
+  using DataServer::ServiceImplementation::copyToLocalCache;
 };
+
+void writeFile(const std::string &name, const std::string &contents)
+{
+  std::filesystem::create_directories(std::filesystem::path(name).parent_path());
+  std::ofstream out(name, std::ios::binary | std::ios::trunc);
+  out << contents;
+  BOOST_TEST_REQUIRE(out.good(), "cannot write " << name);
+}
+
+std::string readFile(const std::string &name)
+{
+  std::ifstream in(name, std::ios::binary);
+  return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+// The contents of all files in a directory
+std::multiset<std::string> directoryContents(const std::string &dir)
+{
+  std::multiset<std::string> ret;
+  for (const auto &entry : std::filesystem::directory_iterator(dir))
+    ret.insert(readFile(entry.path().string()));
+  return ret;
+}
 
 // A content server that can change its content right after the whole content list has been read
 class TestContentServer : public ContentServer::MemoryImplementation
@@ -307,6 +334,44 @@ BOOST_AUTO_TEST_CASE(content_added_during_a_full_update_is_not_lost)
   T::GridData last;
   BOOST_TEST(w.dataServer.getGridData(SESSION, w.fileId, w.messageCount, last) == 0);
   BOOST_TEST(!last.mValues.empty());
+}
+
+BOOST_AUTO_TEST_CASE(local_cache_of_files_with_similar_names)
+{
+  // "/" and "_" in the file name must not map two files into the same cache file
+  TempDir tmp("datacache");
+  const std::string cache = tmp.name() + "/cache";
+  std::filesystem::create_directories(cache);
+  const std::string a = tmp.name() + "/src/a/b_c";
+  const std::string b = tmp.name() + "/src/a_b/c";
+  writeFile(a, "AAAA");
+  writeFile(b, "BBBB");
+
+  TestDataServer server;
+  server.setFileCache(true, cache.c_str());
+  server.copyToLocalCache(1, a);
+  server.copyToLocalCache(2, b);
+
+  BOOST_TEST((directoryContents(cache) == std::multiset<std::string>{"AAAA", "BBBB"}));
+}
+
+BOOST_AUTO_TEST_CASE(local_cache_of_a_long_file_name)
+{
+  // A path longer than a file name may be (or than 1000 characters) is cached as well
+  TempDir tmp("datacache");
+  const std::string cache = tmp.name() + "/cache";
+  std::filesystem::create_directories(cache);
+  std::string name = tmp.name() + "/src";
+  for (int i = 0; i < 5; i++)
+    name += "/" + std::string(240, 'a' + i);
+  name += "/x.grib";
+  writeFile(name, "LONG");
+
+  TestDataServer server;
+  server.setFileCache(true, cache.c_str());
+  server.copyToLocalCache(1, name);
+
+  BOOST_TEST((directoryContents(cache) == std::multiset<std::string>{"LONG"}));
 }
 
 BOOST_AUTO_TEST_SUITE_END()
