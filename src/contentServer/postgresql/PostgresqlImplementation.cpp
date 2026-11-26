@@ -9703,6 +9703,9 @@ int PostgresqlImplementation::getContentByForecastTimeList(std::vector<T::Foreca
     if (!isConnectionValid())
       return Result::NO_CONNECTION_TO_PERMANENT_STORAGE;
 
+    // Nothing to search ("IN ()" is not valid SQL)
+    if (forecastTimeList.empty())
+      return Result::OK;
 
     std::set<std::string> searchList;
 

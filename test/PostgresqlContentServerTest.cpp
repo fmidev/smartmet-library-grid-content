@@ -402,4 +402,13 @@ BOOST_AUTO_TEST_CASE(deleting_a_file_by_one_of_its_forecast_times)
   BOOST_TEST(types == expected, boost::test_tools::per_element());
 }
 
+BOOST_AUTO_TEST_CASE(deleting_by_an_empty_forecast_time_list)
+{
+  World w;
+  std::vector<T::ForecastTime> times;
+  int result = -1;
+  BOOST_CHECK_NO_THROW(result = w.cs.deleteFileInfoListByForecastTimeList(SESSION, times));
+  BOOST_TEST(result == 0);
+}
+
 BOOST_AUTO_TEST_SUITE_END()
