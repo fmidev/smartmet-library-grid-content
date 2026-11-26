@@ -128,4 +128,36 @@ BOOST_AUTO_TEST_CASE(geometry_list_by_producer_and_source)
   BOOST_TEST(list2.getLength() == 1U);
 }
 
+BOOST_AUTO_TEST_CASE(add_and_read_a_file)
+{
+  World w;
+  T::FileInfo f = makeFile(w.producer.mProducerId, w.generation.mGenerationId, "a.grib");
+  f.mSize = 123;
+  f.mStorageId = 7;
+  BOOST_TEST_REQUIRE(w.cs.addFileInfo(SESSION, f) == 0);
+
+  T::FileInfo info;
+  BOOST_TEST_REQUIRE(w.cs.getFileInfoById(SESSION, f.mFileId, info) == 0);
+  BOOST_TEST(info.mName == "a.grib");
+}
+
+BOOST_AUTO_TEST_CASE(add_and_read_content)
+{
+  World w;
+  T::FileInfo f = makeFile(w.producer.mProducerId, w.generation.mGenerationId, "a.grib");
+  T::ContentInfoList contents;
+  for (int i = 0; i < 2; i++)
+  {
+    auto *c = makeContent(4, "T-K", 1, 0, BASE_TIME + 3600 * i, i);
+    c->mProducerId = w.producer.mProducerId;
+    c->mGenerationId = w.generation.mGenerationId;
+    contents.addContentInfo(c);
+  }
+  BOOST_TEST_REQUIRE(w.cs.addFileInfoWithContentList(SESSION, f, contents) == 0);
+
+  T::ContentInfoList list;
+  BOOST_TEST_REQUIRE(w.cs.getContentListByFileId(SESSION, f.mFileId, list) == 0);
+  BOOST_TEST(list.getLength() == 2U);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

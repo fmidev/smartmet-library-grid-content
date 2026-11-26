@@ -6752,6 +6752,7 @@ int PostgresqlImplementation::addFile(T::FileInfo& fileInfo)
     sql += "  fileName,\n";
     sql += "  flags,\n";
     sql += "  sourceId,\n";
+    sql += "  storageId,\n";
     sql += "  modificationTime,\n";
     sql += "  deletionTime,\n";
     sql += "  fileSize,\n";
@@ -6769,6 +6770,7 @@ int PostgresqlImplementation::addFile(T::FileInfo& fileInfo)
     sql += fmt::format("  '{}',\n", sqlText(mConnection, fileInfo.mName));
     sql += fmt::format("  {},\n", fileInfo.mFlags);
     sql += fmt::format("  {},\n", fileInfo.mSourceId);
+    sql += fmt::format("  {},\n", fileInfo.mStorageId);
     sql += fmt::format("  TO_TIMESTAMP('{}','yyyymmddThh24MISS'),\n", sqlText(mConnection, modificationTime));
     sql += fmt::format("  TO_TIMESTAMP('{}','yyyymmddThh24MISS'),\n", sqlText(mConnection, deletionTime));
     sql += fmt::format("  {},\n", fileInfo.mSize);
@@ -6879,6 +6881,7 @@ int PostgresqlImplementation::addFileList(T::FileInfoList& fileInfoList)
     sql += "  fileName,\n";
     sql += "  flags,\n";
     sql += "  sourceId,\n";
+    sql += "  storageId,\n";
     sql += "  modificationTime,\n";
     sql += "  deletionTime,\n";
     sql += "  fileSize,\n";
@@ -6907,6 +6910,7 @@ int PostgresqlImplementation::addFileList(T::FileInfoList& fileInfoList)
       sql += fmt::format("  '{}',\n", sqlText(mConnection, fileInfo->mName));
       sql += fmt::format("  {},\n", fileInfo->mFlags);
       sql += fmt::format("  {},\n", fileInfo->mSourceId);
+      sql += fmt::format("  {},\n", fileInfo->mStorageId);
       sql += fmt::format("  TO_TIMESTAMP('{}','yyyymmddThh24MISS'),\n", sqlText(mConnection, modificationTime));
       sql += fmt::format("  TO_TIMESTAMP('{}','yyyymmddThh24MISS'),\n", sqlText(mConnection, deletionTime));
       sql += fmt::format("  {},\n", fileInfo->mSize);
@@ -7966,6 +7970,7 @@ int PostgresqlImplementation::addContent(T::ContentInfo& contentInfo)
     sql += "  foracastNumber,\n";
     sql += "  flags,\n";
     sql += "  sourceId,\n";
+    sql += "  storageId,\n";
     sql += "  aggregationId,\n";
     sql += "  aggregationPeriod,\n";
     sql += "  processingTypeId,\n";
@@ -7993,6 +7998,7 @@ int PostgresqlImplementation::addContent(T::ContentInfo& contentInfo)
     sql += fmt::format("  {},\n", contentInfo.mForecastNumber);
     sql += fmt::format("  {},\n", contentInfo.mFlags);
     sql += fmt::format("  {},\n", contentInfo.mSourceId);
+    sql += fmt::format("  {},\n", contentInfo.mStorageId);
     sql += fmt::format("  {},\n", contentInfo.mAggregationId);
     sql += fmt::format("  {},\n", contentInfo.mAggregationPeriod);
     sql += fmt::format("  {},\n", contentInfo.mProcessingTypeId);
@@ -8064,6 +8070,7 @@ int PostgresqlImplementation::addContentListToDatabase(const T::ContentInfoList&
     sql += "  foracastNumber,\n";
     sql += "  flags,\n";
     sql += "  sourceId,\n";
+    sql += "  storageId,\n";
     sql += "  aggregationId,\n";
     sql += "  aggregationPeriod,\n";
     sql += "  processingTypeId,\n";
@@ -8102,6 +8109,7 @@ int PostgresqlImplementation::addContentListToDatabase(const T::ContentInfoList&
       sql += fmt::format("  {},\n", contentInfo->mForecastNumber);
       sql += fmt::format("  {},\n", contentInfo->mFlags);
       sql += fmt::format("  {},\n", contentInfo->mSourceId);
+      sql += fmt::format("  {},\n", contentInfo->mStorageId);
       sql += fmt::format("  {},\n", contentInfo->mAggregationId);
       sql += fmt::format("  {},\n", contentInfo->mAggregationPeriod);
       sql += fmt::format("  {},\n", contentInfo->mProcessingTypeId);
