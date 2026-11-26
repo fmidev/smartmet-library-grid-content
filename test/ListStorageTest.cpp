@@ -3,9 +3,13 @@
 #define BOOST_TEST_MODULE ListStorageTest
 #include <boost/test/included/unit_test.hpp>
 #include <grid-files/grid/Typedefs.h>
+#include <cstdio>
 #include <string>
+#include <unistd.h>
 #include "contentServer/definition/ContentInfo.h"
 #include "contentServer/definition/ContentInfoList.h"
+#include "contentServer/definition/EventInfo.h"
+#include "contentServer/definition/EventInfoList.h"
 #include "contentServer/definition/FileInfo.h"
 #include "contentServer/definition/FileInfoList.h"
 #include "contentServer/definition/GenerationInfo.h"
@@ -182,4 +186,43 @@ BOOST_AUTO_TEST_CASE(file_deleted_by_index_from_a_full_list_is_not_copied)
   copy = list;
   BOOST_TEST(copy.getLength() == 49U);
   BOOST_TEST(copy.getFileInfoById(50) == nullptr);
+}
+
+// EventInfoList::operator= must not lock the list's own mutex again while it holds it: the
+// error checking mutex then reports the re-locking and the inner unlock releases the lock for
+// the rest of the copy.
+
+BOOST_AUTO_TEST_CASE(event_list_assignment_does_not_relock)
+{
+  T::EventInfoList list;
+  for (uint n = 1; n <= 3; n++)
+  {
+    auto *e = new T::EventInfo();
+    e->mEventId = n;
+    e->mType = 1;
+    list.addEventInfo(e);
+  }
+
+  T::EventInfoList copy;
+  std::fflush(stdout);
+  FILE *capture = std::tmpfile();
+  BOOST_TEST_REQUIRE(capture != nullptr);
+  const int savedStdout = dup(1);
+  dup2(fileno(capture), 1);
+  copy = list;
+  std::fflush(stdout);
+  dup2(savedStdout, 1);
+  close(savedStdout);
+
+  std::string output;
+  std::rewind(capture);
+  char buf[256];
+  while (std::fgets(buf, sizeof(buf), capture) != nullptr)
+    output += buf;
+  std::fclose(capture);
+
+  BOOST_TEST(output == "");
+  BOOST_TEST(copy.getLength() == 3U);
+  BOOST_TEST(copy.getFirstEvent()->mEventId == 1U);
+  BOOST_TEST(copy.getLastEvent()->mEventId == 3U);
 }

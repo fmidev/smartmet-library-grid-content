@@ -112,10 +112,19 @@ EventInfoList& EventInfoList::operator=(EventInfoList& eventInfoList)
     AutoThreadLock lock(&mThreadLock);
     eventInfoList.lock();
 
+    // The events are linked here: addEventInfo() would lock mThreadLock again
     EventInfo *it = eventInfoList.getFirstEvent();
     while (it != nullptr)
     {
-      addEventInfo(it->duplicate());
+      EventInfo *eventInfo = it->duplicate();
+      eventInfo->prevItem = lastItem;
+      eventInfo->nextItem = nullptr;
+      if (lastItem != nullptr)
+        lastItem->nextItem = eventInfo;
+      else
+        firstItem = eventInfo;
+      lastItem = eventInfo;
+      mLength++;
       it = it->nextItem;
     }
 
