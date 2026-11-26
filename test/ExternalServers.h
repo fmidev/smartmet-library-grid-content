@@ -251,6 +251,22 @@ class PostgresServer
 
   bool running() const { return itsPid > 0; }
   const std::string &error() const { return itsError; }
+
+  // Run an SQL file with psql, stopping at the first error. Returns the output on failure.
+  std::string runSqlFile(const std::string &file) const
+  {
+    const std::string log = itsDir.name() + "/psql.log";
+    pid_t pid = startProgram({postgresBinDir() + "/psql", "-X", "-q", "-v", "ON_ERROR_STOP=1",
+                              "-h", itsDir.name(), "-p", std::to_string(itsPort), "-U",
+                              "postgres", "-d", "postgres", "-f", file},
+                             log, 60);
+    int status = 0;
+    waitpid(pid, &status, 0);
+    if (WIFEXITED(status) && WEXITSTATUS(status) == 0)
+      return "";
+    return "psql failed: " + fileContents(log);
+  }
+
   std::string connectionString() const
   {
     return "host=" + itsDir.name() + " port=" + std::to_string(itsPort) +

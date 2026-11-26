@@ -52,10 +52,16 @@ struct World
   T::ProducerInfo producer;
   T::GenerationInfo generation;
 
-  World()
+  // The tables are made by the content server, or by the given SQL file
+  explicit World(const std::string &sqlFile = "")
   {
     BOOST_TEST_REQUIRE(pg.running(), pg.error());
-    cs.init(pg.connectionString().c_str(), "", true);
+    if (!sqlFile.empty())
+    {
+      const std::string error = pg.runSqlFile(sqlFile);
+      BOOST_TEST_REQUIRE(error.empty(), error);
+    }
+    cs.init(pg.connectionString().c_str(), "", sqlFile.empty());
 
     producer = makeProducer("P");
     BOOST_TEST_REQUIRE(cs.addProducerInfo(SESSION, producer) == 0);
@@ -304,6 +310,33 @@ BOOST_AUTO_TEST_CASE(file_added_after_a_file_list)
   BOOST_TEST(result == 0);
   T::FileInfo info;
   BOOST_TEST(w.cs.getFileInfoByName(SESSION, "single.grib", info) == 0);
+}
+
+BOOST_AUTO_TEST_CASE(tables_made_with_the_shipped_sql_file)
+{
+  // createTables.sql must give the same tables as the content server makes
+  World w("../src/contentServer/postgresql/createTables.sql");
+
+  T::GeometryInfo geom;
+  geom.mProducerId = w.producer.mProducerId;
+  geom.mGenerationId = w.generation.mGenerationId;
+  geom.mGeometryId = 1008;
+  geom.mLevelId = 1;
+  geom.mSourceId = 100;
+  BOOST_TEST_REQUIRE(w.cs.addGeometryInfo(SESSION, geom) == 0);
+  T::GeometryInfo foundGeom;
+  BOOST_TEST(w.cs.getGeometryInfoById(SESSION, w.generation.mGenerationId, 1008, 1, foundGeom) == 0);
+
+  T::FileInfo f = makeFile(w.producer.mProducerId, w.generation.mGenerationId, "a.grib");
+  T::ContentInfoList contents;
+  auto *c = makeContent(153, "T-K", 1, 0, BASE_TIME, 0);
+  c->mProducerId = w.producer.mProducerId;
+  c->mGenerationId = w.generation.mGenerationId;
+  contents.addContentInfo(c);
+  BOOST_TEST_REQUIRE(w.cs.addFileInfoWithContentList(SESSION, f, contents) == 0);
+  T::ContentInfoList list;
+  BOOST_TEST_REQUIRE(w.cs.getContentListByFileId(SESSION, f.mFileId, list) == 0);
+  BOOST_TEST(list.getLength() == 1U);
 }
 
 BOOST_AUTO_TEST_SUITE_END()
