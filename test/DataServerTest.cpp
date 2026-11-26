@@ -163,10 +163,10 @@ BOOST_AUTO_TEST_CASE(file_name_relative_to_the_data_directory)
   // A file which is not yet in the memory is loaded when it is asked for. Its name is relative
   // to the data directory, not to the current directory.
   requireFixture(CONFIG);
-  const std::filesystem::path cwd = std::filesystem::current_path();
-  const std::string dir = cwd.parent_path().parent_path().string();
-  const std::string name =
-      (cwd.parent_path().filename() / cwd.filename() / "ensemble/control.grib").string();
+  // The data directory must not be "/" (which means no data directory), so it is not derived
+  // from the parents of the current directory: the CI build runs in /src/test.
+  const std::string dir = std::filesystem::absolute("ensemble").lexically_normal().string();
+  const std::string name = "control.grib";
   BOOST_TEST_REQUIRE(std::filesystem::exists(dir + "/" + name));
   BOOST_TEST_REQUIRE(!std::filesystem::exists(name));
 
