@@ -126,6 +126,22 @@ BOOST_AUTO_TEST_CASE(alias_file)
       });
 }
 
+BOOST_AUTO_TEST_CASE(alias_ending_in_non_ascii_letter_is_kept)
+{
+  // Trailing control characters are stripped, but not the bytes of a UTF-8 letter
+  TempFile file("Town:Hyvink\xc3\xa4\xc3\xa4\r\nNext:N\n", "alias");
+
+  withFmiErrors(
+      [&]
+      {
+        AliasFile aliases;
+        aliases.init(file.name());
+        std::string value;
+        BOOST_TEST(aliases.getAlias("Town", value));
+        BOOST_TEST(value == "Hyvink\xc3\xa4\xc3\xa4");
+      });
+}
+
 BOOST_AUTO_TEST_CASE(very_long_continued_alias_does_not_overflow)
 {
   // Continued lines longer than the line buffer used to overflow it

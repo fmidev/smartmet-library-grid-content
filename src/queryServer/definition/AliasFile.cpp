@@ -419,7 +419,7 @@ void AliasFile::loadFile()
         char *p = strstr(st,"\n");
         if (p != nullptr)
         {
-          while (p >= st && *p < ' ')
+          while (p >= st && (unsigned char)*p < ' ')
           {
             *p = '\0';
             p--;
