@@ -254,3 +254,26 @@ BOOST_AUTO_TEST_CASE(copy_constructor_skips_a_geometry_marked_deleted)
   BOOST_TEST(copy.getGeometryInfoById(2, 1008, 1) == nullptr);
   BOOST_TEST(copy.getGeometryInfoById(3, 1008, 1) != nullptr);
 }
+
+// The array of a full list (here 50 records, the first allocation) has no slot after the last
+// record, so the index check of getFileInfoByIndex must not let the length through.
+
+BOOST_AUTO_TEST_CASE(file_index_equal_to_the_length_is_rejected)
+{
+  std::vector<T::FileInfo> files(50);
+  T::FileInfoList list;
+  list.setReleaseObjects(false);
+  for (uint n = 0; n < files.size(); n++)
+  {
+    files[n].mFileId = n + 1;
+    files[n].mName = "file_" + std::to_string(n + 1);
+    list.addFileInfo(&files[n]);
+  }
+  BOOST_TEST_REQUIRE(list.getLength() == 50U);
+  BOOST_TEST(list.getFileInfoByIndex(49) == &files[49]);
+
+  // The deleted last record leaves its pointer into the array of a full list
+  BOOST_TEST_REQUIRE(list.deleteFileInfoByIndex(49));
+  BOOST_TEST_REQUIRE(list.getLength() == 49U);
+  BOOST_TEST(list.getFileInfoByIndex(49) == nullptr);
+}

@@ -1045,7 +1045,7 @@ FileInfo* FileInfoList::getFileInfoByIndex(uint index)
       return nullptr;
 
     AutoReadLock lock(mModificationLockPtr);
-    if (index > mLength)
+    if (index >= mLength)
       return nullptr;
 
     return mArray[index];
