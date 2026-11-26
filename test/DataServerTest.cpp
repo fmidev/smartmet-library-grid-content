@@ -158,4 +158,23 @@ BOOST_AUTO_TEST_CASE(file_name_of_the_grid_data)
   }
 }
 
+BOOST_AUTO_TEST_CASE(file_name_relative_to_the_data_directory)
+{
+  // A file which is not yet in the memory is loaded when it is asked for. Its name is relative
+  // to the data directory, not to the current directory.
+  requireFixture(CONFIG);
+  const std::filesystem::path cwd = std::filesystem::current_path();
+  const std::string dir = cwd.parent_path().parent_path().string();
+  const std::string name =
+      (cwd.parent_path().filename() / cwd.filename() / "ensemble/control.grib").string();
+  BOOST_TEST_REQUIRE(std::filesystem::exists(dir + "/" + name));
+  BOOST_TEST_REQUIRE(!std::filesystem::exists(name));
+
+  World w(dir, name);
+  T::GridData data;
+  BOOST_TEST(w.dataServer.getGridData(SESSION, w.fileId, 0, data) == 0);
+  BOOST_TEST(data.mFileName == name);
+}
+
 BOOST_AUTO_TEST_SUITE_END()
+

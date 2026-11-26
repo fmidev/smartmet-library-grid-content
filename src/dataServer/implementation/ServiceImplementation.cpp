@@ -522,7 +522,12 @@ GRID::GridFile_sptr ServiceImplementation::getGridFile(T::FileId fileId)
         }
       }
 
-      if (fileInfo.mProtocol > 1 || getFileSize(fileInfo.mName.c_str()) > 0)
+      // The file name is relative to the data directory as in addFile()
+      std::string filename = fileInfo.mName;
+      if (!mDataDir.empty()  &&  mDataDir != "/")
+        filename = mDataDir + "/" + fileInfo.mName;
+
+      if (fileInfo.mProtocol > 1 || getFileSize(filename.c_str()) > 0)
       {
         T::ContentInfoList contentList;
         if (mContentServer->getContentListByFileId(mServerSessionId,fileId,contentList) == 0  &&  contentList.getLength() > 0)
