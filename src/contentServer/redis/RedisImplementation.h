@@ -258,6 +258,8 @@ class RedisImplementation : public ServiceInterface
 
      int            setContent(const T::ContentInfo& contentInfo);
      int            deleteContent(T::FileId fileId,T::MessageIndex messageIndex);
+     int            removeContentRecord(T::FileId fileId,T::MessageIndex messageIndex);
+     int            removeGeometryRecord(T::GenerationId generationId,T::GeometryId geometryId,T::ParamLevelId levelId);
      int            deleteContentByFileId(T::FileId fileId);
      int            deleteContentByGenerationId(T::GenerationId generationId);
      int            deleteContentByGeometry(T::GenerationId generationId,T::GeometryId geometryId,T::ParamLevelId levelId);

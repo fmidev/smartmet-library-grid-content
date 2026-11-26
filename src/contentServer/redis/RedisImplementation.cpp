@@ -3149,14 +3149,12 @@ int RedisImplementation::_setGeometryInfo(T::SessionId sessionId,T::GeometryInfo
 
     UInt64 id = getGeometryKey(geometryInfo.mGenerationId,geometryInfo.mGeometryId,geometryInfo.mLevelId);
 
-    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %sgeometries %lu %lu",mTablePrefix.c_str(),id,id));
-    if (reply == nullptr)
-    {
-      closeConnection();
-      return Result::PERMANENT_STORAGE_ERROR;
-    }
+    // Only the record itself: the scores of neighbouring keys can be equal (doubles)
+    int removeResult = removeGeometryRecord(geometryInfo.mGenerationId,geometryInfo.mGeometryId,geometryInfo.mLevelId);
+    if (removeResult != Result::OK)
+      return removeResult;
 
-    freeReplyObject(reply);
+    redisReply *reply = nullptr;
 
     reply = writeReply(redisCommand(mContext,"ZADD %sgeometries %lu %s",mTablePrefix.c_str(),id,geometryInfo.getCsv().c_str()));
     if (reply == nullptr)
@@ -3203,14 +3201,12 @@ int RedisImplementation::_setGeometryInfoStatusById(T::SessionId sessionId,T::Ge
 
     UInt64 id = getGeometryKey(geometryInfo.mGenerationId,geometryInfo.mGeometryId,geometryInfo.mLevelId);
 
-    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %sgeometries %lu %lu",mTablePrefix.c_str(),id,id));
-    if (reply == nullptr)
-    {
-      closeConnection();
-      return Result::PERMANENT_STORAGE_ERROR;
-    }
+    // Only the record itself: the scores of neighbouring keys can be equal (doubles)
+    int removeResult = removeGeometryRecord(geometryInfo.mGenerationId,geometryInfo.mGeometryId,geometryInfo.mLevelId);
+    if (removeResult != Result::OK)
+      return removeResult;
 
-    freeReplyObject(reply);
+    redisReply *reply = nullptr;
 
     reply = writeReply(redisCommand(mContext,"ZADD %sgeometries %lu %s",mTablePrefix.c_str(),id,geometryInfo.getCsv().c_str()));
     if (reply == nullptr)
@@ -4978,14 +4974,12 @@ int RedisImplementation::_setContentInfo(T::SessionId sessionId,T::ContentInfo& 
 
     UInt64 id = getContentKey(contentInfo.mFileId,contentInfo.mMessageIndex);
 
-    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %scontent %lu %lu",mTablePrefix.c_str(),id,id));
-    if (reply == nullptr)
-    {
-      closeConnection();
-      return Result::PERMANENT_STORAGE_ERROR;
-    }
+    // Only the record itself: the scores of neighbouring keys can be equal (doubles)
+    int removeResult = removeContentRecord(contentInfo.mFileId,contentInfo.mMessageIndex);
+    if (removeResult != Result::OK)
+      return removeResult;
 
-    freeReplyObject(reply);
+    redisReply *reply = nullptr;
 
     reply = writeReply(redisCommand(mContext,"ZADD %scontent %lu %s",mTablePrefix.c_str(),id,contentInfo.getCsv().c_str()));
     if (reply == nullptr)
@@ -7876,14 +7870,10 @@ int RedisImplementation::deleteGeometryById(T::GenerationId generationId,T::Geom
     //if (deleteFiles)
     //  deleteFileListByGeneationAndGeometryId(generationId,geometryId);
 
-    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %sgeometries %lu %lu",mTablePrefix.c_str(),id,id));
-    if (reply == nullptr)
-    {
-      closeConnection();
-      return Result::PERMANENT_STORAGE_ERROR;
-    }
-
-    freeReplyObject(reply);
+    // Only the record itself: the scores of neighbouring keys can be equal (doubles)
+    int removeResult = removeGeometryRecord(generationId,geometryId,levelId);
+    if (removeResult != Result::OK)
+      return removeResult;
 
     return Result::OK;
   }
@@ -8323,6 +8313,109 @@ int RedisImplementation::getGeometryListByGenerationIdList(std::set<T::Generatio
 
 
 
+/*! \brief Redis backend helper: removes the content record (file id, message index) from the sorted set. The
+           score of a record is its key as a double, which is not exact from file id 2^29 on, so the records
+           with the same score are read and only the matching one is removed. */
+
+int RedisImplementation::removeContentRecord(T::FileId fileId,T::MessageIndex messageIndex)
+{
+  FUNCTION_TRACE
+  try
+  {
+    UInt64 id = getContentKey(fileId,messageIndex);
+
+    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZRANGEBYSCORE %scontent %lu %lu",mTablePrefix.c_str(),id,id));
+    if (reply == nullptr)
+    {
+      closeConnection();
+      return Result::PERMANENT_STORAGE_ERROR;
+    }
+
+    std::vector<std::string> members;
+    for (uint t = 0; t < reply->elements; t++)
+    {
+      if (reply->element[t]->str == nullptr)
+        continue;
+      T::ContentInfo info;
+      info.setCsv(reply->element[t]->str);
+      if (info.mFileId == fileId  &&  info.mMessageIndex == messageIndex)
+        members.emplace_back(reply->element[t]->str,reply->element[t]->len);
+    }
+    freeReplyObject(reply);
+
+    for (auto& member : members)
+    {
+      reply = writeReply(redisCommand(mContext,"ZREM %scontent %b",mTablePrefix.c_str(),member.data(),member.size()));
+      if (reply == nullptr)
+      {
+        closeConnection();
+        return Result::PERMANENT_STORAGE_ERROR;
+      }
+      freeReplyObject(reply);
+    }
+    return Result::OK;
+  }
+  catch (...)
+  {
+    throw Fmi::Exception(BCP,"Operation failed!",nullptr);
+  }
+}
+
+
+
+
+
+/*! \brief Redis backend helper: removes the geometry record (generation, geometry, level) from the sorted set.
+           As in removeContentRecord(), the score is not exact from generation id 2^21 on. */
+
+int RedisImplementation::removeGeometryRecord(T::GenerationId generationId,T::GeometryId geometryId,T::ParamLevelId levelId)
+{
+  FUNCTION_TRACE
+  try
+  {
+    UInt64 id = getGeometryKey(generationId,geometryId,levelId);
+
+    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZRANGEBYSCORE %sgeometries %lu %lu",mTablePrefix.c_str(),id,id));
+    if (reply == nullptr)
+    {
+      closeConnection();
+      return Result::PERMANENT_STORAGE_ERROR;
+    }
+
+    std::vector<std::string> members;
+    for (uint t = 0; t < reply->elements; t++)
+    {
+      if (reply->element[t]->str == nullptr)
+        continue;
+      T::GeometryInfo info;
+      info.setCsv(reply->element[t]->str);
+      if (info.mGenerationId == generationId  &&  info.mGeometryId == geometryId  &&  info.mLevelId == levelId)
+        members.emplace_back(reply->element[t]->str,reply->element[t]->len);
+    }
+    freeReplyObject(reply);
+
+    for (auto& member : members)
+    {
+      reply = writeReply(redisCommand(mContext,"ZREM %sgeometries %b",mTablePrefix.c_str(),member.data(),member.size()));
+      if (reply == nullptr)
+      {
+        closeConnection();
+        return Result::PERMANENT_STORAGE_ERROR;
+      }
+      freeReplyObject(reply);
+    }
+    return Result::OK;
+  }
+  catch (...)
+  {
+    throw Fmi::Exception(BCP,"Operation failed!",nullptr);
+  }
+}
+
+
+
+
+
 /*! \brief Redis backend helper: deletes a single content record identified by (file id, message index). */
 
 int RedisImplementation::deleteContent(T::FileId fileId,T::MessageIndex messageIndex)
@@ -8335,14 +8428,10 @@ int RedisImplementation::deleteContent(T::FileId fileId,T::MessageIndex messageI
 
     UInt64 id = getContentKey(fileId,messageIndex);
 
-    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %scontent %lu %lu",mTablePrefix.c_str(),id,id));
-    if (reply == nullptr)
-    {
-      closeConnection();
-      return Result::PERMANENT_STORAGE_ERROR;
-    }
-
-    freeReplyObject(reply);
+    // Only the record itself: the scores of neighbouring keys can be equal (doubles)
+    int removeResult = removeContentRecord(fileId,messageIndex);
+    if (removeResult != Result::OK)
+      return removeResult;
 
     return Result::OK;
   }
@@ -8555,14 +8644,12 @@ int RedisImplementation::setContent(const T::ContentInfo& contentInfo)
 
     UInt64 id = getContentKey(contentInfo.mFileId,contentInfo.mMessageIndex);
 
-    auto *reply = writeReply(redisCommand(mContext,"ZREMRANGEBYSCORE %scontent %lu %lu",mTablePrefix.c_str(),id,id));
-    if (reply == nullptr)
-    {
-      closeConnection();
-      return Result::PERMANENT_STORAGE_ERROR;
-    }
+    // Only the record itself: the scores of neighbouring keys can be equal (doubles)
+    int removeResult = removeContentRecord(contentInfo.mFileId,contentInfo.mMessageIndex);
+    if (removeResult != Result::OK)
+      return removeResult;
 
-    freeReplyObject(reply);
+    redisReply *reply = nullptr;
 
     reply = writeReply(redisCommand(mContext,"ZADD %scontent %lu %s",mTablePrefix.c_str(),id,contentInfo.getCsv().c_str()));
     if (reply == nullptr)

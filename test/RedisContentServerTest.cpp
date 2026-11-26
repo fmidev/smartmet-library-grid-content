@@ -17,6 +17,8 @@
 #include "../src/contentServer/definition/ContentInfoList.h"
 #include "../src/contentServer/definition/FileInfo.h"
 #include "../src/contentServer/definition/GenerationInfo.h"
+#include "../src/contentServer/definition/GeometryInfo.h"
+#include "../src/contentServer/definition/GeometryInfoList.h"
 #include "../src/contentServer/definition/ProducerInfo.h"
 
 using namespace SmartMet;
@@ -154,6 +156,57 @@ BOOST_AUTO_TEST_CASE(rejected_writes_are_errors)
   BOOST_TEST(w.cs.getGenerationInfoByName(SESSION, "P:2", info) != 0);
   T::ProducerInfo pinfo;
   BOOST_TEST(w.cs.getProducerInfoByName(SESSION, "Q", pinfo) != 0);
+}
+
+BOOST_AUTO_TEST_CASE(content_of_a_file_with_a_big_id)
+{
+  // A sorted set score is a double: with file ids from 2^29 on, the keys of neighbouring
+  // messages share a score. Deleting or updating one message must not touch the others.
+  World w;
+  BOOST_TEST_REQUIRE(w.redis.command("SET test.fileCounter 536870912") == "+OK");
+  T::FileInfo f = w.addFile("big.grib", 4);
+  BOOST_TEST_REQUIRE(f.mFileId > 536870912U);
+
+  BOOST_TEST_REQUIRE(w.cs.deleteContentInfo(SESSION, f.mFileId, 1) == 0);
+  T::ContentInfoList contents;
+  BOOST_TEST_REQUIRE(w.cs.getContentListByFileId(SESSION, f.mFileId, contents) == 0);
+  BOOST_TEST(contents.getLength() == 3U);
+
+  T::ContentInfo info;
+  BOOST_TEST_REQUIRE(w.cs.getContentInfo(SESSION, f.mFileId, 2, info) == 0);
+  info.mFilePosition = 777;
+  BOOST_TEST_REQUIRE(w.cs.setContentInfo(SESSION, info) == 0);
+  T::ContentInfoList contents2;
+  BOOST_TEST_REQUIRE(w.cs.getContentListByFileId(SESSION, f.mFileId, contents2) == 0);
+  BOOST_TEST(contents2.getLength() == 3U);
+  T::ContentInfo info2;
+  BOOST_TEST_REQUIRE(w.cs.getContentInfo(SESSION, f.mFileId, 2, info2) == 0);
+  BOOST_TEST(info2.mFilePosition == 777U);
+}
+
+BOOST_AUTO_TEST_CASE(geometries_of_a_generation_with_a_big_id)
+{
+  // The same for the geometry keys from generation id 2^21 on
+  World w;
+  BOOST_TEST_REQUIRE(w.redis.command("SET test.generationCounter 2097152") == "+OK");
+  T::GenerationInfo g = makeGeneration(w.producer.mProducerId, "P:2", BASE_TIME + 3600);
+  BOOST_TEST_REQUIRE(w.cs.addGenerationInfo(SESSION, g) == 0);
+  BOOST_TEST_REQUIRE(g.mGenerationId > 2097152U);
+
+  for (T::ParamLevelId level : {0, 1, 2, 3})
+  {
+    T::GeometryInfo geom;
+    geom.mProducerId = w.producer.mProducerId;
+    geom.mGenerationId = g.mGenerationId;
+    geom.mGeometryId = 1008;
+    geom.mLevelId = level;
+    geom.mSourceId = 100;
+    BOOST_TEST_REQUIRE(w.cs.addGeometryInfo(SESSION, geom) == 0);
+  }
+  BOOST_TEST_REQUIRE(w.cs.deleteGeometryInfoById(SESSION, g.mGenerationId, 1008, 1) == 0);
+  T::GeometryInfoList list;
+  BOOST_TEST_REQUIRE(w.cs.getGeometryInfoListByGenerationId(SESSION, g.mGenerationId, list) == 0);
+  BOOST_TEST(list.getLength() == 3U);
 }
 
 BOOST_AUTO_TEST_SUITE_END()
