@@ -8858,6 +8858,7 @@ bool ServiceImplementation::getPointValues(
 
       valueList.mFlags = ParameterValues::Flags::DataAvailable | ParameterValues::Flags::DataAvailableByLevelInterpolation;
       valueList.mFileId[1] = contentInfo2->mFileId;
+      valueList.mMessageIndex[1] = contentInfo2->mMessageIndex;
       valueList.mParameterLevel = paramLevel;
 
       if (!fetchValues(qParam,[&]() { return mDataServerPtr->getGridValueListByLevelAndPointList(0,contentInfo1->mFileId, contentInfo1->mMessageIndex,contentInfo2->mFileId, contentInfo2->mMessageIndex,paramLevel,query.mCoordinateType,query.mAreaCoordinates[0],areaInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,valueList.mValueList); },"getGridValueListByLevelAndPointList",{contentInfo1,contentInfo2},true,conversionByFunction,function,functionParams,forecastTime,valueList.mValueList))

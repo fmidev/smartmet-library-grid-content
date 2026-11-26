@@ -643,6 +643,48 @@ BOOST_AUTO_TEST_CASE(height_polygon_in_grid_coordinates)
       });
 }
 
+BOOST_AUTO_TEST_CASE(level_interpolated_point_values_name_both_messages)
+{
+  // The value list of a level interpolated point query names both messages it was computed from
+  requireFixture(ECP);
+  withFmiErrors(
+      []
+      {
+        GridWorld world;
+        world.addProducer(PRESSURE_PRODUCER, "20080909T000000", {ECP});
+        world.start();
+
+        GRID::GridFile file;
+        file.read(ECP);
+
+        T::AttributeList attributes;
+        attributes.addAttribute("timelist", "20080909T120000");
+        attributes.addAttribute("producer", PRESSURE_PRODUCER);
+        attributes.addAttribute("param", "Temperature:" + PRESSURE_PRODUCER + ":5901:2:87500");
+        attributes.addAttribute("levelInterpolationMethod", "1");
+
+        QueryServer::Query q;
+        QueryServer::QueryConfigurator configurator;
+        configurator.configure(q, attributes);
+        q.mCoordinateType = T::CoordinateTypeValue::LATLON_COORDINATES;
+        T::Coordinate_vec point;
+        point.emplace_back(LON1, LAT1);
+        q.mAreaCoordinates.push_back(point);
+        BOOST_TEST_REQUIRE(world.queryServer.executeQuery(0, q) == 0);
+        BOOST_TEST_REQUIRE(q.mQueryParameterList.size() == 1U);
+        BOOST_TEST_REQUIRE(q.mQueryParameterList[0].mValueList.size() == 1U);
+        const auto &v = *q.mQueryParameterList[0].mValueList[0];
+        BOOST_TEST_REQUIRE((v.mFlags & QueryServer::ParameterValues::Flags::DataAvailableByLevelInterpolation) != 0U);
+
+        GRID::Message *m1 = file.getMessageByIndex(v.mMessageIndex[0]);
+        GRID::Message *m2 = file.getMessageByIndex(v.mMessageIndex[1]);
+        BOOST_TEST(m1->getFmiParameterName() == "Temperature");
+        BOOST_TEST(m2->getFmiParameterName() == "Temperature");
+        BOOST_TEST(m2->getForecastTime() == m1->getForecastTime());
+        BOOST_TEST(m1->getGridParameterLevel() != m2->getGridParameterLevel());
+      });
+}
+
 
 BOOST_AUTO_TEST_CASE(forecast_without_a_type_is_the_control_forecast)
 {
