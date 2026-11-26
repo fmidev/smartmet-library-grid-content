@@ -7098,12 +7098,15 @@ bool MergeImplementation::isSearchStructureCurrent(SearchStructure& ss)
       PRINT_DATA(mDebugLog,"  ** Files        %zu  %zu\n",ss.mFileInfoList.getHash(),mFileInfoList.getHash());
       PRINT_DATA(mDebugLog,"  ** Content      %zu  %zu\n",ss.mContentInfoList[0].getHash(),mContentInfoList.getHash());
     }
+    // The file and content storages count their hash per source, so they are compared with
+    // their own hashes from the time the structure was built, not with the hashes of the
+    // merged lists of the structure (equal only with one source)
     return mCachedFiles_totalWaitTime == 0 &&
-           ss.mProducerInfoList.getHash() == mProducerInfoList.getHash() &&
-           ss.mGenerationInfoList.getHash() == mGenerationInfoList.getHash() &&
-           ss.mGeometryInfoList.getHash() == mGeometryInfoList.getHash() &&
-           ss.mFileInfoList.getHash() == mFileInfoList.getHash() &&
-           ss.mContentInfoList[0].getHash() == mContentInfoList.getHash();
+           mSsProducerHash == mProducerInfoList.getHash() &&
+           mSsGenerationHash == mGenerationInfoList.getHash() &&
+           mSsGeometryHash == mGeometryInfoList.getHash() &&
+           mSsFileHash == mFileInfoList.getHash() &&
+           mSsContentHash == mContentInfoList.getHash();
   }
   catch (...)
   {
@@ -7370,6 +7373,12 @@ void MergeImplementation::updateContent()
     // replaced structure keep it alive through their references.
     auto nptr = std::make_shared<SearchStructure>();
 
+    const std::size_t producerHash = mProducerInfoList.getHash();
+    const std::size_t generationHash = mGenerationInfoList.getHash();
+    const std::size_t geometryHash = mGeometryInfoList.getHash();
+    const std::size_t fileHash = mFileInfoList.getHash();
+    const std::size_t contentHash = mContentInfoList.getHash();
+
     nptr->mProducerInfoList = mProducerInfoList;
     //PRINT_EVENT_LINE(mDebugLog,"** producerList copied");
     nptr->mGenerationInfoList = mGenerationInfoList;
@@ -7412,6 +7421,12 @@ void MergeImplementation::updateContent()
       mSearchStructurePtr[inactive] = nptr;
       mActiveSearchStructure = inactive;
     }
+
+    mSsProducerHash = producerHash;
+    mSsGenerationHash = generationHash;
+    mSsGeometryHash = geometryHash;
+    mSsFileHash = fileHash;
+    mSsContentHash = contentHash;
 
     mContentChangeTime = time(nullptr);
     mContentSwapCounter++;

@@ -141,6 +141,9 @@ class Merge : public CS::MergeImplementation
     mContentUpdateRequired = true;
     updateContent();
   }
+
+  // The number of search structures published so far
+  uint swapCount() const { return mContentSwapCounter; }
 };
 
 const std::vector<std::pair<T::FmiParamId, std::string>> PARAMS = {
@@ -606,6 +609,39 @@ BOOST_AUTO_TEST_CASE(merge_maps_the_generation_of_geometry_events)
   BOOST_TEST(status(gen0) == ready);
   BOOST_TEST(status(gen1) == running);
   BOOST_TEST(lastEventGeneration() == gen1);
+}
+
+BOOST_AUTO_TEST_CASE(merge_of_several_sources_keeps_a_current_search_structure)
+{
+  // Without changes in the sources the merge must not rebuild its search structure at every
+  // update, also when it merges several sources
+  auto s0 = std::make_shared<Storage>();
+  auto s1 = std::make_shared<Storage>();
+  for (auto &storage : {s0, s1})
+  {
+    T::ProducerInfo p = makeProducer(storage == s0 ? "P" : "Q");
+    BOOST_TEST_REQUIRE(storage->addProducerInfo(SESSION, p) == 0);
+    T::GenerationInfo g = makeGeneration(p.mProducerId, p.mName + ":1", BASE_TIME);
+    BOOST_TEST_REQUIRE(storage->addGenerationInfo(SESSION, g) == 0);
+    addFiles(*storage, p.mProducerId, g.mGenerationId, p.mName, 2, PARAMS);
+  }
+
+  for (std::size_t sources : {1, 2})
+  {
+    BOOST_TEST_CONTEXT(sources << " sources")
+    {
+      CS::ContentServer_sptr_vec list = {s0};
+      if (sources == 2)
+        list.push_back(s1);
+      Merge merge(list);
+      merge.sync();
+      BOOST_TEST_REQUIRE(contentCount(merge) == 6U * sources);
+      const uint swaps = merge.swapCount();
+      merge.sync();
+      merge.sync();
+      BOOST_TEST(merge.swapCount() == swaps);
+    }
+  }
 }
 
 BOOST_AUTO_TEST_CASE(merge_does_not_claim_to_add_a_producer)

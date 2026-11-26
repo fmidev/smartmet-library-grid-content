@@ -355,6 +355,11 @@ class MergeImplementation : public ServiceInterface
     uint                   mContentUpdateInterval;        //!< Minimum seconds between successive content updates.
     bool                   mContentSwapEnabled = false;           //!< True when double-buffered search-structure swapping is active.
     uint                   mContentSwapCounter;           //!< Counter used to throttle search-structure swaps.
+    std::size_t            mSsProducerHash = 0;        //!< Hash of the merged producer records when the search structure was built.
+    std::size_t            mSsGenerationHash = 0;      //!< Hash of the merged generation records when the search structure was built.
+    std::size_t            mSsGeometryHash = 0;        //!< Hash of the merged geometry records when the search structure was built.
+    std::size_t            mSsFileHash = 0;            //!< Hash of the merged file records when the search structure was built.
+    std::size_t            mSsContentHash = 0;         //!< Hash of the merged content records when the search structure was built.
     ContentTimeCache       mContentTimeCache;             //!< Per-generation cache of available forecast time strings.
     ModificationLock       mContentTimeCache_modificationLock;  //!< Guards mContentTimeCache during updates.
     std::set<uint>         mCachedFiles;                  //!< Set of file ids whose content is explicitly cached.
