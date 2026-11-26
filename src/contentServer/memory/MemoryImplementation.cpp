@@ -3723,6 +3723,9 @@ int MemoryImplementation::_setContentInfo(T::SessionId sessionId,T::ContentInfo&
     for (int t=CONTENT_LIST_COUNT-1; t>0; t--)
       mContentInfoList[t].deleteContentInfoByFileIdAndMessageIndex(contentInfo.mFileId,contentInfo.mMessageIndex);
 
+    // The stored record gets the new values; the lists sorted by them are rebuilt below
+    *cInfo = contentInfo;
+
     for (int t=1; t<CONTENT_LIST_COUNT; t++)
     {
       mContentInfoList[t].addContentInfo(cInfo);

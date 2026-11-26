@@ -246,6 +246,26 @@ BOOST_AUTO_TEST_CASE(time_range_follows_new_content)
   BOOST_TEST(end == BASE_TIME + 10 * 3600);
 }
 
+BOOST_AUTO_TEST_CASE(set_content_info_stores_the_new_values)
+{
+  World w;
+  T::ContentInfo info;
+  BOOST_TEST_REQUIRE(w.cs->getContentInfo(SESSION, w.files1[0], 0, info) == 0);
+  info.mFilePosition = 123456;
+  info.mMessageSize = 789;
+  BOOST_TEST_REQUIRE(w.cs->setContentInfo(SESSION, info) == 0);
+
+  T::ContentInfo changed;
+  BOOST_TEST_REQUIRE(w.cs->getContentInfo(SESSION, w.files1[0], 0, changed) == 0);
+  BOOST_TEST(changed.mFilePosition == 123456U);
+  BOOST_TEST(changed.mMessageSize == 789U);
+
+  T::ContentInfoList list;
+  BOOST_TEST_REQUIRE(w.cs->getContentListByFileId(SESSION, w.files1[0], list) == 0);
+  BOOST_TEST_REQUIRE(list.getLength() > 0U);
+  BOOST_TEST(list.getContentInfoByIndex(0)->mFilePosition == 123456U);
+}
+
 BOOST_AUTO_TEST_CASE(cascading_deletes)
 {
   World w;
