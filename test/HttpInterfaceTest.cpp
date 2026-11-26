@@ -313,3 +313,21 @@ BOOST_AUTO_TEST_CASE(failed_request_is_not_a_success)
   BOOST_TEST(client.getProducerInfoList(SESSION, producers) ==
              CS::Result::NO_CONNECTION_TO_PERMANENT_STORAGE);
 }
+
+BOOST_AUTO_TEST_CASE(response_lines_are_assembled_whole)
+{
+  // The response arrives character by character. A long line must stay one line, and the
+  // closing '\0' of sendRequest must end a last line that has no newline.
+  const std::string longLine = "fileInfo=" + std::string(12000, 'x') + "end";
+  T::ResponseMessage response;
+  for (char ch : longLine)
+    response.addChar(ch);
+  response.addChar('\n');
+  for (char ch : std::string("result=0"))
+    response.addChar(ch);
+  response.addChar('\0');
+
+  BOOST_TEST_REQUIRE(response.getLineCount() == 2U);
+  BOOST_TEST(response.getLineByIndex(0) == longLine);
+  BOOST_TEST(response.getLineByIndex(1) == "result=0");
+}

@@ -18,7 +18,6 @@ ResponseMessage::ResponseMessage()
 {
   try
   {
-    mLinePos = 0;
   }
   catch (...)
   {
@@ -36,7 +35,6 @@ ResponseMessage::ResponseMessage(ResponseMessage& /*responseMessage*/)
 {
   try
   {
-    mLinePos = 0;
   }
   catch (...)
   {
@@ -72,18 +70,17 @@ void ResponseMessage::addChar(char ch)
 {
   try
   {
-    if (ch == '\r'  || ch == '\n' ||  mLinePos == 9999)
+    // '\0' ends the response (sendRequest): a last line without a newline is complete too
+    if (ch == '\r'  || ch == '\n' ||  ch == '\0')
     {
-      mLine[mLinePos] = '\0';
-      if (mLinePos > 0)
+      if (!mLine.empty())
         addLine(mLine);
 
-      mLinePos = 0;
+      mLine.clear();
     }
     else
     {
-      mLine[mLinePos] = ch;
-      mLinePos++;
+      mLine += ch;
     }
   }
   catch (...)

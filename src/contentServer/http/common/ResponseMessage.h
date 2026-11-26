@@ -62,8 +62,7 @@ class ResponseMessage
 
      std::vector<std::string> mLines;      //!< Ordered list of serialised lines (optionally key=value formatted).
 
-     uint           mLinePos;             //!< Current write position within mLine during character-by-character assembly.
-     char           mLine[10000]{};         //!< Temporary buffer used while assembling an incoming line via addChar().
+     std::string    mLine;                //!< Line being assembled character by character via addChar().
 
 };
 
