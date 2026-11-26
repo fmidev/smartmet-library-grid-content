@@ -2881,6 +2881,8 @@ int PostgresqlImplementation::_addFileInfoWithContentList(T::SessionId sessionId
     {
       T::ContentInfo *contentInfo = contentInfoList.getContentInfoByIndex(t);
       contentInfo->mFileId = fileInfo.mFileId;
+      contentInfo->mProducerId = fileInfo.mProducerId;
+      contentInfo->mGenerationId = fileInfo.mGenerationId;
     }
 
     addContentListToDatabase(contentInfoList);
@@ -2941,6 +2943,8 @@ int PostgresqlImplementation::_addFileInfoListWithContent(T::SessionId sessionId
 
             auto *contentInfo = new T::ContentInfo(*cInfo);
             contentInfo->mFileId = fileInfo.mFileId;
+            contentInfo->mProducerId = fileInfo.mProducerId;
+            contentInfo->mGenerationId = fileInfo.mGenerationId;
             contentInfoList.addContentInfo(contentInfo);
           }
         }

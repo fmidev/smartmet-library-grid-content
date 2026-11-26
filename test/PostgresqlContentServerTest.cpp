@@ -339,4 +339,20 @@ BOOST_AUTO_TEST_CASE(tables_made_with_the_shipped_sql_file)
   BOOST_TEST(list.getLength() == 1U);
 }
 
+BOOST_AUTO_TEST_CASE(content_gets_the_producer_and_generation_of_its_file)
+{
+  // As in the other back ends, the content records of a file get the ids of the file
+  World w;
+  T::FileInfo f = makeFile(w.producer.mProducerId, w.generation.mGenerationId, "a.grib");
+  T::ContentInfoList contents;
+  contents.addContentInfo(makeContent(153, "T-K", 1, 0, BASE_TIME, 0));
+  BOOST_TEST_REQUIRE(w.cs.addFileInfoWithContentList(SESSION, f, contents) == 0);
+
+  T::ContentInfoList list;
+  BOOST_TEST_REQUIRE(w.cs.getContentListByFileId(SESSION, f.mFileId, list) == 0);
+  BOOST_TEST_REQUIRE(list.getLength() == 1U);
+  BOOST_TEST(list.getContentInfoByIndex(0)->mProducerId == w.producer.mProducerId);
+  BOOST_TEST(list.getContentInfoByIndex(0)->mGenerationId == w.generation.mGenerationId);
+}
+
 BOOST_AUTO_TEST_SUITE_END()
