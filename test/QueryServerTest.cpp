@@ -9,6 +9,7 @@
 #include <grid-files/common/GeneralFunctions.h>
 #include <grid-files/common/AttributeList.h>
 #include <grid-files/common/Typedefs.h>
+#include <grid-files/grib2/Properties.h>
 #include <grid-files/grid/GridFile.h>
 #include <grid-files/grid/GridValue.h>
 #include <grid-files/grid/GridValueList.h>
@@ -1162,6 +1163,51 @@ BOOST_AUTO_TEST_CASE(height_level_value_vector_has_its_source_information)
             BOOST_TEST(values.mForecastTimeUTC == utcTimeToTimeT("20080909T120000"));
           }
         }
+      });
+}
+
+BOOST_FIXTURE_TEST_CASE(grid_file_header_covers_the_bounding_box, Fixture)
+{
+  // The values are sampled with the first and last grid points on the bbox corners (as the
+  // header says), so the header step must be (lon2-lon1)/(width-1)
+  withFmiErrors(
+      [&]
+      {
+        T::AttributeList attributes;
+        attributes.addAttribute("timelist", "20080805T060000");
+        attributes.addAttribute("producer", PRODUCER);
+        attributes.addAttribute("param", "Temperature");
+
+        QueryServer::Query q;
+        QueryServer::QueryConfigurator configurator;
+        configurator.configure(q, attributes);
+        BOOST_TEST_REQUIRE(q.mQueryParameterList.size() == 1U);
+        q.mQueryParameterList[0].mType = QueryServer::QueryParameter::Type::GridFile;
+        q.mAttributeList.addAttribute("grid.crs", "EPSG:4326");
+        q.mAttributeList.addAttribute("grid.bbox", "20,60,30,70");
+        q.mAttributeList.addAttribute("grid.size", "11,11");
+        q.mCoordinateType = T::CoordinateTypeValue::LATLON_COORDINATES;
+        T::Coordinate_vec point;
+        point.emplace_back(LON1, LAT1);
+        q.mAreaCoordinates.push_back(point);
+        BOOST_TEST_REQUIRE(world->queryServer.executeQuery(0, q) == 0);
+
+        BOOST_TEST_REQUIRE(q.mQueryParameterList[0].mValueList.size() == 1U);
+        auto data = q.mQueryParameterList[0].mValueList[0]->mValueData;
+        BOOST_TEST_REQUIRE(data.size() == 1U);
+        TempFile tmp(std::string(data[0].begin(), data[0].end()), "grib");
+        GRID::GridFile gridFile;
+        gridFile.read(tmp.name());
+        BOOST_TEST_REQUIRE(gridFile.getNumberOfMessages() == 1U);
+        GRID::Message *m = gridFile.getMessageByIndex(0);
+        // The output is GRIB2 (the step in millionths of a degree)
+        Int64 di = 0, dj = 0, ni = 0;
+        BOOST_TEST_REQUIRE(m->getProperty(GRIB2::Property::GridSection::LatLon::IDirectionIncrement, di));
+        BOOST_TEST_REQUIRE(m->getProperty(GRIB2::Property::GridSection::LatLon::JDirectionIncrement, dj));
+        BOOST_TEST_REQUIRE(m->getProperty(GRIB2::Property::GridSection::Grid::Ni, ni));
+        BOOST_TEST(ni == 11);
+        BOOST_TEST(di == 1000000);
+        BOOST_TEST(dj == 1000000);
       });
 }
 

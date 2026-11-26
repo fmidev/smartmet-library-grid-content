@@ -960,8 +960,9 @@ void getGridFileArea(const Query& query,const char *gridSizeStr,const char *bbox
   double xDegrees = a.lon2-a.lon1;
   double yDegrees = a.lat2-a.lat1;
 
-  a.xStepDegrees = xDegrees / (double)a.gridWidth;
-  a.yStepDegrees = yDegrees / (double)a.gridHeight;
+  // The first and the last grid point are on the bounding box edges
+  a.xStepDegrees = xDegrees / (double)(a.gridWidth > 1 ? a.gridWidth-1 : 1);
+  a.yStepDegrees = yDegrees / (double)(a.gridHeight > 1 ? a.gridHeight-1 : 1);
 }
 
 
