@@ -53,6 +53,16 @@ std::string sqlText(PGconn *conn, const std::string &value)
   return ret;
 }
 
+
+// The error message of a failed statement. libpq keeps it in the result; the message of the
+// connection is used only if there is no result.
+std::string errorMessage(PGconn *conn, PGresult *res)
+{
+  const char *msg = (res != nullptr ? PQresultErrorMessage(res) : nullptr);
+  if (msg != nullptr && *msg != '\0')
+    return msg;
+  return PQerrorMessage(conn);
+}
 }  // namespace
 
 
@@ -170,10 +180,11 @@ void PostgresqlImplementation::createTables()
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -200,10 +211,11 @@ void PostgresqlImplementation::createTables()
     res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -234,10 +246,11 @@ void PostgresqlImplementation::createTables()
     res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -265,10 +278,11 @@ void PostgresqlImplementation::createTables()
     res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -311,10 +325,11 @@ void PostgresqlImplementation::createTables()
     res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -336,10 +351,11 @@ void PostgresqlImplementation::createTables()
     res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -652,10 +668,11 @@ int PostgresqlImplementation::_addProducerInfo(T::SessionId sessionId,T::Produce
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -1181,10 +1198,11 @@ int PostgresqlImplementation::_setProducerInfo(T::SessionId sessionId,T::Produce
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -1266,10 +1284,11 @@ int PostgresqlImplementation::_addGenerationInfo(T::SessionId sessionId,T::Gener
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -1850,10 +1869,11 @@ int PostgresqlImplementation::_setGenerationInfoStatusById(T::SessionId sessionI
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -1904,10 +1924,11 @@ int PostgresqlImplementation::_setGenerationInfoStatusByName(T::SessionId sessio
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -1972,10 +1993,11 @@ int PostgresqlImplementation::_setGenerationInfo(T::SessionId sessionId,T::Gener
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -2050,10 +2072,11 @@ int PostgresqlImplementation::_addGeometryInfo(T::SessionId sessionId,T::Geometr
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -2096,10 +2119,11 @@ int PostgresqlImplementation::_deleteGeometryInfoById(T::SessionId sessionId,T::
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       PQclear(res);
       throw exception;
     }
@@ -2139,10 +2163,11 @@ int PostgresqlImplementation::_deleteGeometryInfoListByGenerationId(T::SessionId
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       PQclear(res);
       throw exception;
     }
@@ -2180,10 +2205,11 @@ int PostgresqlImplementation::_deleteGeometryInfoListByProducerId(T::SessionId s
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       PQclear(res);
       throw exception;
     }
@@ -2221,10 +2247,11 @@ int PostgresqlImplementation::_deleteGeometryInfoListBySourceId(T::SessionId ses
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       PQclear(res);
       throw exception;
     }
@@ -2725,10 +2752,11 @@ int PostgresqlImplementation::_setGeometryInfo(T::SessionId sessionId,T::Geometr
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -2775,10 +2803,11 @@ int PostgresqlImplementation::_setGeometryInfoStatusById(T::SessionId sessionId,
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -3783,10 +3812,11 @@ int PostgresqlImplementation::_setFileInfo(T::SessionId sessionId,T::FileInfo& f
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -4147,10 +4177,11 @@ int PostgresqlImplementation::_setContentInfo(T::SessionId sessionId,T::ContentI
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -6747,10 +6778,11 @@ int PostgresqlImplementation::addFile(T::FileInfo& fileInfo)
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -7973,10 +8005,11 @@ int PostgresqlImplementation::addContent(T::ContentInfo& contentInfo)
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       //exception.printError();
       PQclear(res);
@@ -8083,10 +8116,11 @@ int PostgresqlImplementation::addContentListToDatabase(const T::ContentInfoList&
         PGresult *res = PQexec(mConnection, sql.c_str());
         if (PQresultStatus(res) != PGRES_COMMAND_OK)
         {
+          // The message is read before a closeConnection() makes the connection null
+          Fmi::Exception exception(BCP,errorMessage(mConnection,res));
           if (PQresultStatus(res) == PGRES_FATAL_ERROR)
             closeConnection();
 
-          Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
           //exception.addParameter("sql",sql);
           exception.printError();
           PQclear(res);
@@ -10098,10 +10132,11 @@ T::EventId PostgresqlImplementation::addEvent(uint eventType,UInt64 id1,UInt64 i
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;
@@ -10185,10 +10220,11 @@ int PostgresqlImplementation::addEventInfoList(T::EventInfoList& eventInfoList)
         PGresult *res = PQexec(mConnection, sql.c_str());
         if (PQresultStatus(res) != PGRES_COMMAND_OK)
         {
+          // The message is read before a closeConnection() makes the connection null
+          Fmi::Exception exception(BCP,errorMessage(mConnection,res));
           if (PQresultStatus(res) == PGRES_FATAL_ERROR)
             closeConnection();
 
-          Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
           //exception.addParameter("sql",sql);
           //exception.printError();
           PQclear(res);
@@ -10240,10 +10276,11 @@ void PostgresqlImplementation::truncateEvents()
     PGresult *res = PQexec(mConnection, sql.c_str());
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
     {
+      // The message is read before a closeConnection() makes the connection null
+      Fmi::Exception exception(BCP,errorMessage(mConnection,res));
       if (PQresultStatus(res) == PGRES_FATAL_ERROR)
         closeConnection();
 
-      Fmi::Exception exception(BCP,PQerrorMessage(mConnection));
       exception.addParameter("sql",sql);
       PQclear(res);
       throw exception;

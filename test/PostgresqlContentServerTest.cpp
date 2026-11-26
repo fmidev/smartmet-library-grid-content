@@ -87,6 +87,27 @@ BOOST_AUTO_TEST_CASE(add_a_producer_and_a_generation)
   BOOST_TEST(g.mGenerationId == w.generation.mGenerationId);
 }
 
+BOOST_AUTO_TEST_CASE(error_text_of_a_failed_insert)
+{
+  // The exception of a refused statement tells why it was refused
+  World w;
+  T::ProducerInfo p = makeProducer(std::string(60, 'x'));  // the name column is VARCHAR(40)
+  std::string text;
+  try
+  {
+    w.cs.addProducerInfo(SESSION, p);
+  }
+  catch (const Fmi::Exception &e)
+  {
+    text = exceptionText(e);
+  }
+  BOOST_TEST(text.find("value too long") != std::string::npos, text);
+
+  // The content server still works
+  T::ProducerInfo found;
+  BOOST_TEST(w.cs.getProducerInfoByName(SESSION, "P", found) == 0);
+}
+
 BOOST_AUTO_TEST_CASE(geometry_list_by_producer_and_source)
 {
   World w;
