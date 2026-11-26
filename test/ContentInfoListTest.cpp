@@ -309,3 +309,17 @@ BOOST_AUTO_TEST_CASE(long_parameter_names_are_stored_in_upper_case)
   info.setFmiParameterName(name.c_str());
   BOOST_TEST(std::string(info.getFmiParameterName()) == std::string(300, 'T'));
 }
+
+BOOST_AUTO_TEST_CASE(forecast_time_range_of_an_empty_list)
+{
+  // The content cache stores the range into the generation record, so the caller's values
+  // must not come back from an empty list
+  T::ContentInfoList empty;
+  time_t startTime = 12345;
+  time_t endTime = 67890;
+  std::size_t hash = 42;
+  empty.getForecastTimeRangeByGenerationId(1, 1, startTime, endTime, hash);
+  BOOST_TEST(startTime == 0);
+  BOOST_TEST(endTime == 0);
+  BOOST_TEST(hash == 0U);
+}

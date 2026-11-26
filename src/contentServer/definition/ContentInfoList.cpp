@@ -5656,10 +5656,13 @@ void ContentInfoList::getForecastTimeRangeByGenerationId(T::ProducerId producerI
   FUNCTION_TRACE
   try
   {
+    hash = 0;
+    startTime = 0;
+    endTime = 0;
+
     if (mArray == nullptr ||  mLength == 0)
       return;
 
-    hash = 0;
     AutoReadLock lock(mModificationLockPtr);
 
     ContentInfo searchInfo;
@@ -5671,9 +5674,6 @@ void ContentInfoList::getForecastTimeRangeByGenerationId(T::ProducerId producerI
 
     if (sorted)
       idx = getClosestIndexNoLock(mComparisonMethod,searchInfo);
-
-    startTime = 0;
-    endTime = 0;
 
     for (uint t=(uint)idx; t<mLength; t++)
     {
