@@ -153,7 +153,7 @@ void Function_replace::executeFunctionCall9(uint columns,uint rows,std::vector<s
       {
         if ((t + 2) < esz)
         {
-          if (val >= extParameters[t]  &&  val <= extParameters[t+2])
+          if (val >= extParameters[t]  &&  val < extParameters[t+2])
           {
             newVal = extParameters[t+1];
             t = esz;
@@ -198,7 +198,7 @@ void Function_replace::executeFunctionCall9(uint columns,uint rows,std::vector<s
       {
         if ((t + 2) < esz)
         {
-          if (val >= extParameters[t]  &&  val <= extParameters[t+2])
+          if (val >= extParameters[t]  &&  val < extParameters[t+2])
           {
             newVal = extParameters[t+1];
             t = esz;

@@ -566,3 +566,29 @@ BOOST_AUTO_TEST_CASE(mode_grid_skips_missing_members)
   BOOST_TEST(fout[1] == 3.0F);
   BOOST_TEST(fout[2] == FM);
 }
+
+BOOST_AUTO_TEST_CASE(replace_grid_uses_half_open_ranges_like_the_point_version)
+{
+  // REPLACE{value;b0;r0;b1;r1;b2}: r0 for b0 <= value < b1, r1 for b1 <= value < b2. A value
+  // exactly on the border b1 belongs to the upper range in point and grid queries alike.
+  Function_replace f;
+  const std::vector<double> ext = {0, 10, 5, 20, 8};
+  std::vector<double> scalar = {5, 0, 10, 5, 20, 8};
+  BOOST_TEST(f.executeFunctionCall1(scalar) == 20.0);
+
+  std::vector<std::vector<double>> grids = {{0, 5, 8}};
+  std::vector<double> out;
+  f.executeFunctionCall9(3, 1, grids, ext, out);
+  BOOST_TEST_REQUIRE(out.size() == 3U);
+  BOOST_TEST(out[0] == 10.0);
+  BOOST_TEST(out[1] == 20.0);
+  BOOST_TEST(out[2] == 8.0);
+
+  std::vector<std::vector<float>> fgrids = {{0, 5, 8}};
+  std::vector<float> fout;
+  f.executeFunctionCall9(3, 1, fgrids, ext, fout);
+  BOOST_TEST_REQUIRE(fout.size() == 3U);
+  BOOST_TEST(fout[0] == 10.0F);
+  BOOST_TEST(fout[1] == 20.0F);
+  BOOST_TEST(fout[2] == 8.0F);
+}
