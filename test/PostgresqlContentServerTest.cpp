@@ -185,4 +185,51 @@ BOOST_AUTO_TEST_CASE(add_and_read_content)
   BOOST_TEST(list.getLength() == 2U);
 }
 
+BOOST_AUTO_TEST_CASE(content_list_by_parameter)
+{
+  World w;
+  T::FileInfo f = makeFile(w.producer.mProducerId, w.generation.mGenerationId, "a.grib");
+  T::ContentInfoList contents;
+  for (int i = 0; i < 3; i++)
+  {
+    auto *c = makeContent(153, "T-K", 1, 0, BASE_TIME + 3600 * i, i);
+    c->mProducerId = w.producer.mProducerId;
+    c->mGenerationId = w.generation.mGenerationId;
+    if (i == 2)
+    {
+      c->mForecastType = 3;
+      c->mForecastNumber = 5;
+    }
+    contents.addContentInfo(c);
+  }
+  BOOST_TEST_REQUIRE(w.cs.addFileInfoWithContentList(SESSION, f, contents) == 0);
+
+  const auto type = T::ParamKeyTypeValue::FMI_ID;
+  const std::string start = "20250101T000000";
+  const std::string end = "20270101T000000";
+  T::ContentInfoList l1, l2, l3, l4, l5, l6;
+  BOOST_TEST(w.cs.getContentListByParameter(SESSION, type, "153", 1, 0, 0, -1, -1, 1008, start,
+                                            end, 0, l1) == 0);
+  BOOST_TEST(l1.getLength() == 3U);
+  BOOST_TEST(w.cs.getContentListByParameterAndGenerationId(SESSION, w.generation.mGenerationId,
+                                                           type, "153", 1, 0, 0, -1, -1, 1008,
+                                                           start, end, 0, l2) == 0);
+  BOOST_TEST(l2.getLength() == 3U);
+  BOOST_TEST(w.cs.getContentListByParameterAndProducerId(SESSION, w.producer.mProducerId, type,
+                                                         "153", 1, 0, 0, -1, -1, 1008, start, end,
+                                                         0, l3) == 0);
+  BOOST_TEST(l3.getLength() == 3U);
+
+  // Level range and forecast number
+  BOOST_TEST(w.cs.getContentListByParameter(SESSION, type, "153", 1, 10, 20, -1, -1, 1008, start,
+                                            end, 0, l4) == 0);
+  BOOST_TEST(l4.getLength() == 0U);
+  BOOST_TEST(w.cs.getContentListByParameter(SESSION, type, "153", 1, 0, 0, 3, 5, 1008, start,
+                                            end, 0, l5) == 0);
+  BOOST_TEST(l5.getLength() == 1U);
+  BOOST_TEST(w.cs.getContentListByParameterAndProducerName(SESSION, "P", type, "153", 1, 0, 0, 3,
+                                                           5, 1008, start, end, 0, l6) == 0);
+  BOOST_TEST(l6.getLength() == 1U);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

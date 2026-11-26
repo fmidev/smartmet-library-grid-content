@@ -9182,7 +9182,7 @@ int PostgresqlImplementation::getContentByParameterIdAndTimeRange(T::ParamKeyTyp
     sql += fmt::format("  forecastTime >= '{}' AND forecastTime <= '{}'\n", sqlText(mConnection, startTime), sqlText(mConnection, endTime));
     sql += "AND\n";
     sql += fmt::format("  parameterId={}\n", paramId);
-    sql += fmt::format("AND  parameterLevel >= {} AND parameterLevel <= {}\n", minLevel, maxLevel);
+    sql += fmt::format("AND  level >= {} AND level <= {}\n", minLevel, maxLevel);
 
     if (geometryId > 0)
       sql += fmt::format("AND geometryId = {}\n", geometryId);
@@ -9192,7 +9192,7 @@ int PostgresqlImplementation::getContentByParameterIdAndTimeRange(T::ParamKeyTyp
       sql += fmt::format("AND forecastType = {}\n", forecastType);
 
       if (forecastNumber > 0)
-        sql += fmt::format("AND forecastNumber = {}\n", forecastNumber);
+        sql += fmt::format("AND foracastNumber = {}\n", forecastNumber);
     }
 
     PGresult *res = PQexec(mConnection, sql.c_str());
@@ -9333,7 +9333,7 @@ int PostgresqlImplementation::getContentByParameterIdAndGeneration(T::Generation
     sql += fmt::format("  to_char(forecastTime,'yyyymmddThh24MISS') >= '{}' AND to_char(forecastTime,'yyyymmddThh24MISS') <= '{}'\n", sqlText(mConnection, startTime), sqlText(mConnection, endTime));
     sql += "AND\n";
     sql += fmt::format("  generationId = {} AND parameterId={}\n", generationId, paramId);
-    sql += fmt::format("AND  parameterLevel >= {} AND parameterLevel <= {}\n", minLevel, maxLevel);
+    sql += fmt::format("AND  level >= {} AND level <= {}\n", minLevel, maxLevel);
 
     if (geometryId > 0)
       sql += fmt::format("AND geometryId = {}\n", geometryId);
@@ -9343,7 +9343,7 @@ int PostgresqlImplementation::getContentByParameterIdAndGeneration(T::Generation
       sql += fmt::format("AND forecastType = {}\n", forecastType);
 
       if (forecastNumber > 0)
-        sql += fmt::format("AND forecastNumber = {}\n", forecastNumber);
+        sql += fmt::format("AND foracastNumber = {}\n", forecastNumber);
     }
 
     PGresult *res = PQexec(mConnection, sql.c_str());
@@ -9483,7 +9483,7 @@ int PostgresqlImplementation::getContentByParameterIdAndProducer(T::ProducerId p
     sql += fmt::format("  to_char(forecastTime,'yyyymmddThh24MISS') >= '{}' AND to_char(forecastTime,'yyyymmddThh24MISS') <= '{}'\n", sqlText(mConnection, startTime), sqlText(mConnection, endTime));
     sql += "AND\n";
     sql += fmt::format("  producerId={} AND parameterId={}\n", producerId, paramId);
-    sql += fmt::format("AND  parameterLevel >= {} AND parameterLevel <= {}\n", minLevel, maxLevel);
+    sql += fmt::format("AND  level >= {} AND level <= {}\n", minLevel, maxLevel);
 
     if (geometryId > 0)
       sql += fmt::format("AND geometryId = {}\n", geometryId);
@@ -9493,7 +9493,7 @@ int PostgresqlImplementation::getContentByParameterIdAndProducer(T::ProducerId p
       sql += fmt::format("AND forecastType = {}\n", forecastType);
 
       if (forecastNumber > 0)
-        sql += fmt::format("AND forecastNumber = {}\n", forecastNumber);
+        sql += fmt::format("AND foracastNumber = {}\n", forecastNumber);
     }
 
     PGresult *res = PQexec(mConnection, sql.c_str());
