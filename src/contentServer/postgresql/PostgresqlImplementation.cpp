@@ -2522,7 +2522,7 @@ int PostgresqlImplementation::_getGeometryInfoListByProducerId(T::SessionId sess
     sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
     sql += "  status\n";
     sql += "FROM\n";
-    sql += "  generationGeometry;\n";
+    sql += "  generationGeometry\n";
     sql += "WHERE\n";
     sql += fmt::format("  producerId={};\n", producerId);
 
@@ -2606,7 +2606,7 @@ int PostgresqlImplementation::_getGeometryInfoListBySourceId(T::SessionId sessio
     sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
     sql += "  status\n";
     sql += "FROM\n";
-    sql += "  generationGeometry;\n";
+    sql += "  generationGeometry\n";
     sql += "WHERE\n";
     sql += fmt::format("  sourceId={};\n", sourceId);
 

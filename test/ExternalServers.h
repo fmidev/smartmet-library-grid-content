@@ -232,7 +232,8 @@ class PostgresServer
     }
     itsPort = freePort();
     itsPid = startProgram({bin + "/postgres", "-D", data, "-p", std::to_string(itsPort), "-k",
-                           itsDir.name(), "-c", "listen_addresses=", "-c", "fsync=off"},
+                           itsDir.name(), "-c", "listen_addresses=", "-c", "fsync=off", "-c",
+                           "logging_collector=off"},
                           itsDir.name() + "/postgres.log");
     for (int i = 0; i < 400 && programRunning(itsPid); i++)
     {

@@ -1,0 +1,110 @@
+// Tests for the PostgreSQL content server (ContentServer::PostgresqlImplementation) against a
+// private PostgreSQL cluster created in a temporary directory for each test case (see
+// ExternalServers.h). The tests are skipped with a warning if PostgreSQL is not installed.
+
+#define BOOST_TEST_MODULE PostgresqlContentServerTest
+#include <boost/test/included/unit_test.hpp>
+#include <grid-files/grid/Typedefs.h>
+#include <fmt/format.h>
+#include <iostream>
+#include <memory>
+#include <string>
+#include <vector>
+#include "TestCommon.h"
+#include "ContentFixtures.h"
+#include "ExternalServers.h"
+#include "contentServer/definition/ServiceResults.h"
+#include "contentServer/postgresql/PostgresqlImplementation.h"
+#include "../src/contentServer/definition/ContentInfoList.h"
+#include "../src/contentServer/definition/FileInfo.h"
+#include "../src/contentServer/definition/GenerationInfo.h"
+#include "../src/contentServer/definition/GeometryInfo.h"
+#include "../src/contentServer/definition/GeometryInfoList.h"
+#include "../src/contentServer/definition/ProducerInfo.h"
+
+using namespace SmartMet;
+using namespace GridTest;
+namespace CS = ContentServer;
+
+namespace
+{
+boost::unit_test::precondition postgresAvailable()
+{
+  return boost::unit_test::precondition(
+      [](boost::unit_test::test_unit_id) -> boost::test_tools::assertion_result
+      {
+        if (!postgresBinDir().empty())
+          return true;
+        std::cerr << "WARNING: PostgreSQL is not installed, the PostgreSQL tests are skipped\n";
+        boost::test_tools::assertion_result ret(false);
+        ret.message() << "PostgreSQL is not installed";
+        return ret;
+      });
+}
+
+// A private PostgreSQL cluster and a content server using it, with one producer and generation
+struct World
+{
+  PostgresServer pg;
+  CS::PostgresqlImplementation cs;
+  T::ProducerInfo producer;
+  T::GenerationInfo generation;
+
+  World()
+  {
+    BOOST_TEST_REQUIRE(pg.running(), pg.error());
+    cs.init(pg.connectionString().c_str(), "", true);
+
+    producer = makeProducer("P");
+    BOOST_TEST_REQUIRE(cs.addProducerInfo(SESSION, producer) == 0);
+    generation = makeGeneration(producer.mProducerId, "P:1", BASE_TIME);
+    BOOST_TEST_REQUIRE(cs.addGenerationInfo(SESSION, generation) == 0);
+  }
+
+  ~World() { cs.shutdown(); }
+};
+
+// The texts of an exception and of all its nested exceptions
+std::string exceptionText(const Fmi::Exception &e)
+{
+  std::string text;
+  for (const Fmi::Exception *p = &e; p != nullptr; p = p->getPrevException())
+    text += std::string(p->what()) + "\n";
+  return text;
+}
+}  // namespace
+
+BOOST_AUTO_TEST_SUITE(postgresql, *postgresAvailable())
+
+BOOST_AUTO_TEST_CASE(add_a_producer_and_a_generation)
+{
+  World w;
+  T::ProducerInfo p;
+  BOOST_TEST_REQUIRE(w.cs.getProducerInfoByName(SESSION, "P", p) == 0);
+  BOOST_TEST(p.mProducerId == w.producer.mProducerId);
+  T::GenerationInfo g;
+  BOOST_TEST_REQUIRE(w.cs.getGenerationInfoByName(SESSION, "P:1", g) == 0);
+  BOOST_TEST(g.mGenerationId == w.generation.mGenerationId);
+}
+
+BOOST_AUTO_TEST_CASE(geometry_list_by_producer_and_source)
+{
+  World w;
+  T::GeometryInfo geom;
+  geom.mProducerId = w.producer.mProducerId;
+  geom.mGenerationId = w.generation.mGenerationId;
+  geom.mGeometryId = 1008;
+  geom.mLevelId = 1;
+  geom.mSourceId = 100;
+  BOOST_TEST_REQUIRE(w.cs.addGeometryInfo(SESSION, geom) == 0);
+
+  T::GeometryInfoList list;
+  BOOST_TEST(w.cs.getGeometryInfoListByProducerId(SESSION, w.producer.mProducerId, list) == 0);
+  BOOST_TEST(list.getLength() == 1U);
+
+  T::GeometryInfoList list2;
+  BOOST_TEST(w.cs.getGeometryInfoListBySourceId(SESSION, 100, list2) == 0);
+  BOOST_TEST(list2.getLength() == 1U);
+}
+
+BOOST_AUTO_TEST_SUITE_END()
