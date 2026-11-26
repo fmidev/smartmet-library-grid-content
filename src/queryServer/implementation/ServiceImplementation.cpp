@@ -9127,8 +9127,22 @@ bool ServiceImplementation::getPolygonValuesByHeight(
 
     T::Coordinate_vec coordinates = getGridPointCoordinatesInside(*def,cols,rows,gridPolygonPath);
 
-    return getPointValuesByHeight(query,query.mCoordinateType,coordinates,qParam,producerInfo,producerGeometryId,generationId,analysisTime,generationFlags,pInfo,forecastTime,
-       paramLevelId,paramLevel,newProducerId,valueList);
+    // The grid points are latlon coordinates. The values are fetched with the coordinate type of the query.
+    T::CoordinateType coordinateType = query.mCoordinateType;
+    query.mCoordinateType = T::CoordinateTypeValue::LATLON_COORDINATES;
+    bool res = false;
+    try
+    {
+      res = getPointValuesByHeight(query,T::CoordinateTypeValue::LATLON_COORDINATES,coordinates,qParam,producerInfo,producerGeometryId,generationId,analysisTime,generationFlags,pInfo,forecastTime,
+         paramLevelId,paramLevel,newProducerId,valueList);
+    }
+    catch (...)
+    {
+      query.mCoordinateType = coordinateType;
+      throw;
+    }
+    query.mCoordinateType = coordinateType;
+    return res;
   }
   catch (...)
   {

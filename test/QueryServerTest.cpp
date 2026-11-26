@@ -573,6 +573,76 @@ BOOST_FIXTURE_TEST_CASE(value_vector_of_a_geometry, Fixture)
       });
 }
 
+BOOST_AUTO_TEST_CASE(height_polygon_in_grid_coordinates)
+{
+  // A polygon query at a height gives the same grid points and values whether the polygon is
+  // given in latlon or in grid coordinates. The grid points found inside the polygon are latlon
+  // coordinates, but were passed on with the coordinate type of the query.
+  requireFixture(ECP);
+  withFmiErrors(
+      []
+      {
+        GridWorld world;
+        world.addProducer(PRESSURE_PRODUCER, "20080909T000000", {ECP});
+        world.start("", PRESSURE_PRODUCER + ";2;" + PRESSURE_PRODUCER + ";GeopHeight;1.0\n");
+
+        GRID::GridFile file;
+        file.read(ECP);
+        GRID::Message *message = file.getMessageByIndex(0);
+
+        T::Coordinate_vec box;
+        box.emplace_back(LON1 - 1, LAT1 - 1);
+        box.emplace_back(LON1 + 1, LAT1 - 1);
+        box.emplace_back(LON1 + 1, LAT1 + 1);
+        box.emplace_back(LON1 - 1, LAT1 + 1);
+        box.emplace_back(LON1 - 1, LAT1 - 1);
+
+        T::Coordinate_vec gridBox;
+        for (const auto &c : box)
+        {
+          double i = 0, j = 0;
+          BOOST_TEST_REQUIRE(message->getGridPointByLatLonCoordinates(c.y(), c.x(), i, j));
+          gridBox.emplace_back(i, j);
+        }
+
+        auto run = [&](T::CoordinateType coordinateType, const T::Coordinate_vec &coordinates)
+        {
+          T::AttributeList attributes;
+          attributes.addAttribute("timelist", "20080909T120000");
+          attributes.addAttribute("producer", PRESSURE_PRODUCER);
+          attributes.addAttribute("param", "Temperature:" + PRESSURE_PRODUCER + ":5901:2:M2000");
+
+          QueryServer::Query q;
+          QueryServer::QueryConfigurator configurator;
+          configurator.configure(q, attributes);
+          q.mCoordinateType = coordinateType;
+          q.mAreaCoordinates.push_back(coordinates);
+          for (auto &qp : q.mQueryParameterList)
+            qp.mLocationType = QueryServer::QueryParameter::LocationType::Polygon;
+
+          BOOST_TEST_REQUIRE(world.queryServer.executeQuery(0, q) == 0);
+          BOOST_TEST_REQUIRE(q.mQueryParameterList.size() == 1U);
+          const auto &values = q.mQueryParameterList[0].mValueList;
+          BOOST_TEST_REQUIRE(values.size() == 1U);
+          std::vector<double> result;
+          for (uint i = 0; i < values[0]->mValueList.getLength(); i++)
+          {
+            T::GridValue gv;
+            values[0]->mValueList.getGridValueByIndex(i, gv);
+            result.push_back(gv.mValue);
+          }
+          return result;
+        };
+
+        const auto latlon = run(T::CoordinateTypeValue::LATLON_COORDINATES, box);
+        const auto grid = run(T::CoordinateTypeValue::GRID_COORDINATES, gridBox);
+        BOOST_TEST_REQUIRE(latlon.size() > 1U);
+        for (auto v : latlon)
+          BOOST_TEST_REQUIRE(v != ParamValueMissing);
+        BOOST_TEST(grid == latlon, boost::test_tools::per_element());
+      });
+}
+
 
 BOOST_AUTO_TEST_CASE(forecast_without_a_type_is_the_control_forecast)
 {
