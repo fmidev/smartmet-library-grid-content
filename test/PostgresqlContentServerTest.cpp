@@ -141,6 +141,31 @@ BOOST_AUTO_TEST_CASE(add_and_read_a_file)
   BOOST_TEST(info.mName == "a.grib");
 }
 
+BOOST_AUTO_TEST_CASE(file_size_status_and_storage_are_read_back)
+{
+  World w;
+  T::FileInfo f = makeFile(w.producer.mProducerId, w.generation.mGenerationId, "a.grib");
+  f.mSize = 123;
+  f.mStorageId = 7;
+  f.mStatus = 1;
+  BOOST_TEST_REQUIRE(w.cs.addFileInfo(SESSION, f) == 0);
+
+  T::FileInfo info;
+  BOOST_TEST_REQUIRE(w.cs.getFileInfoById(SESSION, f.mFileId, info) == 0);
+  BOOST_TEST(info.mSize == 123U);
+  BOOST_TEST(info.mStorageId == 7U);
+  BOOST_TEST(info.mStatus == 1);
+
+  BOOST_TEST_REQUIRE(w.cs.getFileInfoByName(SESSION, "a.grib", info) == 0);
+  BOOST_TEST(info.mSize == 123U);
+
+  T::FileInfoList list;
+  BOOST_TEST_REQUIRE(w.cs.getFileInfoListByGenerationId(SESSION, w.generation.mGenerationId, 0, 100, list) == 0);
+  BOOST_TEST_REQUIRE(list.getLength() == 1U);
+  BOOST_TEST(list.getFileInfoByIndex(0)->mSize == 123U);
+  BOOST_TEST(list.getFileInfoByIndex(0)->mStorageId == 7U);
+}
+
 BOOST_AUTO_TEST_CASE(add_and_read_content)
 {
   World w;

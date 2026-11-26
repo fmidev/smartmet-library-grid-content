@@ -7356,7 +7356,10 @@ int PostgresqlImplementation::getFileById(T::FileId fileId,T::FileInfo& fileInfo
     sql += "  flags,\n";
     sql += "  sourceId,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  fileSize,\n";
+    sql += "  status,\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  file\n";
     sql += "WHERE\n";
@@ -7396,6 +7399,10 @@ int PostgresqlImplementation::getFileById(T::FileId fileId,T::FileInfo& fileInfo
 
       std::string deletionTime = PQgetvalue(res, i, 11);
       fileInfo.mDeletionTime = utcTimeToTimeT(deletionTime);
+
+      fileInfo.mSize = toInt64(PQgetvalue(res, i, 12));
+      fileInfo.mStatus = toInt32(PQgetvalue(res, i, 13));
+      fileInfo.mStorageId = toInt32(PQgetvalue(res, i, 14));
     }
 
     PQclear(res);
@@ -7436,7 +7443,10 @@ int PostgresqlImplementation::getFileByName(const std::string& fileName,T::FileI
     sql += "  flags,\n";
     sql += "  sourceId,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  fileSize,\n";
+    sql += "  status,\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  file\n";
     sql += "WHERE\n";
@@ -7476,6 +7486,10 @@ int PostgresqlImplementation::getFileByName(const std::string& fileName,T::FileI
 
       std::string deletionTime = PQgetvalue(res, i, 11);
       fileInfo.mDeletionTime = utcTimeToTimeT(deletionTime);
+
+      fileInfo.mSize = toInt64(PQgetvalue(res, i, 12));
+      fileInfo.mStatus = toInt32(PQgetvalue(res, i, 13));
+      fileInfo.mStorageId = toInt32(PQgetvalue(res, i, 14));
     }
 
     PQclear(res);
@@ -7517,7 +7531,10 @@ int PostgresqlImplementation::getFileList(T::FileId startFileId,int maxRecords,T
     sql += "  flags,\n";
     sql += "  sourceId,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  fileSize,\n";
+    sql += "  status,\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  file\n";
     sql += "WHERE\n";
@@ -7560,6 +7577,10 @@ int PostgresqlImplementation::getFileList(T::FileId startFileId,int maxRecords,T
 
       std::string deletionTime = PQgetvalue(res, i, 11);
       fileInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
+
+      fileInfo->mSize = toInt64(PQgetvalue(res, i, 12));
+      fileInfo->mStatus = toInt32(PQgetvalue(res, i, 13));
+      fileInfo->mStorageId = toInt32(PQgetvalue(res, i, 14));
       fileInfoList.addFileInfo(fileInfo);
     }
 
@@ -7603,7 +7624,10 @@ int PostgresqlImplementation::getFileListByGenerationId(T::GenerationId generati
     sql += "  flags,\n";
     sql += "  sourceId,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  fileSize,\n";
+    sql += "  status,\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  file\n";
     sql += "WHERE\n";
@@ -7646,6 +7670,10 @@ int PostgresqlImplementation::getFileListByGenerationId(T::GenerationId generati
 
       std::string deletionTime = PQgetvalue(res, i, 11);
       fileInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
+
+      fileInfo->mSize = toInt64(PQgetvalue(res, i, 12));
+      fileInfo->mStatus = toInt32(PQgetvalue(res, i, 13));
+      fileInfo->mStorageId = toInt32(PQgetvalue(res, i, 14));
       fileInfoList.addFileInfo(fileInfo);
     }
 
@@ -7768,7 +7796,10 @@ int PostgresqlImplementation::getFileListByProducerId(T::ProducerId producerId,T
     sql += "  flags,\n";
     sql += "  sourceId,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  fileSize,\n";
+    sql += "  status,\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  file\n";
     sql += "WHERE\n";
@@ -7811,6 +7842,10 @@ int PostgresqlImplementation::getFileListByProducerId(T::ProducerId producerId,T
 
       std::string deletionTime = PQgetvalue(res, i, 11);
       fileInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
+
+      fileInfo->mSize = toInt64(PQgetvalue(res, i, 12));
+      fileInfo->mStatus = toInt32(PQgetvalue(res, i, 13));
+      fileInfo->mStorageId = toInt32(PQgetvalue(res, i, 14));
       fileInfoList.addFileInfo(fileInfo);
     }
 
@@ -7854,7 +7889,10 @@ int PostgresqlImplementation::getFileListBySourceId(T::SourceId sourceId,T::File
     sql += "  flags,\n";
     sql += "  sourceId,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  fileSize,\n";
+    sql += "  status,\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  file\n";
     sql += "WHERE\n";
@@ -7897,6 +7935,10 @@ int PostgresqlImplementation::getFileListBySourceId(T::SourceId sourceId,T::File
 
       std::string deletionTime = PQgetvalue(res, i, 11);
       fileInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
+
+      fileInfo->mSize = toInt64(PQgetvalue(res, i, 12));
+      fileInfo->mStatus = toInt32(PQgetvalue(res, i, 13));
+      fileInfo->mStorageId = toInt32(PQgetvalue(res, i, 14));
       fileInfoList.addFileInfo(fileInfo);
     }
 
