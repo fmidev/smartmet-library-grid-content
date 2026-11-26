@@ -7176,8 +7176,11 @@ void ServiceImplementation::copyToLocalCache(T::FileId fileId,const std::string&
     getFileNameHash(sourceFile,hash);
     std::string cacheFile = mFileCache_directory + "/" + hash;
 
+    // The cache directory survives restarts: a copy older than the source file is stale also
+    // when the sizes are equal
+
     auto target_fsize = getFileSize(cacheFile.c_str());
-    if (source_fsize != target_fsize)
+    if (source_fsize != target_fsize  ||  getFileModificationTime(sourceFile) > getFileModificationTime(cacheFile.c_str()))
       target_fsize = copyCacheFile(sourceFile,source_fsize,cacheFile,target_fsize);
 
     if (source_fsize == target_fsize)

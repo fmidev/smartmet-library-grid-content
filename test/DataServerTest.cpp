@@ -13,6 +13,7 @@
 #include <fstream>
 #include <iterator>
 #include <set>
+#include <chrono>
 #include <functional>
 #include <ctime>
 #include <string>
@@ -372,6 +373,30 @@ BOOST_AUTO_TEST_CASE(local_cache_of_a_long_file_name)
   server.copyToLocalCache(1, name);
 
   BOOST_TEST((directoryContents(cache) == std::multiset<std::string>{"LONG"}));
+}
+
+BOOST_AUTO_TEST_CASE(local_cache_of_a_rewritten_file)
+{
+  // A file rewritten with the same size after it was cached is copied again
+  TempDir tmp("datacache");
+  const std::string cache = tmp.name() + "/cache";
+  std::filesystem::create_directories(cache);
+  const std::string name = tmp.name() + "/src/x.grib";
+  writeFile(name, "OLD!");
+
+  TestDataServer server;
+  server.setFileCache(true, cache.c_str());
+  server.copyToLocalCache(1, name);
+  BOOST_TEST_REQUIRE((directoryContents(cache) == std::multiset<std::string>{"OLD!"}));
+
+  // The copy was made a minute ago, the source was rewritten now
+  for (const auto &entry : std::filesystem::directory_iterator(cache))
+    std::filesystem::last_write_time(
+        entry.path(), std::filesystem::file_time_type::clock::now() - std::chrono::minutes(1));
+  writeFile(name, "NEW!");
+
+  server.copyToLocalCache(1, name);
+  BOOST_TEST((directoryContents(cache) == std::multiset<std::string>{"NEW!"}));
 }
 
 BOOST_AUTO_TEST_SUITE_END()
