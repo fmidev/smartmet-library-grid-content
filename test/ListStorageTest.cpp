@@ -277,3 +277,23 @@ BOOST_AUTO_TEST_CASE(file_index_equal_to_the_length_is_rejected)
   BOOST_TEST_REQUIRE(list.getLength() == 49U);
   BOOST_TEST(list.getFileInfoByIndex(49) == nullptr);
 }
+
+BOOST_AUTO_TEST_CASE(file_deleted_by_index_from_a_full_list_is_not_copied)
+{
+  std::vector<T::FileInfo> files(50);
+  T::FileInfoList list;
+  list.setReleaseObjects(false);
+  for (uint n = 0; n < files.size(); n++)
+  {
+    files[n].mFileId = n + 1;
+    files[n].mName = "file_" + std::to_string(n + 1);
+    list.addFileInfo(&files[n]);
+  }
+  BOOST_TEST_REQUIRE(list.deleteFileInfoByIndex(49));
+  BOOST_TEST_REQUIRE(list.getLength() == 49U);
+
+  T::FileInfoList copy;
+  copy = list;
+  BOOST_TEST(copy.getLength() == 49U);
+  BOOST_TEST(copy.getFileInfoById(50) == nullptr);
+}

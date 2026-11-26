@@ -1905,6 +1905,9 @@ bool FileInfoList::deleteFileInfoByIndex(uint index)
       mArray[t] = nullptr;
     }
 
+    // In a full list the loop above does not reach the last record's slot
+    mArray[mLength-1] = nullptr;
+
     if (mReleaseObjects)
       delete info;
 
