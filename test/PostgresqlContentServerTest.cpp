@@ -16,7 +16,9 @@
 #include "contentServer/definition/ServiceResults.h"
 #include "contentServer/postgresql/PostgresqlImplementation.h"
 #include "../src/contentServer/definition/ContentInfoList.h"
+#include "../src/contentServer/definition/FileAndContent.h"
 #include "../src/contentServer/definition/FileInfo.h"
+#include "../src/contentServer/definition/FileInfoList.h"
 #include "../src/contentServer/definition/GenerationInfo.h"
 #include "../src/contentServer/definition/GeometryInfo.h"
 #include "../src/contentServer/definition/GeometryInfoList.h"
@@ -277,6 +279,31 @@ BOOST_AUTO_TEST_CASE(content_searches_with_epoch_times)
   BOOST_TEST(w.cs.getContentListByParameterGenerationIdAndForecastTime(
                  SESSION, w.generation.mGenerationId, type, "153", 1, 0, -1, -1, 1008, end, l8) == 0);
   BOOST_TEST(l8.getLength() == 1U);
+}
+
+BOOST_AUTO_TEST_CASE(file_added_after_a_file_list)
+{
+  // A list of files gets explicit ids; a single file added after it must get a new id
+  World w;
+  std::vector<T::FileAndContent> batch;
+  for (int i = 0; i < 3; i++)
+  {
+    T::FileAndContent fc;
+    fc.mFileInfo = makeFile(w.producer.mProducerId, w.generation.mGenerationId,
+                            "list" + std::to_string(i) + ".grib");
+    batch.push_back(fc);
+  }
+  BOOST_TEST_REQUIRE(w.cs.addFileInfoListWithContent(SESSION, 0, batch) == 0);
+  T::FileInfoList files;
+  BOOST_TEST_REQUIRE(w.cs.getFileInfoList(SESSION, 0, 100, files) == 0);
+  BOOST_TEST_REQUIRE(files.getLength() == 3U);
+
+  T::FileInfo f = makeFile(w.producer.mProducerId, w.generation.mGenerationId, "single.grib");
+  int result = -1;
+  BOOST_CHECK_NO_THROW(result = w.cs.addFileInfo(SESSION, f));
+  BOOST_TEST(result == 0);
+  T::FileInfo info;
+  BOOST_TEST(w.cs.getFileInfoByName(SESSION, "single.grib", info) == 0);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -6942,6 +6942,22 @@ int PostgresqlImplementation::addFileList(T::FileInfoList& fileInfoList)
       c++;
     }
 
+    // The ids above were given explicitly: the serial sequence of the column must follow them,
+    // otherwise addFile() (DEFAULT) gets an id that is already in use
+    if (len > 0  &&  mConnection != nullptr)
+    {
+      PGresult *seqRes = PQexec(mConnection,"SELECT setval(pg_get_serial_sequence('file','fileid'),(SELECT MAX(fileId) FROM file));");
+      if (PQresultStatus(seqRes) != PGRES_TUPLES_OK)
+      {
+        Fmi::Exception exception(BCP,errorMessage(mConnection,seqRes));
+        if (PQresultStatus(seqRes) == PGRES_FATAL_ERROR)
+          closeConnection();
+        PQclear(seqRes);
+        throw exception;
+      }
+      PQclear(seqRes);
+    }
+
     /*
     res = PQexec(mConnection,"COMMIT TRANSACTION;");
     if (PQresultStatus(res) != PGRES_COMMAND_OK)
