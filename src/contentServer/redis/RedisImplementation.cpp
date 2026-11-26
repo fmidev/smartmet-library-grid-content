@@ -3336,18 +3336,15 @@ int RedisImplementation::_setFileInfo(T::SessionId sessionId,T::FileInfo& fileIn
     if (getFileById(fileInfo.mFileId,fInfo) != Result::OK)
       return Result::UNKNOWN_FILE_ID;
 
-    T::FileId fileId = getFileId(fInfo.mName);
-    if (fileId > 0)
-    {
-      if (fileId != fileInfo.mFileId)
-        return Result::FILE_NAME_ALREADY_REGISTERED;
+    T::FileId fileId = getFileId(fileInfo.mName);
+    if (fileId > 0  &&  fileId != fileInfo.mFileId)
+      return Result::FILE_NAME_ALREADY_REGISTERED;
 
-      if (fileInfo.mName != fInfo.mName)
-      {
-        // The filename exists, but the actual FileInfo record does not.
-        deleteFilename(fInfo.mName);
-        addFilename(fileInfo.mName,fileInfo.mFileId);
-      }
+    if (fileInfo.mName != fInfo.mName)
+    {
+      // The file is renamed
+      deleteFilename(fInfo.mName);
+      addFilename(fileInfo.mName,fileInfo.mFileId);
     }
 
     auto *reply = static_cast<redisReply*>(redisCommand(mContext,"ZREMRANGEBYSCORE %sfiles %lu %lu",mTablePrefix.c_str(),fileInfo.mFileId,fileInfo.mFileId));

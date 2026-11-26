@@ -1,0 +1,117 @@
+// Tests for the Redis content server (ContentServer::RedisImplementation) against a private
+// redis-server started for each test case (see ExternalServers.h). The tests are skipped with a
+// warning if redis-server is not installed.
+
+#define BOOST_TEST_MODULE RedisContentServerTest
+#include <boost/test/included/unit_test.hpp>
+#include <grid-files/grid/Typedefs.h>
+#include <fmt/format.h>
+#include <memory>
+#include <string>
+#include <vector>
+#include "TestCommon.h"
+#include "ContentFixtures.h"
+#include "ExternalServers.h"
+#include "contentServer/definition/ServiceResults.h"
+#include "contentServer/redis/RedisImplementation.h"
+#include "../src/contentServer/definition/ContentInfoList.h"
+#include "../src/contentServer/definition/FileInfo.h"
+#include "../src/contentServer/definition/GenerationInfo.h"
+#include "../src/contentServer/definition/ProducerInfo.h"
+
+using namespace SmartMet;
+using namespace GridTest;
+namespace CS = ContentServer;
+
+namespace
+{
+boost::unit_test::precondition redisAvailable()
+{
+  return boost::unit_test::precondition(
+      [](boost::unit_test::test_unit_id) -> boost::test_tools::assertion_result
+      {
+        if (!redisServerProgram().empty())
+          return true;
+        std::cerr << "WARNING: redis-server is not installed, the Redis tests are skipped\n";
+        boost::test_tools::assertion_result ret(false);
+        ret.message() << "redis-server is not installed";
+        return ret;
+      });
+}
+
+// A private Redis server and a content server using it, with one producer and generation
+struct World
+{
+  RedisServer redis;
+  CS::RedisImplementation cs;
+  T::ProducerInfo producer;
+  T::GenerationInfo generation;
+
+  explicit World(bool lockEnabled = false)
+  {
+    BOOST_TEST_REQUIRE(redis.running(), redis.error());
+    cs.init("127.0.0.1", redis.port(), "test.", lockEnabled, "");
+
+    producer = makeProducer("P");
+    BOOST_TEST_REQUIRE(cs.addProducerInfo(SESSION, producer) == 0);
+    generation = makeGeneration(producer.mProducerId, "P:1", BASE_TIME);
+    BOOST_TEST_REQUIRE(cs.addGenerationInfo(SESSION, generation) == 0);
+  }
+
+  ~World() { cs.shutdown(); }
+
+  T::FileInfo addFile(const std::string &name, int messages = 1)
+  {
+    T::FileInfo f = makeFile(producer.mProducerId, generation.mGenerationId, name);
+    T::ContentInfoList contents;
+    for (int i = 0; i < messages; i++)
+      contents.addContentInfo(makeContent(4, "T-K", 1, 0, BASE_TIME + 3600 * i, i));
+    BOOST_TEST_REQUIRE(cs.addFileInfoWithContentList(SESSION, f, contents) == 0);
+    BOOST_TEST_REQUIRE(f.mFileId != 0U);
+    return f;
+  }
+};
+}  // namespace
+
+BOOST_AUTO_TEST_SUITE(redis, *redisAvailable())
+
+BOOST_AUTO_TEST_CASE(add_and_read_a_file)
+{
+  World w;
+  T::FileInfo f = w.addFile("a.grib", 2);
+
+  T::FileInfo info;
+  BOOST_TEST_REQUIRE(w.cs.getFileInfoByName(SESSION, "a.grib", info) == 0);
+  BOOST_TEST(info.mFileId == f.mFileId);
+
+  T::ContentInfoList contents;
+  BOOST_TEST_REQUIRE(w.cs.getContentListByFileId(SESSION, f.mFileId, contents) == 0);
+  BOOST_TEST(contents.getLength() == 2U);
+}
+
+BOOST_AUTO_TEST_CASE(renaming_a_file_to_a_registered_name)
+{
+  // The new name of the file must be checked, not the old one
+  World w;
+  T::FileInfo a = w.addFile("a.grib");
+  T::FileInfo b = w.addFile("b.grib");
+
+  T::FileInfo renamed = b;
+  renamed.mName = "a.grib";
+  BOOST_TEST(w.cs.setFileInfo(SESSION, renamed) == CS::Result::FILE_NAME_ALREADY_REGISTERED);
+
+  T::FileInfo info;
+  BOOST_TEST_REQUIRE(w.cs.getFileInfoByName(SESSION, "a.grib", info) == 0);
+  BOOST_TEST(info.mFileId == a.mFileId);
+  BOOST_TEST_REQUIRE(w.cs.getFileInfoByName(SESSION, "b.grib", info) == 0);
+  BOOST_TEST(info.mFileId == b.mFileId);
+
+  // A rename to a free name is registered under the new name
+  renamed.mName = "c.grib";
+  BOOST_TEST(w.cs.setFileInfo(SESSION, renamed) == 0);
+  BOOST_TEST_REQUIRE(w.cs.getFileInfoByName(SESSION, "c.grib", info) == 0);
+  BOOST_TEST(info.mFileId == b.mFileId);
+  BOOST_TEST(w.cs.getFileInfoByName(SESSION, "b.grib", info) != 0);
+}
+
+BOOST_AUTO_TEST_SUITE_END()
