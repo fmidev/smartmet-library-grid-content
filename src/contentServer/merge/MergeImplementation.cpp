@@ -485,7 +485,8 @@ int MergeImplementation::_clear(T::SessionId /*sessionId*/)
   FUNCTION_TRACE
   try
   {
-    return Result::OK;
+    // Nothing is cleared: the request must not report success (as the other modifying requests)
+    return Result::NO_PERMANENT_STORAGE_DEFINED;
   }
   catch (...)
   {

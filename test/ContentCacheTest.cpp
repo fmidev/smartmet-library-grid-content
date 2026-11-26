@@ -659,6 +659,20 @@ BOOST_AUTO_TEST_CASE(merge_does_not_claim_to_add_a_producer)
   BOOST_TEST(producerCount(merge) == 0U);
 }
 
+BOOST_AUTO_TEST_CASE(merge_does_not_claim_to_clear)
+{
+  // The merge cannot clear its sources: the request must not report success
+  auto s0 = std::make_shared<Storage>();
+  T::ProducerInfo p = makeProducer("P");
+  BOOST_TEST_REQUIRE(s0->addProducerInfo(SESSION, p) == 0);
+  Merge merge({s0});
+  merge.sync();
+
+  BOOST_TEST(merge.clear(SESSION) == CS::Result::NO_PERMANENT_STORAGE_DEFINED);
+  merge.sync();
+  BOOST_TEST(producerCount(merge) == 1U);
+}
+
 BOOST_DATA_TEST_CASE(reload_does_not_duplicate_the_records, bdata::make(MODES), swap)
 {
   // A reload reads everything again; the records the cache already has must not be there twice
