@@ -4863,6 +4863,16 @@ void ClientImplementation::sendRequest(T::RequestMessage& request,T::ResponseMes
       for (uint t=0; t<lineCount; t++)
       {
         std::string s = request.getLineByIndex(t);
+
+        // The request is a list of lines: a line break in a value would inject extra lines
+
+        if (s.find_first_of("\r\n") != std::string::npos)
+        {
+          Fmi::Exception exception(BCP,"A request value contains a line break!");
+          exception.addParameter("Line",s.substr(0,s.find_first_of("\r\n")));
+          throw exception;
+        }
+
         p += sprintf(p,"%s\n",s.c_str());
       }
 

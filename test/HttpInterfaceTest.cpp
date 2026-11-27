@@ -399,3 +399,19 @@ BOOST_AUTO_TEST_CASE(client_replaces_the_contents_of_the_result_lists)
       w.client.getContentTimeListByGenerationId(SESSION, w.generation.mGenerationId, times) == 0);
   BOOST_TEST(times.count("19000101T000000") == 0U);
 }
+
+BOOST_AUTO_TEST_CASE(request_values_with_line_breaks_are_rejected)
+{
+  // A value containing a line break would inject extra lines into the request: the client
+  // refuses to send it (nothing listens on this port, so a sent request would only fail)
+  CS::HTTP::ClientImplementation client;
+  client.init("http://127.0.0.1:1/");
+
+  for (const char *name : {"P\nmethod=clear", "P\rx"})
+  {
+    T::ProducerInfo producer = makeProducer(name);
+    BOOST_CHECK_THROW(client.addProducerInfo(SESSION, producer), Fmi::Exception);
+  }
+  T::ProducerInfo producer;
+  BOOST_CHECK_THROW(client.getProducerInfoByName(SESSION, "P\n", producer), Fmi::Exception);
+}
