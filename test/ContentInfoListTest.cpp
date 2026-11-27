@@ -276,6 +276,60 @@ BOOST_AUTO_TEST_CASE(include_time_before_and_after)
   BOOST_TEST((query(BASE + 13 * 3600, BASE + 14 * 3600, both) == std::vector<int>{12}));
 }
 
+BOOST_AUTO_TEST_CASE(include_time_before_and_after_in_all_searches)
+{
+  // The producer id, parameter name + generation and parameter name + producer searches add the
+  // neighbours as the generation id search does: only when nothing is inside the time range
+  std::vector<T::ContentInfo> records;
+  for (int h : {0, 6, 12})
+  {
+    T::ContentInfo c;
+    c.mFileId = 1 + h;
+    c.mGenerationId = 1;
+    c.mProducerId = 1;
+    c.mFmiParameterId = 153;
+    c.setFmiParameterName("T-K");
+    c.mFmiParameterLevelId = 1;
+    c.mForecastType = 1;
+    c.mForecastNumber = -1;
+    c.mGeometryId = 1008;
+    c.setForecastTime(BASE + 3600 * h);
+    records.push_back(c);
+  }
+  T::ContentInfoList byId = makeList(records, CM::fmiId_producer_generation_level_time);
+  T::ContentInfoList byName = makeList(records, CM::fmiName_producer_generation_level_time);
+
+  for (int variant = 0; variant < 3; variant++)
+  {
+    BOOST_TEST_CONTEXT("variant " << variant)
+    {
+      auto query = [&](time_t t1, time_t t2, uint flags)
+      {
+        T::ContentInfoList result;
+        if (variant == 0)
+          byId.getContentInfoListByFmiParameterIdAndProducerId(1, 153, 1, 0, 0, 1, -1, 1008, t1, t2, flags, result);
+        else if (variant == 1)
+          byName.getContentInfoListByFmiParameterNameAndGenerationId(1, 1, "T-K", 1, 0, 0, 1, -1, 1008, t1, t2, flags, result);
+        else
+          byName.getContentInfoListByFmiParameterNameAndProducerId(1, "T-K", 1, 0, 0, 1, -1, 1008, t1, t2, flags, result);
+        std::vector<int> hours;
+        for (uint i = 0; i < result.getLength(); i++)
+          hours.push_back(static_cast<int>((result.getContentInfoByIndex(i)->mForecastTimeUTC - BASE) / 3600));
+        std::sort(hours.begin(), hours.end());
+        return hours;
+      };
+
+      const uint both = ContentServer::RequestFlags::INCLUDE_TIME_BEFORE | ContentServer::RequestFlags::INCLUDE_TIME_AFTER;
+      BOOST_TEST(query(BASE + 3 * 3600, BASE + 3 * 3600, 0).empty());
+      BOOST_TEST((query(BASE + 3 * 3600, BASE + 3 * 3600, both) == std::vector<int>{0, 6}));
+      BOOST_TEST((query(BASE + 3 * 3600, BASE + 3 * 3600, ContentServer::RequestFlags::INCLUDE_TIME_BEFORE) == std::vector<int>{0}));
+      BOOST_TEST((query(BASE + 6 * 3600, BASE + 6 * 3600, both) == std::vector<int>{6}));
+      BOOST_TEST((query(BASE + 5 * 3600, BASE + 7 * 3600, both) == std::vector<int>{6}));
+      BOOST_TEST((query(BASE + 13 * 3600, BASE + 14 * 3600, both) == std::vector<int>{12}));
+    }
+  }
+}
+
 BOOST_DATA_TEST_CASE(mark_and_delete, bdata::make(METHODS), method)
 {
   auto records = randomRecords(2000, 17);

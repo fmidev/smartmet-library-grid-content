@@ -4280,7 +4280,7 @@ void ContentInfoList::getContentInfoListByFmiParameterIdAndProducerId(T::Produce
         t++;
       }
 
-      if (contentInfoList.getLength() == 0)
+      if (contentInfoList.getLength() != 0)
         return;
 
       addTimeRangeNeighbours(prev,next,requestFlags,contentInfoList);
@@ -4751,7 +4751,7 @@ void ContentInfoList::getContentInfoListByFmiParameterNameAndGenerationId(T::Pro
         t++;
       }
 
-      if (contentInfoList.getLength() == 0)
+      if (contentInfoList.getLength() != 0)
         return;
 
       addTimeRangeNeighbours(prev,next,requestFlags,contentInfoList);
@@ -4880,6 +4880,8 @@ void ContentInfoList::getContentInfoListByFmiParameterNameAndProducerId(T::Produ
       int idx = getClosestIndexNoLock(mComparisonMethod,searchInfo);
 
       uint t = C_UINT(idx);
+      ContentInfo *prev = nullptr;
+      ContentInfo *next = nullptr;
 
       while (t < mLength  &&  mArray[t] != nullptr)
       {
@@ -4892,17 +4894,18 @@ void ContentInfoList::getContentInfoListByFmiParameterNameAndProducerId(T::Produ
               t = mLength;
           }
           else
-          if (strcmp(info->getFmiParameterName(),fmiParameterName.c_str()) == 0  &&  matchesContentFilters(info,parameterLevelId,minLevel,maxLevel,forecastType,forecastNumber,geometryId)  &&  isWithinTimeRange(info,startTimeUTC,endTimeUTC))
+          if (strcmp(info->getFmiParameterName(),fmiParameterName.c_str()) == 0  &&  matchesContentFilters(info,parameterLevelId,minLevel,maxLevel,forecastType,forecastNumber,geometryId))
           {
-            addContent(contentInfoList,info);
+            collectTimeRangeContent(info,startTimeUTC,endTimeUTC,prev,next,contentInfoList);
           }
         }
         t++;
       }
 
-      if (contentInfoList.getLength() == 0)
+      if (contentInfoList.getLength() != 0)
         return;
 
+      addTimeRangeNeighbours(prev,next,requestFlags,contentInfoList);
     }
     else
     {
