@@ -179,6 +179,48 @@ BOOST_AUTO_TEST_CASE(file_size_status_and_storage_are_read_back)
   BOOST_TEST(list.getFileInfoByIndex(0)->mStorageId == 7U);
 }
 
+BOOST_AUTO_TEST_CASE(failed_content_insert_adds_nothing)
+{
+  // The file and its content are inserted in one transaction: if the content cannot be
+  // inserted, the error is returned and neither the file nor an event is left behind
+  World w;
+  T::EventInfo before;
+  w.cs.getLastEventInfo(SESSION, 0, before);
+
+  T::FileInfo f = makeFile(w.producer.mProducerId, w.generation.mGenerationId, "bad.grib");
+  T::ContentInfoList contents;
+  auto *c = makeContent(4, std::string(60, 'x'), 1, 0, BASE_TIME, 0);  // VARCHAR(50)
+  c->mProducerId = w.producer.mProducerId;
+  c->mGenerationId = w.generation.mGenerationId;
+  contents.addContentInfo(c);
+  BOOST_TEST(w.cs.addFileInfoWithContentList(SESSION, f, contents) != 0);
+
+  T::FileInfo info;
+  BOOST_TEST(w.cs.getFileInfoByName(SESSION, "bad.grib", info) != 0);
+  T::EventInfo after;
+  w.cs.getLastEventInfo(SESSION, 0, after);
+  BOOST_TEST(after.mEventId == before.mEventId);
+
+  // The same for a batch of files
+  std::vector<T::FileAndContent> batch(2);
+  for (int i = 0; i < 2; i++)
+  {
+    batch[i].mFileInfo = makeFile(w.producer.mProducerId, w.generation.mGenerationId, "batch" + std::to_string(i));
+    auto *bc = makeContent(4, i == 0 ? "T-K" : std::string(60, 'x'), 1, 0, BASE_TIME, 0);
+    bc->mProducerId = w.producer.mProducerId;
+    bc->mGenerationId = w.generation.mGenerationId;
+    batch[i].mContentInfoList.addContentInfo(bc);
+  }
+  BOOST_TEST(w.cs.addFileInfoListWithContent(SESSION, 0, batch) != 0);
+  BOOST_TEST(w.cs.getFileInfoByName(SESSION, "batch0", info) != 0);
+  w.cs.getLastEventInfo(SESSION, 0, after);
+  BOOST_TEST(after.mEventId == before.mEventId);
+
+  // The content server still works
+  T::FileInfo good = makeFile(w.producer.mProducerId, w.generation.mGenerationId, "good.grib");
+  BOOST_TEST(w.cs.addFileInfo(SESSION, good) == 0);
+}
+
 BOOST_AUTO_TEST_CASE(add_and_read_content)
 {
   World w;

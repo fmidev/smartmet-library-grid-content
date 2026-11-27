@@ -63,6 +63,29 @@ std::string errorMessage(PGconn *conn, PGresult *res)
     return msg;
   return PQerrorMessage(conn);
 }
+
+
+// Run a transaction command (BEGIN, COMMIT); throws if it fails
+void transactionCommand(PGconn *conn, const char *command)
+{
+  PGresult *res = PQexec(conn, command);
+  if (PQresultStatus(res) != PGRES_COMMAND_OK)
+  {
+    Fmi::Exception exception(BCP, errorMessage(conn, res));
+    exception.addParameter("sql", command);
+    PQclear(res);
+    throw exception;
+  }
+  PQclear(res);
+}
+
+
+// Roll back the transaction (if the connection still exists: a failed connection ends it anyway)
+void rollback(PGconn *conn)
+{
+  if (conn != nullptr)
+    PQclear(PQexec(conn, "ROLLBACK TRANSACTION;"));
+}
 }  // namespace
 
 
@@ -2871,21 +2894,45 @@ int PostgresqlImplementation::_addFileInfoWithContentList(T::SessionId sessionId
     if (!isSessionValid(sessionId))
       return Result::INVALID_SESSION;
 
-    int result = addFile(fileInfo);
+    if (!isConnectionValid())
+      return Result::NO_CONNECTION_TO_PERMANENT_STORAGE;
 
-    if (result != Result::OK)
-      return result;
+    // The file and its content are inserted in one transaction: a failed content insert
+    // leaves neither the file nor an event behind.
 
-    uint len = contentInfoList.getLength();
-    for (uint t=0; t<len; t++)
+    transactionCommand(mConnection,"BEGIN TRANSACTION;");
+
+    int result = Result::OK;
+    try
     {
-      T::ContentInfo *contentInfo = contentInfoList.getContentInfoByIndex(t);
-      contentInfo->mFileId = fileInfo.mFileId;
-      contentInfo->mProducerId = fileInfo.mProducerId;
-      contentInfo->mGenerationId = fileInfo.mGenerationId;
+      result = addFile(fileInfo);
+      if (result == Result::OK)
+      {
+        uint len = contentInfoList.getLength();
+        for (uint t=0; t<len; t++)
+        {
+          T::ContentInfo *contentInfo = contentInfoList.getContentInfoByIndex(t);
+          contentInfo->mFileId = fileInfo.mFileId;
+          contentInfo->mProducerId = fileInfo.mProducerId;
+          contentInfo->mGenerationId = fileInfo.mGenerationId;
+        }
+
+        result = addContentListToDatabase(contentInfoList);
+      }
+    }
+    catch (...)
+    {
+      rollback(mConnection);
+      throw;
     }
 
-    addContentListToDatabase(contentInfoList);
+    if (result != Result::OK)
+    {
+      rollback(mConnection);
+      return result;
+    }
+
+    transactionCommand(mConnection,"COMMIT TRANSACTION;");
 
     addEvent(EventType::FILE_ADDED,fileInfo.mFileId,fileInfo.mFileType,contentInfoList.getLength(),0,fileInfo.getCsv().c_str());
 
@@ -2923,37 +2970,65 @@ int PostgresqlImplementation::_addFileInfoListWithContent(T::SessionId sessionId
 
     T::EventInfoList eventInfoList;
 
-    addFileList(fileInfoList);
+    if (!isConnectionValid())
+      return Result::NO_CONNECTION_TO_PERMANENT_STORAGE;
 
-    T::ContentInfoList contentInfoList;
-    for (auto& ff : fileAndContentList)
+    // The files and their content are inserted in one transaction: a failed insert leaves
+    // neither the files nor events behind.
+
+    transactionCommand(mConnection,"BEGIN TRANSACTION;");
+
+    try
     {
-      uint len = ff.mContentInfoList.getLength();
-      if (len > 0)
+      int result = addFileList(fileInfoList);
+      if (result != Result::OK)
       {
-        T::FileInfo fileInfo;
-        int result = getFileByName(ff.mFileInfo.mName,fileInfo);
-        if (result == Result::OK)
+        rollback(mConnection);
+        return result;
+      }
+
+      T::ContentInfoList contentInfoList;
+      for (auto& ff : fileAndContentList)
+      {
+        uint len = ff.mContentInfoList.getLength();
+        if (len > 0)
         {
-          ff.mFileInfo.mFileId = fileInfo.mFileId;
-
-          for (uint t=0; t<len; t++)
+          T::FileInfo fileInfo;
+          int res = getFileByName(ff.mFileInfo.mName,fileInfo);
+          if (res == Result::OK)
           {
-            T::ContentInfo *cInfo = ff.mContentInfoList.getContentInfoByIndex(t);
+            ff.mFileInfo.mFileId = fileInfo.mFileId;
 
-            auto *contentInfo = new T::ContentInfo(*cInfo);
-            contentInfo->mFileId = fileInfo.mFileId;
-            contentInfo->mProducerId = fileInfo.mProducerId;
-            contentInfo->mGenerationId = fileInfo.mGenerationId;
-            contentInfoList.addContentInfo(contentInfo);
+            for (uint t=0; t<len; t++)
+            {
+              T::ContentInfo *cInfo = ff.mContentInfoList.getContentInfoByIndex(t);
+
+              auto *contentInfo = new T::ContentInfo(*cInfo);
+              contentInfo->mFileId = fileInfo.mFileId;
+              contentInfo->mProducerId = fileInfo.mProducerId;
+              contentInfo->mGenerationId = fileInfo.mGenerationId;
+              contentInfoList.addContentInfo(contentInfo);
+            }
           }
+          //eventInfoList.addEventInfo(new EventInfo(time(0),EventType::FILE_ADDED,ff->mFileInfo.mFileId,ff->mFileInfo.mFileType,ff->mContentInfoList.getLength(),0));
+          //addEvent(EventType::FILE_ADDED,ff->mFileInfo.mFileId,ff->mFileInfo.mFileType,ff->mContentInfoList.getLength(),0);
         }
-        //eventInfoList.addEventInfo(new EventInfo(time(0),EventType::FILE_ADDED,ff->mFileInfo.mFileId,ff->mFileInfo.mFileType,ff->mContentInfoList.getLength(),0));
-        //addEvent(EventType::FILE_ADDED,ff->mFileInfo.mFileId,ff->mFileInfo.mFileType,ff->mContentInfoList.getLength(),0);
+      }
+
+      result = addContentListToDatabase(contentInfoList);
+      if (result != Result::OK)
+      {
+        rollback(mConnection);
+        return result;
       }
     }
+    catch (...)
+    {
+      rollback(mConnection);
+      throw;
+    }
 
-    addContentListToDatabase(contentInfoList);
+    transactionCommand(mConnection,"COMMIT TRANSACTION;");
 
     uint len = fileInfoList.getLength();
     for (uint t=0; t<len; t++)
