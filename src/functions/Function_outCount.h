@@ -11,7 +11,11 @@ namespace Functions
 
 
 // ====================================================================================
-/*! \brief Counts how many ensemble members have a value outside the specified [min, max] range. */
+/*! \brief Counts how many ensemble members have a value outside the specified [min, max] range.
+ *
+ *  Missing values (ParamValueMissing, -16777216) are compared as numbers and so count as
+ *  outside the range, unlike in IN_COUNT, which does not count them. OUT_COUNT is therefore not
+ *  the member count minus IN_COUNT near the edges of the data. This is the intended behaviour. */
 // ====================================================================================
 
 class Function_outCount : public Function

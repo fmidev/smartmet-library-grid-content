@@ -29,7 +29,10 @@ namespace HTTP
  *  Receives a RequestMessage from the HTTP transport layer, inspects the command name,
  *  and routes the call to the matching protected handler method.  Each handler
  *  deserialises parameters from the request, invokes the local ServiceInterface, and
- *  serialises the result into the ResponseMessage. */
+ *  serialises the result into the ResponseMessage.
+ *
+ *  The interface has no authentication: anyone who can reach the port can call it (the write
+ *  methods are disabled by default). Bind the HTTP server to internal networks only. */
 // ====================================================================================
 class ServerInterface
 {
