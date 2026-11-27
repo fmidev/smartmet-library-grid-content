@@ -26,6 +26,8 @@
 #include "../src/contentServer/definition/GeometryInfo.h"
 #include "../src/contentServer/definition/GeometryInfoList.h"
 #include "../src/contentServer/definition/ProducerInfo.h"
+#include "../src/contentServer/definition/ProducerInfoList.h"
+#include "../src/contentServer/definition/GenerationInfoList.h"
 
 using namespace SmartMet;
 using namespace GridTest;
@@ -241,6 +243,96 @@ BOOST_AUTO_TEST_CASE(content_list_by_parameter)
   BOOST_TEST(w.cs.getContentListByParameterAndProducerName(SESSION, "P", type, "153", 1, 0, 0, 3,
                                                            5, 1008, start, end, 0, l6) == 0);
   BOOST_TEST(l6.getLength() == 1U);
+}
+
+BOOST_AUTO_TEST_CASE(storage_ids_of_producers_generations_and_content_are_read_back)
+{
+  PostgresServer pg;
+  BOOST_TEST_REQUIRE(pg.running(), pg.error());
+  CS::PostgresqlImplementation cs;
+  cs.init(pg.connectionString().c_str(), "", true);
+
+  T::ProducerInfo producer = makeProducer("P");
+  producer.mStorageId = 7;
+  BOOST_TEST_REQUIRE(cs.addProducerInfo(SESSION, producer) == 0);
+  T::GenerationInfo generation = makeGeneration(producer.mProducerId, "P:1", BASE_TIME);
+  generation.mStorageId = 8;
+  BOOST_TEST_REQUIRE(cs.addGenerationInfo(SESSION, generation) == 0);
+
+  T::FileInfo f = makeFile(producer.mProducerId, generation.mGenerationId, "a.grib");
+  T::ContentInfoList contents;
+  auto *c = makeContent(153, "T-K", 1, 0, BASE_TIME, 0);
+  c->mProducerId = producer.mProducerId;
+  c->mGenerationId = generation.mGenerationId;
+  c->mStorageId = 9;
+  contents.addContentInfo(c);
+  BOOST_TEST_REQUIRE(cs.addFileInfoWithContentList(SESSION, f, contents) == 0);
+
+  // Producers
+  T::ProducerInfo p1, p2;
+  T::ProducerInfoList pl1, pl2;
+  BOOST_TEST_REQUIRE(cs.getProducerInfoById(SESSION, producer.mProducerId, p1) == 0);
+  BOOST_TEST(p1.mStorageId == 7U);
+  BOOST_TEST_REQUIRE(cs.getProducerInfoByName(SESSION, "P", p2) == 0);
+  BOOST_TEST(p2.mStorageId == 7U);
+  BOOST_TEST_REQUIRE(cs.getProducerInfoList(SESSION, pl1) == 0);
+  BOOST_TEST_REQUIRE(pl1.getLength() == 1U);
+  BOOST_TEST(pl1.getProducerInfoByIndex(0)->mStorageId == 7U);
+  BOOST_TEST_REQUIRE(cs.getProducerInfoListBySourceId(SESSION, producer.mSourceId, pl2) == 0);
+  BOOST_TEST_REQUIRE(pl2.getLength() == 1U);
+  BOOST_TEST(pl2.getProducerInfoByIndex(0)->mStorageId == 7U);
+
+  // Generations
+  T::GenerationInfo g1, g2;
+  T::GenerationInfoList gl1, gl2, gl3;
+  BOOST_TEST_REQUIRE(cs.getGenerationInfoById(SESSION, generation.mGenerationId, g1) == 0);
+  BOOST_TEST(g1.mStorageId == 8U);
+  BOOST_TEST_REQUIRE(cs.getGenerationInfoByName(SESSION, "P:1", g2) == 0);
+  BOOST_TEST(g2.mStorageId == 8U);
+  BOOST_TEST_REQUIRE(cs.getGenerationInfoList(SESSION, gl1) == 0);
+  BOOST_TEST_REQUIRE(gl1.getLength() == 1U);
+  BOOST_TEST(gl1.getGenerationInfoByIndex(0)->mStorageId == 8U);
+  BOOST_TEST_REQUIRE(cs.getGenerationInfoListByProducerId(SESSION, producer.mProducerId, gl2) == 0);
+  BOOST_TEST_REQUIRE(gl2.getLength() == 1U);
+  BOOST_TEST(gl2.getGenerationInfoByIndex(0)->mStorageId == 8U);
+  BOOST_TEST_REQUIRE(cs.getGenerationInfoListBySourceId(SESSION, generation.mSourceId, gl3) == 0);
+  BOOST_TEST_REQUIRE(gl3.getLength() == 1U);
+  BOOST_TEST(gl3.getGenerationInfoByIndex(0)->mStorageId == 8U);
+
+  // Content
+  T::ContentInfo c1;
+  BOOST_TEST_REQUIRE(cs.getContentInfo(SESSION, f.mFileId, 0, c1) == 0);
+  BOOST_TEST(c1.mStorageId == 9U);
+
+  const auto type = T::ParamKeyTypeValue::FMI_ID;
+  const std::string start = "20250101T000000";
+  const std::string end = "20270101T000000";
+  T::ContentInfoList cl[9];
+  BOOST_TEST(cs.getContentList(SESSION, 0, 0, 100, cl[0]) == 0);
+  BOOST_TEST(cs.getContentListByFileId(SESSION, f.mFileId, cl[1]) == 0);
+  BOOST_TEST(cs.getContentListByProducerId(SESSION, producer.mProducerId, 0, 0, 100, cl[2]) == 0);
+  BOOST_TEST(cs.getContentListBySourceId(SESSION, c->mSourceId, 0, 0, 100, cl[3]) == 0);
+  BOOST_TEST(cs.getContentListByGenerationId(SESSION, generation.mGenerationId, 0, 0, 100, 0,
+                                             cl[4]) == 0);
+  BOOST_TEST(cs.getContentListByParameter(SESSION, type, "153", 1, 0, 0, -1, -1, 1008, start, end,
+                                          0, cl[5]) == 0);
+  BOOST_TEST(cs.getContentListByParameterAndGenerationId(SESSION, generation.mGenerationId, type,
+                                                         "153", 1, 0, 0, -1, -1, 1008, start, end,
+                                                         0, cl[6]) == 0);
+  BOOST_TEST(cs.getContentListByParameterAndProducerId(SESSION, producer.mProducerId, type, "153",
+                                                       1, 0, 0, -1, -1, 1008, start, end, 0,
+                                                       cl[7]) == 0);
+  BOOST_TEST(cs.getContentListByGenerationIdAndTimeRange(SESSION, generation.mGenerationId, start,
+                                                         end, cl[8]) == 0);
+  for (int i = 0; i < 9; i++)
+  {
+    BOOST_TEST_CONTEXT("content list " << i)
+    {
+      BOOST_TEST_REQUIRE(cl[i].getLength() == 1U);
+      BOOST_TEST(cl[i].getContentInfoByIndex(0)->mStorageId == 9U);
+    }
+  }
+  cs.shutdown();
 }
 
 BOOST_AUTO_TEST_CASE(content_searches_with_epoch_times)

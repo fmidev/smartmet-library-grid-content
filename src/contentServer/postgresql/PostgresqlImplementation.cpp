@@ -5949,7 +5949,8 @@ int PostgresqlImplementation::getProducerById(T::ProducerId producerId,T::Produc
     sql += "  description,\n";
     sql += "  flags,\n";
     sql += "  sourceId,\n";
-    sql += "  status\n";
+    sql += "  status,\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  producer\n";
     sql += "WHERE\n";
@@ -5980,6 +5981,7 @@ int PostgresqlImplementation::getProducerById(T::ProducerId producerId,T::Produc
       producerInfo.mFlags = toInt32(PQgetvalue(res, i, 4));
       producerInfo.mSourceId = toInt32(PQgetvalue(res, i, 5));
       producerInfo.mStatus = toInt32(PQgetvalue(res, i, 6));
+      producerInfo.mStorageId = toInt32(PQgetvalue(res, i, 7));
     }
 
     PQclear(res);
@@ -6016,7 +6018,8 @@ int PostgresqlImplementation::getProducerByName(const std::string& producerName,
     sql += "  description,\n";
     sql += "  flags,\n";
     sql += "  sourceId,\n";
-    sql += "  status\n";
+    sql += "  status,\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  producer\n";
     sql += "WHERE\n";
@@ -6047,6 +6050,7 @@ int PostgresqlImplementation::getProducerByName(const std::string& producerName,
       producerInfo.mFlags = toInt32(PQgetvalue(res, i, 4));
       producerInfo.mSourceId = toInt32(PQgetvalue(res, i, 5));
       producerInfo.mStatus = toInt32(PQgetvalue(res, i, 6));
+      producerInfo.mStorageId = toInt32(PQgetvalue(res, i, 7));
     }
 
     PQclear(res);
@@ -6085,7 +6089,8 @@ int PostgresqlImplementation::getProducerList(T::ProducerInfoList& producerInfoL
     sql += "  description,\n";
     sql += "  flags,\n";
     sql += "  sourceId,\n";
-    sql += "  status\n";
+    sql += "  status,\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  producer;\n";
 
@@ -6113,6 +6118,7 @@ int PostgresqlImplementation::getProducerList(T::ProducerInfoList& producerInfoL
       producerInfo->mFlags = toInt32(PQgetvalue(res, i, 4));
       producerInfo->mSourceId = toInt32(PQgetvalue(res, i, 5));
       producerInfo->mStatus = toInt32(PQgetvalue(res, i, 6));
+      producerInfo->mStorageId = toInt32(PQgetvalue(res, i, 7));
       producerInfoList.addProducerInfo(producerInfo);
     }
 
@@ -6152,7 +6158,8 @@ int PostgresqlImplementation::getProducerListBySourceId(T::SourceId sourceId,T::
     sql += "  description,\n";
     sql += "  flags,\n";
     sql += "  sourceId,\n";
-    sql += "  status\n";
+    sql += "  status,\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  producer\n";
     sql += "WHERE\n";
@@ -6182,6 +6189,7 @@ int PostgresqlImplementation::getProducerListBySourceId(T::SourceId sourceId,T::
       producerInfo->mFlags = toInt32(PQgetvalue(res, i, 4));
       producerInfo->mSourceId = toInt32(PQgetvalue(res, i, 5));
       producerInfo->mStatus = toInt32(PQgetvalue(res, i, 6));
+      producerInfo->mStorageId = toInt32(PQgetvalue(res, i, 7));
       producerInfoList.addProducerInfo(producerInfo);
     }
 
@@ -6222,7 +6230,8 @@ int PostgresqlImplementation::getGenerationById(T::GenerationId generationId,T::
     sql += "  sourceId,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
     sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
-    sql += "  status\n";
+    sql += "  status,\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  generation\n";
     sql += "WHERE\n";
@@ -6262,6 +6271,7 @@ int PostgresqlImplementation::getGenerationById(T::GenerationId generationId,T::
       generationInfo.mDeletionTime = utcTimeToTimeT(deletionTime);
 
       generationInfo.mStatus = toInt32(PQgetvalue(res, i, 10));
+      generationInfo.mStorageId = toInt32(PQgetvalue(res, i, 11));
     }
 
     PQclear(res);
@@ -6301,7 +6311,8 @@ int PostgresqlImplementation::getGenerationByName(const std::string& generationN
     sql += "  sourceId,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
     sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
-    sql += "  status\n";
+    sql += "  status,\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  generation\n";
     sql += "WHERE\n";
@@ -6341,6 +6352,7 @@ int PostgresqlImplementation::getGenerationByName(const std::string& generationN
       generationInfo.mDeletionTime = utcTimeToTimeT(deletionTime);
 
       generationInfo.mStatus = toInt32(PQgetvalue(res, i, 10));
+      generationInfo.mStorageId = toInt32(PQgetvalue(res, i, 11));
     }
 
     PQclear(res);
@@ -6382,7 +6394,8 @@ int PostgresqlImplementation::getGenerationList(T::GenerationInfoList& generatio
     sql += "  sourceId,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
     sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
-    sql += "  status\n";
+    sql += "  status,\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  generation\n";
 
@@ -6420,6 +6433,7 @@ int PostgresqlImplementation::getGenerationList(T::GenerationInfoList& generatio
       generationInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
 
       generationInfo->mStatus = toInt32(PQgetvalue(res, i, 10));
+      generationInfo->mStorageId = toInt32(PQgetvalue(res, i, 11));
 
       generationInfoList.addGenerationInfo(generationInfo);
     }
@@ -6484,7 +6498,8 @@ int PostgresqlImplementation::getGenerationListByProducerId(T::ProducerId produc
     sql += "  sourceId,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
     sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
-    sql += "  status\n";
+    sql += "  status,\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  generation\n";
     sql += "WHERE\n";
@@ -6524,6 +6539,7 @@ int PostgresqlImplementation::getGenerationListByProducerId(T::ProducerId produc
       generationInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
 
       generationInfo->mStatus = toInt32(PQgetvalue(res, i, 10));
+      generationInfo->mStorageId = toInt32(PQgetvalue(res, i, 11));
 
       generationInfoList.addGenerationInfo(generationInfo);
     }
@@ -6567,7 +6583,8 @@ int PostgresqlImplementation::getGenerationListBySourceId(T::SourceId sourceId,T
     sql += "  sourceId,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
     sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
-    sql += "  status\n";
+    sql += "  status,\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  generation\n";
     sql += "WHERE\n";
@@ -6607,6 +6624,7 @@ int PostgresqlImplementation::getGenerationListBySourceId(T::SourceId sourceId,T
       generationInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
 
       generationInfo->mStatus = toInt32(PQgetvalue(res, i, 10));
+      generationInfo->mStorageId = toInt32(PQgetvalue(res, i, 11));
 
       generationInfoList.addGenerationInfo(generationInfo);
     }
@@ -8503,7 +8521,8 @@ int PostgresqlImplementation::getContent(T::FileId fileId,T::MessageIndex messag
     sql += "  processingTypeValue1,\n";
     sql += "  processingTypeValue2,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  content\n";
     sql += "WHERE\n";
@@ -8553,6 +8572,7 @@ int PostgresqlImplementation::getContent(T::FileId fileId,T::MessageIndex messag
 
     std::string deletionTime = PQgetvalue(res, 0, 23);
     contentInfo.mDeletionTime = utcTimeToTimeT(deletionTime);
+    contentInfo.mStorageId = toInt32(PQgetvalue(res, 0, 24));
 
     PQclear(res);
 
@@ -8609,7 +8629,8 @@ int PostgresqlImplementation::getContent(T::FileId startFileId,T::MessageIndex s
     sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
     sql += "  modificationTime,\n";
     sql += "  deletionTime,\n";
-    sql += "  forecastTime\n";
+    sql += "  forecastTime,\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  content\n";
     sql += "WHERE\n";
@@ -8665,6 +8686,7 @@ int PostgresqlImplementation::getContent(T::FileId startFileId,T::MessageIndex s
 
       std::string deletionTime = PQgetvalue(res, i, 23);
       contentInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
+      contentInfo->mStorageId = toInt32(PQgetvalue(res, i, 27));
 
       contentInfoList.addContentInfo(contentInfo);
     }
@@ -8793,7 +8815,8 @@ int PostgresqlImplementation::getContentByGenerationId(T::GenerationId generatio
     sql += "  processingTypeValue1,\n";
     sql += "  processingTypeValue2,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  content\n";
     sql += "WHERE\n";
@@ -8849,6 +8872,7 @@ int PostgresqlImplementation::getContentByGenerationId(T::GenerationId generatio
 
       std::string deletionTime = PQgetvalue(res, i, 23);
       contentInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
+      contentInfo->mStorageId = toInt32(PQgetvalue(res, i, 24));
 
       contentInfoList.addContentInfo(contentInfo);
     }
@@ -8905,7 +8929,8 @@ int PostgresqlImplementation::getContentByGenerationIdList(const std::set<T::Gen
     sql += "  processingTypeValue1,\n";
     sql += "  processingTypeValue2,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  content\n";
     sql += "WHERE\n";
@@ -8973,6 +8998,7 @@ int PostgresqlImplementation::getContentByGenerationIdList(const std::set<T::Gen
 
       std::string deletionTime = PQgetvalue(res, i, 23);
       contentInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
+      contentInfo->mStorageId = toInt32(PQgetvalue(res, i, 24));
 
       contentInfoList.addContentInfo(contentInfo);
     }
@@ -9059,7 +9085,8 @@ int PostgresqlImplementation::getContentByParameterId(T::ParamKeyType parameterK
     sql += "  processingTypeValue1,\n";
     sql += "  processingTypeValue2,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  content\n";
     sql += "WHERE\n";
@@ -9112,6 +9139,7 @@ int PostgresqlImplementation::getContentByParameterId(T::ParamKeyType parameterK
 
       std::string deletionTime = PQgetvalue(res, i, 23);
       contentInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
+      contentInfo->mStorageId = toInt32(PQgetvalue(res, i, 24));
 
       contentInfoList.addContentInfo(contentInfo);
     }
@@ -9197,7 +9225,8 @@ int PostgresqlImplementation::getContentByParameterIdAndTimeRange(T::ParamKeyTyp
     sql += "  processingTypeValue1,\n";
     sql += "  processingTypeValue2,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  content\n";
     sql += "WHERE\n";
@@ -9263,6 +9292,7 @@ int PostgresqlImplementation::getContentByParameterIdAndTimeRange(T::ParamKeyTyp
 
       std::string deletionTime = PQgetvalue(res, i, 23);
       contentInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
+      contentInfo->mStorageId = toInt32(PQgetvalue(res, i, 24));
 
       contentInfoList.addContentInfo(contentInfo);
     }
@@ -9348,7 +9378,8 @@ int PostgresqlImplementation::getContentByParameterIdAndGeneration(T::Generation
     sql += "  processingTypeValue1,\n";
     sql += "  processingTypeValue2,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  content\n";
     sql += "WHERE\n";
@@ -9414,6 +9445,7 @@ int PostgresqlImplementation::getContentByParameterIdAndGeneration(T::Generation
 
       std::string deletionTime = PQgetvalue(res, i, 23);
       contentInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
+      contentInfo->mStorageId = toInt32(PQgetvalue(res, i, 24));
 
       contentInfoList.addContentInfo(contentInfo);
     }
@@ -9498,7 +9530,8 @@ int PostgresqlImplementation::getContentByParameterIdAndProducer(T::ProducerId p
     sql += "  processingTypeValue1,\n";
     sql += "  processingTypeValue2,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  content\n";
     sql += "WHERE\n";
@@ -9564,6 +9597,7 @@ int PostgresqlImplementation::getContentByParameterIdAndProducer(T::ProducerId p
 
       std::string deletionTime = PQgetvalue(res, i, 23);
       contentInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
+      contentInfo->mStorageId = toInt32(PQgetvalue(res, i, 24));
 
       contentInfoList.addContentInfo(contentInfo);
     }
@@ -9619,7 +9653,8 @@ int PostgresqlImplementation::getContentByGenerationIdAndTimeRange(T::Generation
     sql += "  processingTypeValue1,\n";
     sql += "  processingTypeValue2,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  content\n";
     sql += "WHERE\n";
@@ -9673,6 +9708,7 @@ int PostgresqlImplementation::getContentByGenerationIdAndTimeRange(T::Generation
 
       std::string deletionTime = PQgetvalue(res, i, 23);
       contentInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
+      contentInfo->mStorageId = toInt32(PQgetvalue(res, i, 24));
 
       contentInfoList.addContentInfo(contentInfo);
     }
@@ -9742,7 +9778,8 @@ int PostgresqlImplementation::getContentByForecastTimeList(std::vector<T::Foreca
     sql += "  processingTypeValue1,\n";
     sql += "  processingTypeValue2,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  content\n";
     sql += "WHERE\n";
@@ -9810,6 +9847,7 @@ int PostgresqlImplementation::getContentByForecastTimeList(std::vector<T::Foreca
 
         std::string deletionTime = PQgetvalue(res, i, 23);
         contentInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
+        contentInfo->mStorageId = toInt32(PQgetvalue(res, i, 24));
 
         contentInfoList.addContentInfo(contentInfo);
       }
@@ -9867,7 +9905,8 @@ int PostgresqlImplementation::getContentByProducerId(T::ProducerId producerId,T:
     sql += "  processingTypeValue1,\n";
     sql += "  processingTypeValue2,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  content\n";
     sql += "WHERE\n";
@@ -9923,6 +9962,7 @@ int PostgresqlImplementation::getContentByProducerId(T::ProducerId producerId,T:
 
       std::string deletionTime = PQgetvalue(res, i, 23);
       contentInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
+      contentInfo->mStorageId = toInt32(PQgetvalue(res, i, 24));
 
       contentInfoList.addContentInfo(contentInfo);
     }
@@ -9979,7 +10019,8 @@ int PostgresqlImplementation::getContentBySourceId(T::SourceId sourceId,T::FileI
     sql += "  processingTypeValue1,\n";
     sql += "  processingTypeValue2,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  content\n";
     sql += "WHERE\n";
@@ -10035,6 +10076,7 @@ int PostgresqlImplementation::getContentBySourceId(T::SourceId sourceId,T::FileI
 
       std::string deletionTime = PQgetvalue(res, i, 23);
       contentInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
+      contentInfo->mStorageId = toInt32(PQgetvalue(res, i, 24));
 
       contentInfoList.addContentInfo(contentInfo);
     }
@@ -10091,7 +10133,8 @@ int PostgresqlImplementation::getContentByFileId(T::FileId fileId,T::ContentInfo
     sql += "  processingTypeValue1,\n";
     sql += "  processingTypeValue2,\n";
     sql += "  to_char(modificationTime,'yyyymmddThh24MISS'),\n";
-    sql += "  to_char(deletionTime,'yyyymmddThh24MISS')\n";
+    sql += "  to_char(deletionTime,'yyyymmddThh24MISS'),\n";
+    sql += "  storageId\n";
     sql += "FROM\n";
     sql += "  content\n";
     sql += "WHERE\n";
@@ -10145,6 +10188,7 @@ int PostgresqlImplementation::getContentByFileId(T::FileId fileId,T::ContentInfo
 
       std::string deletionTime = PQgetvalue(res, i, 23);
       contentInfo->mDeletionTime = utcTimeToTimeT(deletionTime);
+      contentInfo->mStorageId = toInt32(PQgetvalue(res, i, 24));
 
       contentInfoList.addContentInfo(contentInfo);
     }
