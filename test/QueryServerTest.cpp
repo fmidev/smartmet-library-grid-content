@@ -941,6 +941,55 @@ BOOST_AUTO_TEST_CASE(forecast_without_a_type_uses_the_newest_run)
       });
 }
 
+BOOST_AUTO_TEST_CASE(analysis_time_between_two_runs_selects_the_newer_run)
+{
+  // An analysis time between the runs (05 UTC, control 4, and 06 UTC, control 14) selects the
+  // newer run in time step queries and in time range (timestep=data) queries alike
+  withFmiErrors(
+      []
+      {
+        auto world = ensembleRuns(
+            {{"20080805T050000", {"ensemble/member1.grib", "ensemble/member2.grib", "ensemble/control.grib"}},
+             {"20080805T060000",
+              {"ensemble/next_member1.grib", "ensemble/next_member2.grib", "ensemble/next_control.grib"}}});
+        const std::string param = "Temperature:" + PRODUCER;
+        for (const char *timestep : {"data", "60"})
+        {
+          BOOST_TEST_CONTEXT("timestep " << timestep)
+          {
+            T::AttributeList attributes;
+            attributes.addAttribute("starttime", "20080805T060000");
+            attributes.addAttribute("endtime", "20080805T070000");
+            attributes.addAttribute("timestep", timestep);
+            attributes.addAttribute("analysisTime", "20080805T053000");
+            attributes.addAttribute("producer", PRODUCER);
+            attributes.addAttribute("param", param);
+
+            QueryServer::Query q;
+            QueryServer::QueryConfigurator configurator;
+            configurator.configure(q, attributes);
+            q.mCoordinateType = T::CoordinateTypeValue::LATLON_COORDINATES;
+            T::Coordinate_vec point;
+            point.emplace_back(LON1, LAT1);
+            q.mAreaCoordinates.push_back(point);
+            BOOST_TEST_REQUIRE(world->queryServer.executeQuery(0, q) == 0);
+
+            std::map<std::string, double> series;
+            for (const auto &qp : q.mQueryParameterList)
+              for (const auto &v : qp.mValueList)
+              {
+                T::GridValue gv;
+                series[utcTimeFromTimeT(v->mForecastTimeUTC)] =
+                    (v->mValueList.getGridValueByIndex(0, gv) ? gv.mValue : ParamValueMissing);
+              }
+            BOOST_TEST(series.size() == 2U);
+            BOOST_TEST(series["20080805T060000"] == 14.0);
+            BOOST_TEST(series["20080805T070000"] == 14.0);
+          }
+        }
+      });
+}
+
 BOOST_AUTO_TEST_CASE(forecast_without_a_type_with_two_control_forecasts)
 {
   // Two control forecasts (numbers 0 and 1): the values come from one forecast and agree with the

@@ -1445,7 +1445,7 @@ UInt64 generationFlag(uint index)
 /*! \brief Return true if the generation (of the index in the generation list) is selected by the analysis time of the
            time range request, or (without an analysis time) by the generation flags. */
 
-bool isTimeRangeGenerationSelected(const TimeRangeValueRequest& r,const T::GenerationInfo *gInfo,const T::GenerationInfo *gNext,int g,uint gLen,UInt64 gFlags)
+bool isTimeRangeGenerationSelected(const TimeRangeValueRequest& r,const T::GenerationInfo *gInfo,const T::GenerationInfo *gPrev,int g,uint gLen,UInt64 gFlags)
 {
   if (r.analysisTime.empty())
     return (r.generationFlags == 0 || (r.generationFlags & gFlags) != 0);
@@ -1462,7 +1462,10 @@ bool isTimeRangeGenerationSelected(const TimeRangeValueRequest& r,const T::Gener
   if (g == C_INT(gLen-1)  &&  r.analysisTime > gInfo->mAnalysisTime)
     return true;
 
-  return (r.analysisTime == gInfo->mAnalysisTime || (gInfo->mAnalysisTime < r.analysisTime  &&  (gNext == nullptr  ||  gNext->mAnalysisTime > r.analysisTime)));
+  // An analysis time between two runs selects the newer run (gPrev is the older one), as in
+  // the time step queries (isGenerationSelected).
+
+  return (gInfo->mAnalysisTime > r.analysisTime  &&  (gPrev == nullptr  ||  gPrev->mAnalysisTime < r.analysisTime));
 }
 
 
@@ -11135,7 +11138,7 @@ void ServiceImplementation::collectTimeRangeContentTimes(const TimeRangeValueReq
 
       bool generationValid = false;
       T::GenerationInfo *gInfo = nullptr;
-      T::GenerationInfo *gNext = nullptr;
+      T::GenerationInfo *gPrev = nullptr;
 
       if (generationInfo != nullptr)
       {
@@ -11146,8 +11149,9 @@ void ServiceImplementation::collectTimeRangeContentTimes(const TimeRangeValueReq
       else
       {
         gInfo = cacheEntry.generationInfoList->getGenerationInfoByIndex(g);
-        gNext = cacheEntry.generationInfoList->getGenerationInfoByIndex(g+1);
-        generationValid = isTimeRangeGenerationSelected(r,gInfo,gNext,g,gLen,gFlags);
+        if (g > 0)
+          gPrev = cacheEntry.generationInfoList->getGenerationInfoByIndex(g-1);
+        generationValid = isTimeRangeGenerationSelected(r,gInfo,gPrev,g,gLen,gFlags);
       }
 
       if (!isTimeRangeGenerationUsable(r,gInfo,generationValid,validCount))
