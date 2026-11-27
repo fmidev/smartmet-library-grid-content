@@ -459,17 +459,17 @@ BOOST_AUTO_TEST_CASE(batch_additions_do_not_keep_the_records_of_the_caller)
 BOOST_AUTO_TEST_CASE(deleting_files_by_forecast_time_deletes_all_their_content)
 {
   // A file with messages for two forecast times: when the file is deleted because of one
-  // of the times, no content may be left pointing to the deleted file
+  // of the times (deleteFileInfoListByForecastTimeList), no content may be left pointing to the
+  // deleted file. (deleteFileInfoListByGenerationIdAndForecastTime deletes only the matching
+  // content, see below.)
   World w;
   auto &cs = *w.cs;
   const time_t t1 = BASE_TIME + 20 * 3600;
   const time_t t2 = BASE_TIME + 26 * 3600;
 
-  for (int method = 0; method < 2; method++)
   {
-    BOOST_TEST_CONTEXT("method " << method)
     {
-      T::FileInfo f = makeFile(w.producer, w.gen1, fmt::format("twotimes_{}.grib", method));
+      T::FileInfo f = makeFile(w.producer, w.gen1, "twotimes.grib");
       T::ContentInfoList contents;
       contents.addContentInfo(makeContent(153, "T-K", 1, 0, t1, 0));
       contents.addContentInfo(makeContent(153, "T-K", 1, 0, t2, 1));
@@ -478,12 +478,6 @@ BOOST_AUTO_TEST_CASE(deleting_files_by_forecast_time_deletes_all_their_content)
       BOOST_TEST(contentCount(cs) == 26U);
 
       const T::EventId before = lastEventId(cs);
-      if (method == 0)
-      {
-        BOOST_TEST_REQUIRE(
-            cs.deleteFileInfoListByGenerationIdAndForecastTime(SESSION, w.gen1, 1008, 1, -1, t1) == 0);
-      }
-      else
       {
         std::vector<T::ForecastTime> times(1);
         times[0].mGenerationId = w.gen1;
@@ -507,6 +501,12 @@ BOOST_AUTO_TEST_CASE(deleting_files_by_forecast_time_deletes_all_their_content)
       BOOST_TEST(types == expected, boost::test_tools::per_element());
     }
   }
+}
+
+BOOST_AUTO_TEST_CASE(deleting_by_generation_and_forecast_time_deletes_matching_content)
+{
+  World w;
+  checkDeleteByGenerationAndForecastTime(*w.cs, w.producer, w.gen1);
 }
 
 BOOST_AUTO_TEST_CASE(content_directory_round_trip)

@@ -593,4 +593,10 @@ BOOST_AUTO_TEST_CASE(deleting_by_an_empty_forecast_time_list)
   BOOST_TEST(result == 0);
 }
 
+BOOST_AUTO_TEST_CASE(deleting_by_generation_and_forecast_time_deletes_matching_content)
+{
+  World w;
+  checkDeleteByGenerationAndForecastTime(w.cs, w.producer.mProducerId, w.generation.mGenerationId);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

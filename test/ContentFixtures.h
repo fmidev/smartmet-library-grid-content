@@ -20,6 +20,7 @@
 #include "contentServer/definition/ServiceInterface.h"
 #include "../src/contentServer/definition/ContentInfo.h"
 #include "../src/contentServer/definition/ContentInfoList.h"
+#include "../src/contentServer/definition/EventInfoList.h"
 #include "../src/contentServer/definition/FileInfo.h"
 #include "../src/contentServer/definition/GenerationInfo.h"
 #include "../src/contentServer/definition/ProducerInfo.h"
@@ -168,6 +169,54 @@ inline std::vector<std::string> contentKeys(ContentServer::ServiceInterface &cs,
   }
   std::sort(keys.begin(), keys.end());
   return keys;
+}
+
+// Deleting by generation and forecast time deletes only the matching content: a file that keeps
+// content of other times stays (CONTENT_DELETED), an emptied file is deleted (FILE_DELETED)
+inline void checkDeleteByGenerationAndForecastTime(ContentServer::ServiceInterface &cs,
+                                                   T::ProducerId producerId,
+                                                   T::GenerationId generationId)
+{
+  const time_t t1 = BASE_TIME + 20 * 3600;
+  const time_t t2 = BASE_TIME + 26 * 3600;
+
+  T::FileInfo keep = makeFile(producerId, generationId, "keep.grib");
+  T::ContentInfoList keepContents;
+  keepContents.addContentInfo(makeContent(153, "T-K", 1, 0, t1, 0));
+  keepContents.addContentInfo(makeContent(153, "T-K", 1, 0, t2, 1));
+  BOOST_TEST_REQUIRE(cs.addFileInfoWithContentList(SESSION, keep, keepContents) == 0);
+  T::FileInfo gone = makeFile(producerId, generationId, "gone.grib");
+  T::ContentInfoList goneContents;
+  goneContents.addContentInfo(makeContent(153, "T-K", 1, 0, t1, 0));
+  BOOST_TEST_REQUIRE(cs.addFileInfoWithContentList(SESSION, gone, goneContents) == 0);
+
+  const uint files = fileCount(cs);
+  const uint contents = contentCount(cs);
+  T::EventInfo last;
+  cs.getLastEventInfo(SESSION, 0, last);
+
+  BOOST_TEST_REQUIRE(cs.deleteFileInfoListByGenerationIdAndForecastTime(
+                         SESSION, generationId, 1008, 1, -1, std::string("20260101T200000")) == 0);
+
+  T::FileInfo info;
+  BOOST_TEST(cs.getFileInfoById(SESSION, keep.mFileId, info) == 0);
+  BOOST_TEST(cs.getFileInfoById(SESSION, gone.mFileId, info) != 0);
+  T::ContentInfoList left;
+  BOOST_TEST(cs.getContentListByFileId(SESSION, keep.mFileId, left) == 0);
+  BOOST_TEST_REQUIRE(left.getLength() == 1U);
+  BOOST_TEST(left.getContentInfoByIndex(0)->mForecastTimeUTC == t2);
+  BOOST_TEST(fileCount(cs) == files - 1);
+  BOOST_TEST(contentCount(cs) == contents - 2);
+
+  T::EventInfoList events;
+  BOOST_TEST_REQUIRE(cs.getEventInfoList(SESSION, 0, last.mEventId + 1, 1000, events) == 0);
+  std::vector<std::string> seen;
+  for (T::EventInfo *e = events.getFirstEvent(); e != nullptr; e = e->nextItem)
+    seen.push_back(fmt::format("{} {} {}", e->mType, e->mId1, e->mType == static_cast<uint>(ContentServer::EventType::CONTENT_DELETED) ? e->mId2 : 0));
+  const std::vector<std::string> expected = {
+      fmt::format("{} {} 0", static_cast<uint>(ContentServer::EventType::CONTENT_DELETED), keep.mFileId),
+      fmt::format("{} {} 0", static_cast<uint>(ContentServer::EventType::FILE_DELETED), gone.mFileId)};
+  BOOST_TEST(seen == expected, boost::test_tools::per_element());
 }
 
 }  // namespace GridTest

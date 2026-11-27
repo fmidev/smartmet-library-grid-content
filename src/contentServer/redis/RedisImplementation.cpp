@@ -3979,7 +3979,7 @@ int RedisImplementation::_deleteFileInfoListByGenerationIdAndForecastTime(T::Ses
       return Result::UNKNOWN_GENERATION_ID;
 
 
-    std::set<T::FileId> fileIdList;
+    std::map<T::FileId,std::vector<T::MessageIndex>> fileIdList;
     T::ContentInfoList contentInfoList;
     int result = getContentByGenerationIdAndTimeRange(generationId,forecastTime,forecastTime,contentInfoList);
     uint len = contentInfoList.getLength();
@@ -3989,16 +3989,24 @@ int RedisImplementation::_deleteFileInfoListByGenerationIdAndForecastTime(T::Ses
       if (info->mGeometryId == geometryId  &&  info->mForecastType == forecastType  &&  info->mForecastNumber == forecastNumber)
       {
         deleteContent(info->mFileId,info->mMessageIndex);
-        //if (fileIdList.find(info->mFileId) != fileIdList.end())
-          fileIdList.insert(info->mFileId);
+        fileIdList[info->mFileId].push_back(info->mMessageIndex);
       }
     }
 
-    for (unsigned long it : fileIdList)
+    // Only the matching content is deleted. A file left without content is deleted too
+    // (FILE_DELETED), the others report CONTENT_DELETED.
+
+    for (const auto& fit : fileIdList)
     {
+      T::FileId it = fit.first;
       T::ContentInfoList contentList;
       getContentByFileId(it,contentList);
-      if (contentList.getLength() == 0)
+      if (contentList.getLength() > 0)
+      {
+        for (auto messageIndex : fit.second)
+          addEvent(EventType::CONTENT_DELETED,it,messageIndex,0,0);
+      }
+      else
       {
         T::FileInfo fileInfo;
         if (getFileById(it,fileInfo) == Result::OK)

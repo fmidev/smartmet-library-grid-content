@@ -256,4 +256,10 @@ BOOST_AUTO_TEST_CASE(deleting_a_file_by_one_of_its_forecast_times)
   BOOST_TEST(types == expected, boost::test_tools::per_element());
 }
 
+BOOST_AUTO_TEST_CASE(deleting_by_generation_and_forecast_time_deletes_matching_content)
+{
+  World w;
+  checkDeleteByGenerationAndForecastTime(w.cs, w.producer.mProducerId, w.generation.mGenerationId);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

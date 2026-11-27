@@ -2958,18 +2958,33 @@ int MemoryImplementation::_deleteFileInfoListByGenerationIdAndForecastTime(T::Se
     T::ContentInfoList contentInfoList;
     mContentInfoList[0].getContentInfoListByGenerationId(generationInfo->mProducerId,generationId,forecastTime,forecastTime,contentInfoList);
 
+    // Only the matching content is deleted (as in the other back ends). A file left without
+    // content is deleted too (FILE_DELETED), the others report CONTENT_DELETED.
+
+    std::map<T::FileId,std::vector<T::MessageIndex>> deletedContent;
     uint len = contentInfoList.getLength();
     for (uint t=0; t<len; t++)
     {
       T::ContentInfo *info = contentInfoList.getContentInfoByIndex(t);
       if (info->mGeometryId == geometryId  &&  info->mForecastType == forecastType  &&  info->mForecastNumber == forecastNumber)
       {
-        // The file is deleted, so all its content must be deleted (not only the content
-        // that matches the forecast time).
+        mContentInfoList[0].markDeletedByFileIdAndMessageIndex(info->mFileId,info->mMessageIndex);
+        deletedContent[info->mFileId].push_back(info->mMessageIndex);
+      }
+    }
 
-        mContentInfoList[0].markDeletedByFileId(info->mFileId);
-
-        T::FileInfo *fileInfo = mFileInfoList.getFileInfoById(info->mFileId);
+    for (const auto& it : deletedContent)
+    {
+      T::ContentInfoList fileContent;
+      mContentInfoList[0].getContentInfoListByFileId(it.first,fileContent);
+      if (fileContent.getLength() > 0)
+      {
+        for (auto messageIndex : it.second)
+          addEvent(EventType::CONTENT_DELETED,it.first,messageIndex,0,0);
+      }
+      else
+      {
+        T::FileInfo *fileInfo = mFileInfoList.getFileInfoById(it.first);
         if (fileInfo != nullptr  &&  (fileInfo->mFlags & T::FileInfo::Flags::DeletedFile) == 0)
         {
           fileInfo->mFlags = fileInfo->mFlags | T::FileInfo::Flags::DeletedFile;
