@@ -113,6 +113,20 @@ GRID::GridFile_sptr usableGridFile(const GRID::GridFile_sptr& gridFile)
 
     return nullptr;
   }
+
+  // addFile() does not check that the file exists (no stat per file in the updates). A local
+  // file is checked on its first access, before it is mapped to memory: a missing file fails
+  // the request and gets a deletion time as a file with errors.
+
+  if (!gridFile->isMemoryMapped()  &&  gridFile->getProtocol() <= 1  &&  getFileSize(gridFile->getFileName().c_str()) < 0)
+  {
+    time_t deletionTime = gridFile->getDeletionTime();
+    if (deletionTime == 0  ||  (time(nullptr) + 60) < deletionTime)
+      gridFile->setDeletionTime(time(nullptr) + 60);
+
+    return nullptr;
+  }
+
   time_t deletionTime = gridFile->getDeletionTime();
   if (deletionTime == 0)
   {

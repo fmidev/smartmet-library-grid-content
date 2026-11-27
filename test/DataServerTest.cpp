@@ -29,6 +29,7 @@ const std::string GRIB = std::filesystem::absolute("ensemble/control.grib").stri
 class TestDataServer : public DataServer::ServiceImplementation
 {
  public:
+  using DataServer::ServiceImplementation::fullUpdate;
   using DataServer::ServiceImplementation::getGridFile;
 };
 
@@ -174,6 +175,29 @@ BOOST_AUTO_TEST_CASE(file_name_relative_to_the_data_directory)
   T::GridData data;
   BOOST_TEST(w.dataServer.getGridData(SESSION, w.fileId, 0, data) == 0);
   BOOST_TEST(data.mFileName == name);
+}
+
+BOOST_AUTO_TEST_CASE(nonexistent_file_fails_on_first_access)
+{
+  // A file registered in the content server but missing from the disk is accepted by the
+  // update (no stat per file), but the first request for its data fails with FILE_NOT_FOUND
+  requireFixture(CONFIG);
+  TempDir tmp("datamissing");
+  World w("", tmp.name() + "/missing.grib");
+  w.dataServer.fullUpdate();
+
+  int result = 0;
+  try
+  {
+    T::GridData data;
+    result = w.dataServer.getGridData(SESSION, w.fileId, 0, data);
+  }
+  catch (...)
+  {
+    result = 1;
+  }
+  BOOST_TEST(result == DataServer::Result::FILE_NOT_FOUND);
+  BOOST_TEST(w.dataServer.getGridFile(w.fileId).get() == nullptr);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

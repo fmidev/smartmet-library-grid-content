@@ -13,6 +13,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <cstdlib>
+#include <filesystem>
 #include <vector>
 #include <initializer_list>
 #include <string>
@@ -94,6 +95,31 @@ class TempFile
   ~TempFile() { unlink(itsName.c_str()); }
   TempFile(const TempFile &) = delete;
   TempFile &operator=(const TempFile &) = delete;
+  const std::string &name() const { return itsName; }
+
+ private:
+  std::string itsName;
+};
+
+// A temporary directory removed with its contents when the object goes out of scope
+class TempDir
+{
+ public:
+  explicit TempDir(const std::string &prefix = "gridtest")
+  {
+    std::string tmpl = "/tmp/" + prefix + "-XXXXXX";
+    std::vector<char> name(tmpl.begin(), tmpl.end());
+    name.push_back('\0');
+    BOOST_TEST_REQUIRE(mkdtemp(name.data()) != nullptr, "cannot create a temporary directory");
+    itsName = name.data();
+  }
+  ~TempDir()
+  {
+    std::error_code ec;
+    std::filesystem::remove_all(itsName, ec);
+  }
+  TempDir(const TempDir &) = delete;
+  TempDir &operator=(const TempDir &) = delete;
   const std::string &name() const { return itsName; }
 
  private:
