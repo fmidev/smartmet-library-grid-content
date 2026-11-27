@@ -463,6 +463,58 @@ BOOST_FIXTURE_TEST_CASE(execute_query_areas, Fixture)
       });
 }
 
+BOOST_AUTO_TEST_CASE(concatenated_producer_continues_on_the_query_time_steps)
+{
+  // A nowcast (05-07 UTC, value 9) continued with the forecast (hourly from 05 UTC): a time
+  // range query with a three hour time step from 06 UTC continues in the forecast at 09 and 12
+  // UTC, on the time steps of the query, not from the first forecast time after the last time
+  // found in the nowcast (07 UTC)
+  requireFixture(PAL);
+  requireFixture("ensemble/deterministic.grib");
+  withFmiErrors(
+      []
+      {
+        GridWorld world;
+        world.addProducer("nowcast", "20080805T050000", {"ensemble/deterministic.grib"});
+        world.addProducer(PRODUCER, "20080805T050000", {PAL});
+        world.start("nowcast:5900;" + PRODUCER + ":5900\n" + PRODUCER + ":5900\n");
+
+        T::AttributeList attributes;
+        attributes.addAttribute("starttime", "20080805T060000");
+        attributes.addAttribute("endtime", "20080805T120000");
+        attributes.addAttribute("producer", "nowcast");
+        attributes.addAttribute("param", "Temperature");
+
+        QueryServer::Query q;
+        QueryServer::QueryConfigurator configurator;
+        configurator.configure(q, attributes);
+        // A time range search with a fixed time step, as the timeseries plugin makes it
+        q.mSearchType = QueryServer::Query::SearchType::TimeRange;
+        q.mTimestepSizeInMinutes = 180;
+        q.mCoordinateType = T::CoordinateTypeValue::LATLON_COORDINATES;
+        T::Coordinate_vec point;
+        point.emplace_back(LON1, LAT1);
+        q.mAreaCoordinates.push_back(point);
+        BOOST_TEST_REQUIRE(world.queryServer.executeQuery(0, q) == 0);
+
+        std::map<std::string, double> series;
+        for (const auto &qp : q.mQueryParameterList)
+          for (const auto &v : qp.mValueList)
+          {
+            T::GridValue gv;
+            series[utcTimeFromTimeT(v->mForecastTimeUTC)] =
+                (v->mValueList.getGridValueByIndex(0, gv) ? gv.mValue : ParamValueMissing);
+          }
+        std::vector<std::string> times;
+        for (const auto &item : series)
+          times.push_back(item.first);
+        const std::vector<std::string> expected = {"20080805T060000", "20080805T090000", "20080805T120000"};
+        BOOST_TEST(times == expected, boost::test_tools::per_element());
+        BOOST_TEST(series["20080805T060000"] == 9.0);
+        BOOST_TEST(series["20080805T090000"] != 9.0);
+      });
+}
+
 BOOST_FIXTURE_TEST_CASE(cyclic_producer_concatenation_ends, Fixture)
 {
   // Producers concatenated to each other (a configuration error) must not make a query without

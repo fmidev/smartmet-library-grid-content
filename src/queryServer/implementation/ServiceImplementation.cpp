@@ -11191,6 +11191,12 @@ void ServiceImplementation::getTimeRangeDataTimes(const TimeRangeValueRequest& r
       startTime_tt = dataStartTime_tt;
     }
     else
+    if (r.recursionCounter > 0  &&  !r.timeStepIsData  &&  r.queryTimestepSizeInSeconds > 0)
+    {
+      // A continuation from a concatenated producer starts on the next time step of the query
+      // (see fetchTimeRangeContentValues()), not on the first data time after it.
+    }
+    else
     {
       // Finding first valid start time
 
@@ -11340,11 +11346,23 @@ void ServiceImplementation::fetchTimeRangeContentValues(TimeRangeValueRequest& r
         tmpGeomIdList.insert(gg.second);
       }
 
+      // The data time steps continue after the last time found. Fixed time steps continue on the
+      // time steps of the query: from the next step after the last time found, which is included.
+
+      time_t continueTime = a_lastTime+1;
+      uint continueFlags = r.queryFlags;
+      if (!r.timeStepIsData  &&  r.queryTimestepSizeInSeconds > 0  &&  a_lastTime >= startTime_tt)
+      {
+        time_t step = r.queryTimestepSizeInSeconds;
+        continueTime = startTime_tt + ((a_lastTime - startTime_tt) / step + 1) * step;
+        continueFlags = continueFlags & ~Query::Flags::StartTimeNotIncluded;
+      }
+
       r.producerStr = "";
       if (!concatProducers.empty())
       {
         getGridValues(r.query,r.qParam,concatProducers, tmpGeomIdList, 0, r.analysisTime, r.generationFlags, r.parameterKey, r.parameterHash,
-            r.queryFlags, a_lastTime+1,r.endTime,r.producerStr,r.valueCounter,r.recursionCounter+1);
+            continueFlags, continueTime,r.endTime,r.producerStr,r.valueCounter,r.recursionCounter+1);
       }
     }
   }
