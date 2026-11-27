@@ -69,6 +69,15 @@ class TestContentServer : public ContentServer::MemoryImplementation
  public:
   std::function<void()> afterContentListRead;
 
+  // As a restart with the content loaded from a directory: a new start time and the event ids
+  // starting from one again
+  void restart()
+  {
+    mStartTime += 10;
+    mEventInfoList.clear();
+    mMaxEventId = 0;
+  }
+
  protected:
   int _getContentList(T::SessionId sessionId,
                       T::FileId startFileId,
@@ -425,6 +434,38 @@ BOOST_AUTO_TEST_CASE(rectangle_value_vector_size_is_limited)
                  SESSION, w2.fileId, 0, T::CoordinateTypeValue::GRID_COORDINATES, 100000,
                  100000, 0, 0, 1, 1, 0, 0, modificationParameters, values) ==
              DataServer::Result::TOO_MANY_VALUES);
+}
+
+BOOST_AUTO_TEST_CASE(content_server_restart_with_new_events_is_detected)
+{
+  // A content server restarted while the data server stays up numbers its events from one
+  // again. When it already has events, the restart is seen only from its newer start time: the
+  // data server must make a full update instead of waiting for event ids above the old ones.
+  requireFixture(CONFIG);
+  World w("", GRIB);
+  w.dataServer.fullUpdate();
+  w.dataServer.processEvents();
+  uint count = 0;
+  BOOST_TEST_REQUIRE(w.dataServer.getGridFileCount(SESSION, count) == 0);
+  BOOST_TEST_REQUIRE(count == 1U);
+
+  w.contentServer.restart();
+  T::FileInfo first;
+  BOOST_TEST_REQUIRE(w.contentServer.getFileInfoById(SESSION, w.fileId, first) == 0);
+  T::ContentInfoList contents;
+  BOOST_TEST_REQUIRE(w.contentServer.getContentListByFileId(SESSION, w.fileId, contents) == 0);
+  T::FileInfo second = first;
+  second.mFileId = 0;
+  second.mName = GRIB + ".second";
+  T::ContentInfoList secondContents;
+  for (uint i = 0; i < contents.getLength(); i++)
+    secondContents.addContentInfo(new T::ContentInfo(*contents.getContentInfoByIndex(i)));
+  BOOST_TEST_REQUIRE(w.contentServer.addFileInfoWithContentList(SESSION, second, secondContents) == 0);
+
+  w.dataServer.processEvents();
+  w.dataServer.processEvents();
+  BOOST_TEST_REQUIRE(w.dataServer.getGridFileCount(SESSION, count) == 0);
+  BOOST_TEST(count == 2U);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

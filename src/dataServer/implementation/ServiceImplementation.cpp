@@ -7036,6 +7036,18 @@ void ServiceImplementation::processEvents()
 
     if (result == Result::OK)
     {
+      // A content server restarted while this server was running numbers its events from one
+      // again. When it already has events, the restart is seen only from its newer start time:
+      // the full update reads everything again and takes the new last event id.
+
+      if (mContentServerStartTime > 0 &&  eventInfo.mServerTime > mContentServerStartTime)
+      {
+        PRINT_DATA(mDebugLog, "#### Content server restart detected, full update required #######\n");
+        fullUpdate();
+        mContentServerStartTime = eventInfo.mServerTime;
+        return;
+      }
+
       if (eventInfo.mEventId == mLastProcessedEventId)
       {
         // There are no events to process.
