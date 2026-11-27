@@ -9160,7 +9160,7 @@ int PostgresqlImplementation::getContentByParameterId(T::ParamKeyType parameterK
 
 /*! \brief PostgreSQL backend: queries the database for content records matching the given parameter id and time range. */
 
-int PostgresqlImplementation::getContentByParameterIdAndTimeRange(T::ParamKeyType parameterKeyType,const std::string& parameterKey,T::ParamLevelId /*parameterLevelId*/,T::ParamLevel minLevel,T::ParamLevel maxLevel,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId geometryId,const std::string& startTime,const std::string& endTime,T::ContentInfoList& contentInfoList)
+int PostgresqlImplementation::getContentByParameterIdAndTimeRange(T::ParamKeyType parameterKeyType,const std::string& parameterKey,T::ParamLevelId parameterLevelId,T::ParamLevel minLevel,T::ParamLevel maxLevel,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId geometryId,const std::string& startTime,const std::string& endTime,T::ContentInfoList& contentInfoList)
 {
   FUNCTION_TRACE
   try
@@ -9233,7 +9233,9 @@ int PostgresqlImplementation::getContentByParameterIdAndTimeRange(T::ParamKeyTyp
     sql += fmt::format("  forecastTime >= '{}' AND forecastTime <= '{}'\n", sqlText(mConnection, startTime), sqlText(mConnection, endTime));
     sql += "AND\n";
     sql += fmt::format("  parameterId={}\n", paramId);
-    sql += fmt::format("AND  level >= {} AND level <= {}\n", minLevel, maxLevel);
+    // Any level of any level type matches a negative level type, as in the memory implementation
+    if (parameterLevelId >= 0)
+      sql += fmt::format("AND  levelId = {} AND level >= {} AND level <= {}\n", parameterLevelId, minLevel, maxLevel);
 
     if (geometryId > 0)
       sql += fmt::format("AND geometryId = {}\n", geometryId);
@@ -9313,7 +9315,7 @@ int PostgresqlImplementation::getContentByParameterIdAndTimeRange(T::ParamKeyTyp
 
 /*! \brief PostgreSQL backend: queries the database for content records matching the given parameter id and generation. */
 
-int PostgresqlImplementation::getContentByParameterIdAndGeneration(T::GenerationId generationId,T::ParamKeyType parameterKeyType,const std::string& parameterKey,T::ParamLevelId /*parameterLevelId*/,T::ParamLevel minLevel,T::ParamLevel maxLevel,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId geometryId,const std::string& startTime,const std::string& endTime,T::ContentInfoList& contentInfoList)
+int PostgresqlImplementation::getContentByParameterIdAndGeneration(T::GenerationId generationId,T::ParamKeyType parameterKeyType,const std::string& parameterKey,T::ParamLevelId parameterLevelId,T::ParamLevel minLevel,T::ParamLevel maxLevel,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId geometryId,const std::string& startTime,const std::string& endTime,T::ContentInfoList& contentInfoList)
 {
   FUNCTION_TRACE
   try
@@ -9386,7 +9388,9 @@ int PostgresqlImplementation::getContentByParameterIdAndGeneration(T::Generation
     sql += fmt::format("  to_char(forecastTime,'yyyymmddThh24MISS') >= '{}' AND to_char(forecastTime,'yyyymmddThh24MISS') <= '{}'\n", sqlText(mConnection, startTime), sqlText(mConnection, endTime));
     sql += "AND\n";
     sql += fmt::format("  generationId = {} AND parameterId={}\n", generationId, paramId);
-    sql += fmt::format("AND  level >= {} AND level <= {}\n", minLevel, maxLevel);
+    // Any level of any level type matches a negative level type, as in the memory implementation
+    if (parameterLevelId >= 0)
+      sql += fmt::format("AND  levelId = {} AND level >= {} AND level <= {}\n", parameterLevelId, minLevel, maxLevel);
 
     if (geometryId > 0)
       sql += fmt::format("AND geometryId = {}\n", geometryId);
@@ -9465,7 +9469,7 @@ int PostgresqlImplementation::getContentByParameterIdAndGeneration(T::Generation
 
 /*! \brief PostgreSQL backend: queries the database for content records matching the given parameter id and producer. */
 
-int PostgresqlImplementation::getContentByParameterIdAndProducer(T::ProducerId producerId,T::ParamKeyType parameterKeyType,const std::string& parameterKey,T::ParamLevelId /*parameterLevelId*/,T::ParamLevel minLevel,T::ParamLevel maxLevel,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId geometryId,const std::string& startTime,const std::string& endTime,T::ContentInfoList& contentInfoList)
+int PostgresqlImplementation::getContentByParameterIdAndProducer(T::ProducerId producerId,T::ParamKeyType parameterKeyType,const std::string& parameterKey,T::ParamLevelId parameterLevelId,T::ParamLevel minLevel,T::ParamLevel maxLevel,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId geometryId,const std::string& startTime,const std::string& endTime,T::ContentInfoList& contentInfoList)
 {
   FUNCTION_TRACE
   try
@@ -9538,7 +9542,9 @@ int PostgresqlImplementation::getContentByParameterIdAndProducer(T::ProducerId p
     sql += fmt::format("  to_char(forecastTime,'yyyymmddThh24MISS') >= '{}' AND to_char(forecastTime,'yyyymmddThh24MISS') <= '{}'\n", sqlText(mConnection, startTime), sqlText(mConnection, endTime));
     sql += "AND\n";
     sql += fmt::format("  producerId={} AND parameterId={}\n", producerId, paramId);
-    sql += fmt::format("AND  level >= {} AND level <= {}\n", minLevel, maxLevel);
+    // Any level of any level type matches a negative level type, as in the memory implementation
+    if (parameterLevelId >= 0)
+      sql += fmt::format("AND  levelId = {} AND level >= {} AND level <= {}\n", parameterLevelId, minLevel, maxLevel);
 
     if (geometryId > 0)
       sql += fmt::format("AND geometryId = {}\n", geometryId);
