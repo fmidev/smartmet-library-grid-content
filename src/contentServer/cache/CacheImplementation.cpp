@@ -8248,6 +8248,18 @@ bool CacheImplementation::processEventInfoList(T::EventInfoList& eventInfoList,u
     T::EventInfo *it = eventInfoList.getFirstEvent();
     while (it != nullptr)
     {
+      if (it->mType == EventType::STORAGE_CLEAR)
+      {
+        // A merge cleared the records of one of its sources. The records do not tell their
+        // source (the storage id is not transferred over CORBA/HTTP), so everything is reloaded.
+
+        PRINT_EVENT_LINE(mDebugLog,"CacheImplementation::processEvents();Storage clear, reload required");
+        mEventInfoList.clear();
+        reloadData();
+        mContentUpdateRequired = true;
+        return true;
+      }
+
       try
       {
         processEvent(*it);

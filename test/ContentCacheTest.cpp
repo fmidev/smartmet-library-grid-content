@@ -919,3 +919,36 @@ BOOST_AUTO_TEST_CASE(merge_reloads_after_an_event_id_gap)
   BOOST_TEST(contentCount(merge) == 18U);
 }
 
+BOOST_AUTO_TEST_CASE(cache_reloads_after_a_storage_clear_of_a_merge)
+{
+  // A merge reports a cleared source with STORAGE_CLEAR (it removes only the records of that
+  // source). The cache over the merge must then reload, not keep the records of the source.
+  auto s0 = std::make_shared<Storage>();
+  auto s1 = std::make_shared<Storage>();
+  T::ProducerInfo p = makeProducer("P");
+  BOOST_TEST_REQUIRE(s0->addProducerInfo(SESSION, p) == 0);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  BOOST_TEST_REQUIRE(s0->addGenerationInfo(SESSION, g) == 0);
+  addFiles(*s0, p.mProducerId, g.mGenerationId, "a", 2, PARAMS);
+  T::ProducerInfo q = makeProducer("Q");
+  BOOST_TEST_REQUIRE(s1->addProducerInfo(SESSION, q) == 0);
+  T::GenerationInfo h = makeGeneration(q.mProducerId, "Q:1", BASE_TIME);
+  BOOST_TEST_REQUIRE(s1->addGenerationInfo(SESSION, h) == 0);
+  addFiles(*s1, q.mProducerId, h.mGenerationId, "b", 3, PARAMS);
+
+  Merge merge({s0, s1});
+  merge.sync();
+  BOOST_TEST_REQUIRE(fileCount(merge) == 5U);
+
+  Cache cache(merge, false);
+  cache.sync();
+  BOOST_TEST_REQUIRE(fileCount(cache) == 5U);
+
+  BOOST_TEST_REQUIRE(s0->clear(SESSION) == 0);
+  merge.sync();
+  BOOST_TEST_REQUIRE(fileCount(merge) == 3U);
+  cache.sync();
+  cache.sync();
+  BOOST_TEST(fileCount(cache) == 3U);
+  BOOST_TEST(producerCount(cache) == 1U);
+}
