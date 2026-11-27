@@ -11702,6 +11702,32 @@ struct LevelBracket
 
 
 
+/*! \brief Return 0 when the height is within the heights of the outermost levels of the bracket, 1 when it is beyond
+           the first level and 2 when it is beyond the last level. */
+
+int heightSide(const LevelBracket& b,int height)
+{
+  T::ParamValue low = std::min(b.firstValue,b.lastValue);
+  T::ParamValue high = std::max(b.firstValue,b.lastValue);
+  if (height >= low  &&  height <= high)
+    return 0;
+
+  bool lowIsFirst = (b.firstValue <= b.lastValue);
+  return ((height < low) == lowIsFirst) ? 1 : 2;
+}
+
+
+
+/*! \brief Return true when a height beyond the outermost level is at most half a level (the height difference to the
+           neighbouring level) away from it: such heights are extrapolated, heights further away are missing. */
+
+bool isWithinHalfLevel(T::ParamValue edgeValue,T::ParamValue neighbourValue,int height)
+{
+  return std::fabs(height - edgeValue) <= 0.5 * std::fabs(edgeValue - neighbourValue);
+}
+
+
+
 /*! \brief Narrow the bracket with the height of the middle content. Returns true when the levels (and their heights)
            closest to the requested height are found: the middle content itself or the two contents of a minimal bracket. */
 
@@ -12144,6 +12170,17 @@ bool ServiceImplementation::getClosestLevelsByHeight(const T::ContentInfoList& c
     if (b.firstValue > b.lastValue)
       reverse = true;
 
+    int side = heightSide(b,height);
+    if (side != 0)
+    {
+      T::ContentInfo *neighbour = (len < 2 ? nullptr : contentInfoList.getContentInfoByIndex(side == 1 ? 1 : len-2));
+      T::ParamValue neighbourValue = 0;
+      if (neighbour == nullptr  ||  mDataServerPtr->getGridValueByPoint(0,neighbour->mFileId,neighbour->mMessageIndex,coordinateType,x,y,1,0,modificationParameters,neighbourValue) != 0)
+        return false;
+
+      if (!isWithinHalfLevel(side == 1 ? b.firstValue : b.lastValue,neighbourValue,height))
+        return false;
+    }
 
     while (b.firstIndex < b.lastIndex)
     {
@@ -12271,6 +12308,19 @@ bool ServiceImplementation::getClosestLevelsByHeight(const T::ContentInfoList& c
     bool reverse = false;
     if (b.firstValue > b.lastValue)
       reverse = true;
+
+    int side = heightSide(b,height);
+    if (side != 0)
+    {
+      T::ContentInfo *neighbour = (len < 2 ? nullptr : contentInfoList.getContentInfoByIndex(side == 1 ? 1 : len-2));
+      std::shared_ptr<T::ParamValue_vec> neighbourValueVec;
+      T::ParamValue neighbourValue = 0;
+      if (neighbour == nullptr  ||  !getHeightValueVector(*neighbour,coordinateType,coordinates,coordinateHash,neighbourValueVec)  ||  !getIndexedValue(neighbourValueVec,coordinateIndex,neighbourValue))
+        return false;
+
+      if (!isWithinHalfLevel(side == 1 ? b.firstValue : b.lastValue,neighbourValue,height))
+        return false;
+    }
 
     while (b.firstIndex < b.lastIndex)
     {

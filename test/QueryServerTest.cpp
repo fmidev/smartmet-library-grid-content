@@ -675,6 +675,59 @@ BOOST_AUTO_TEST_CASE(height_level_values_of_point_lists_with_the_same_first_poin
 }
 
 
+BOOST_AUTO_TEST_CASE(height_far_outside_the_levels_is_missing)
+{
+  // A height is extrapolated at most half a level beyond the lowest or highest level: near the
+  // ground there is a value, far above the highest pressure level there is none
+  requireFixture(ECP);
+  withFmiErrors(
+      []
+      {
+        GridWorld world;
+        world.addProducer(PRESSURE_PRODUCER, "20080909T000000", {ECP});
+        world.start("", PRESSURE_PRODUCER + ";2;" + PRESSURE_PRODUCER + ";GeopHeight;1.0\n");
+
+        auto value = [&](const std::string &height)
+        {
+          T::ParamValue v = ParamValueMissing;
+          world.queryServer.getParameterValueByPointAndTime(
+              0,
+              PRESSURE_PRODUCER,
+              "Temperature:" + PRESSURE_PRODUCER + ":5901:2:" + height,
+              T::CoordinateTypeValue::LATLON_COORDINATES,
+              LON1,
+              LAT1,
+              "20080909T120000",
+              T::AreaInterpolationMethod::Linear,
+              T::TimeInterpolationMethod::Linear,
+              T::LevelInterpolationMethod::Linear,
+              v);
+          return v;
+        };
+
+        BOOST_TEST(value("M2000") != ParamValueMissing);
+        BOOST_TEST(value("M0") != ParamValueMissing);
+        BOOST_TEST(value("M100000") == ParamValueMissing);
+
+        // The same for a point list
+        std::vector<T::Coordinate> points = {T::Coordinate(LON1, LAT1), T::Coordinate(LON2, LAT2)};
+        std::vector<T::ParamValue> values;
+        world.queryServer.getParameterValuesByPointListAndTime(
+            0,
+            PRESSURE_PRODUCER,
+            "Temperature:" + PRESSURE_PRODUCER + ":5901:2:M100000",
+            T::CoordinateTypeValue::LATLON_COORDINATES,
+            points,
+            "20080909T120000",
+            T::AreaInterpolationMethod::Linear,
+            T::TimeInterpolationMethod::Linear,
+            T::LevelInterpolationMethod::Linear,
+            values);
+        for (auto v : values)
+          BOOST_TEST(v == ParamValueMissing);
+      });
+}
+
 BOOST_AUTO_TEST_CASE(height_polygon_in_grid_coordinates)
 {
   // A polygon query at a height gives the same grid points and values whether the polygon is
