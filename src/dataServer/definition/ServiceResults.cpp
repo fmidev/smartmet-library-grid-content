@@ -61,6 +61,9 @@ std::string getResultString(int resultCode)
 
       case Result::UNSUPPORTED_INTERPOLATION_METHOD:
         return std::string("Unsupported or unknown interpolation method!");
+
+      case Result::TOO_MANY_VALUES:
+        return std::string("Too many values requested (columns x rows above the configured limit)!");
     }
 
     return std::string("Unknown result code : ") + Fmi::to_string(resultCode);

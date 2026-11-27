@@ -399,5 +399,33 @@ BOOST_AUTO_TEST_CASE(local_cache_of_a_rewritten_file)
   BOOST_TEST((directoryContents(cache) == std::multiset<std::string>{"NEW!"}));
 }
 
+BOOST_AUTO_TEST_CASE(rectangle_value_vector_size_is_limited)
+{
+  // A rectangle of more values than the configured limit is refused before any allocation
+  requireFixture(CONFIG);
+  World w("", GRIB);
+  w.dataServer.setMaxRectangleValues(100);
+
+  double_vec modificationParameters;
+  T::ParamValue_vec values;
+  BOOST_TEST(w.dataServer.getGridValueVectorByRectangle(
+                 SESSION, w.fileId, 0, T::CoordinateTypeValue::GRID_COORDINATES, 10, 10, 0, 0, 1,
+                 1, 0, 0, modificationParameters, values) == 0);
+  BOOST_TEST(values.size() == 100U);
+
+  values.clear();
+  BOOST_TEST(w.dataServer.getGridValueVectorByRectangle(
+                 SESSION, w.fileId, 0, T::CoordinateTypeValue::GRID_COORDINATES, 11, 10, 0, 0, 1,
+                 1, 0, 0, modificationParameters, values) == DataServer::Result::TOO_MANY_VALUES);
+  BOOST_TEST(values.empty());
+
+  // The default limit is 10^8 values
+  World w2("", GRIB);
+  BOOST_TEST(w2.dataServer.getGridValueVectorByRectangle(
+                 SESSION, w2.fileId, 0, T::CoordinateTypeValue::GRID_COORDINATES, 100000,
+                 100000, 0, 0, 1, 1, 0, 0, modificationParameters, values) ==
+             DataServer::Result::TOO_MANY_VALUES);
+}
+
 BOOST_AUTO_TEST_SUITE_END()
 

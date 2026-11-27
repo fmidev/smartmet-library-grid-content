@@ -105,6 +105,7 @@ class ServiceImplementation : public ServiceInterface
      virtual void   setFileCache(bool enabled,const char *directory);
      virtual void   cacheFiles(std::map<T::FileId,std::string>& filenames);
      virtual void   setCleanup(time_t age,time_t checkInterval);
+     virtual void   setMaxRectangleValues(std::size_t maxValues);
      void   setDem(std::shared_ptr<Fmi::DEM> dem) override;
      void   setLandCover(std::shared_ptr<Fmi::LandCover> landCover) override;
      void   getStateAttributes(std::shared_ptr<T::AttributeNode> parent) override;
@@ -279,6 +280,7 @@ class ServiceImplementation : public ServiceInterface
 
 
      ContentServer::ServiceInterface*   mContentServer;            //!< Non-owning pointer to the ContentServer used for metadata queries.
+     std::size_t                        mMaxRectangleValues;       //!< Maximum number of values (columns x rows) of a rectangle request.
      time_t                             mFileCleanup_age;          //!< Minimum age (seconds) before an unused open file is closed.
      time_t                             mFileCleanup_checkInterval; //!< How often (seconds) to check for files to close.
      time_t                             mFileCleanup_time;         //!< Timestamp of the next scheduled cleanup pass.

@@ -30,7 +30,8 @@ enum Result
   INVALID_GEOMETRY_ID                 = -2023, //!< The geometry identifier is invalid.
   GEOMETRY_NOT_FOUND                  = -2024, //!< The geometry was not found in the registry.
   INVALID_DIMENSIONS                  = -2025, //!< Grid dimensions are zero or otherwise invalid.
-  UNSUPPORTED_INTERPOLATION_METHOD    = -2030  //!< The requested interpolation method is not supported.
+  UNSUPPORTED_INTERPOLATION_METHOD    = -2030, //!< The requested interpolation method is not supported.
+  TOO_MANY_VALUES                     = -2040  //!< The request asks for more values than the configured limit.
 };
 
 

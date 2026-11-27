@@ -208,6 +208,7 @@ ServiceImplementation::ServiceImplementation()
     mCacheProcessingActive = false;
     mContentServerStartTime = 0;
     mFileCleanup_age = 300;
+    mMaxRectangleValues = 100000000;
     mFileCleanup_checkInterval = 60;
     mFileCleanup_time = 0;
     mDeletedFileCleanup_time = 0;
@@ -412,6 +413,26 @@ bool ServiceImplementation::isSessionValid(T::SessionId /*sessionId*/)
   try
   {
     return !mShutdownRequested;
+  }
+  catch (...)
+  {
+    throw Fmi::Exception(BCP,"Operation failed!",nullptr);
+  }
+}
+
+
+
+
+
+/*! \brief Data Server: Set the maximum number of values (columns x rows) of a rectangle request
+           (default 10^8). Larger requests return TOO_MANY_VALUES. */
+
+void ServiceImplementation::setMaxRectangleValues(std::size_t maxValues)
+{
+  FUNCTION_TRACE
+  try
+  {
+    mMaxRectangleValues = maxValues;
   }
   catch (...)
   {
@@ -2480,6 +2501,9 @@ int ServiceImplementation::_getGridValueVectorByRectangle(T::SessionId sessionId
     {
       if (!isSessionValid(sessionId))
         return Result::INVALID_SESSION;
+
+      if (static_cast<std::size_t>(columns) * rows > mMaxRectangleValues)
+        return Result::TOO_MANY_VALUES;
 
       GRID::GridFile_sptr gridFile = getGridFile(fileId);
       if (gridFile == nullptr)
