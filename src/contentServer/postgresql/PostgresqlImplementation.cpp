@@ -1133,7 +1133,7 @@ int PostgresqlImplementation::_getProducerParameterList(T::SessionId sessionId,T
       {
         tmpList.insert(seed);
 
-        std::string tmp = fmt::format("{};{};{};{};{};;{};{:05d};{};{}",
+        std::string tmp = fmt::format("{};{};{};{};{};1;{};{:06d};{};{}",
               producerInfo->mName,
               sourceParamKey,
               static_cast<int>(targetParameterKeyType),

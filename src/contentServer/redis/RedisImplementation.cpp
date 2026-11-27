@@ -1834,13 +1834,13 @@ int RedisImplementation::_getProducerParameterList(T::SessionId sessionId,T::Par
             tmpList.insert(seed);
 
             char levelBuf[10];
-            snprintf(levelBuf,sizeof(levelBuf),"%05d",contentInfo->mParameterLevel);
+            snprintf(levelBuf,sizeof(levelBuf),"%06d",contentInfo->mParameterLevel);
             std::string tmp =
                   producerInfo->mName + ";" +
                   sourceParamKey + ";" +
                   std::to_string(targetParameterKeyType) + ";" +
                   targetParamKey + ";" +
-                  std::to_string(contentInfo->mGeometryId) + ";;" +
+                  std::to_string(contentInfo->mGeometryId) + ";1;" +
                   std::to_string(paramLevelId) + ";" +
                   levelBuf + ";" +
                   std::to_string(contentInfo->mForecastType) + ";" +
@@ -1923,13 +1923,13 @@ int RedisImplementation::_getProducerParameterListByProducerId(T::SessionId sess
             tmpList.insert(seed);
 
             char levelBuf[10];
-            snprintf(levelBuf,sizeof(levelBuf),"%05d",contentInfo->mParameterLevel);
+            snprintf(levelBuf,sizeof(levelBuf),"%06d",contentInfo->mParameterLevel);
             std::string tmp =
                   producerInfo.mName + ";" +
                   sourceParamKey + ";" +
                   std::to_string(targetParameterKeyType) + ";" +
                   targetParamKey + ";" +
-                  std::to_string(contentInfo->mGeometryId) + ";;" +
+                  std::to_string(contentInfo->mGeometryId) + ";1;" +
                   std::to_string(paramLevelId) + ";" +
                   levelBuf + ";" +
                   std::to_string(contentInfo->mForecastType) + ";" +

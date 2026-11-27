@@ -825,3 +825,46 @@ BOOST_DATA_TEST_CASE(updated_file_record_reaches_the_cache_and_the_merge, bdata:
   BOOST_TEST(c.mSize == 4242U);
   BOOST_TEST(contentCount(cache) == 6U);
 }
+
+BOOST_AUTO_TEST_CASE(producer_parameter_lines_have_one_format)
+{
+  // The memory storage, the cache and the merge write the producer parameter lines (from which
+  // the parameter mapping files are generated) in the same format: "geometry;1;levelId" and the
+  // level with six digits
+  Storage storage;
+  T::ProducerInfo p = makeProducer("P");
+  storage.addProducerInfo(SESSION, p);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  storage.addGenerationInfo(SESSION, g);
+  addFiles(storage, p.mProducerId, g.mGenerationId, "p", 1, {{153, "T-K"}});
+
+  Cache cache(storage, false);
+  cache.sync();
+  auto source = std::make_shared<Storage>();
+  source->addProducerInfo(SESSION, p);
+  source->addGenerationInfo(SESSION, g);
+  addFiles(*source, p.mProducerId, g.mGenerationId, "p", 1, {{153, "T-K"}});
+  Merge merge({source});
+  merge.sync();
+
+  const auto key = T::ParamKeyTypeValue::FMI_NAME;
+  std::set<std::string> expected;
+  {
+    std::set<std::string> lines;
+    BOOST_TEST_REQUIRE(storage.getProducerParameterList(SESSION, key, key, lines) == 0);
+    BOOST_TEST_REQUIRE(lines.size() == 1U);
+    const std::string &line = *lines.begin();
+    BOOST_TEST(line.find(";1008;1;") != std::string::npos, line);
+    expected = lines;
+  }
+  for (CS::ServiceInterface *cs : std::vector<CS::ServiceInterface *>{&storage, &cache, &merge})
+  {
+    std::set<std::string> all;
+    std::set<std::string> byId;
+    BOOST_TEST_REQUIRE(cs->getProducerParameterList(SESSION, key, key, all) == 0);
+    BOOST_TEST_REQUIRE(
+        cs->getProducerParameterListByProducerId(SESSION, p.mProducerId, key, key, byId) == 0);
+    BOOST_TEST(all == expected);
+    BOOST_TEST(byId == expected);
+  }
+}

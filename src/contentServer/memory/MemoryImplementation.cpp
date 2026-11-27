@@ -1092,13 +1092,13 @@ int MemoryImplementation::_getProducerParameterList(T::SessionId sessionId,T::Pa
           if (it != producers.end())
           {
             char levelBuf[10];
-            snprintf(levelBuf,sizeof(levelBuf),"%05d",contentInfo->mParameterLevel);
+            snprintf(levelBuf,sizeof(levelBuf),"%06d",contentInfo->mParameterLevel);
             std::string tmp =
                   it->second->mName + ";" +
                   sourceParamKey + ";" +
                   std::to_string(targetParameterKeyType) + ";" +
                   targetParamKey + ";" +
-                  std::to_string(contentInfo->mGeometryId) + ";;" +
+                  std::to_string(contentInfo->mGeometryId) + ";1;" +
                   std::to_string(paramLevelId) + ";" +
                   levelBuf + ";" +
                   std::to_string(contentInfo->mForecastType) + ";" +
@@ -1176,13 +1176,13 @@ int MemoryImplementation::_getProducerParameterListByProducerId(T::SessionId ses
             tmpList.insert(seed);
 
             char levelBuf[10];
-            snprintf(levelBuf,sizeof(levelBuf),"%05d",contentInfo->mParameterLevel);
+            snprintf(levelBuf,sizeof(levelBuf),"%06d",contentInfo->mParameterLevel);
             std::string tmp =
                   producerInfo->mName + ";" +
                   sourceParamKey + ";" +
                   std::to_string(targetParameterKeyType) + ";" +
                   targetParamKey + ";" +
-                  std::to_string(contentInfo->mGeometryId) + ";;" +
+                  std::to_string(contentInfo->mGeometryId) + ";1;" +
                   std::to_string(paramLevelId) + ";" +
                   levelBuf + ";" +
                   std::to_string(contentInfo->mForecastType) + ";" +

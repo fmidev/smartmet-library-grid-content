@@ -72,18 +72,18 @@ void reportMissingGeneration(const char *eventName,T::GenerationId generationId,
 
 
 
-/*! \brief Return the producer parameter line "producer;sourceKey;targetKeyType;targetKey;geometry;;levelId;level;forecastType;forecastNumber;preload". */
+/*! \brief Return the producer parameter line "producer;sourceKey;targetKeyType;targetKey;geometry;1;levelId;level;forecastType;forecastNumber;preload". */
 
 std::string getProducerParameterLine(const std::string& producerName,const std::string& sourceParamKey,T::ParamKeyType targetParameterKeyType,const std::string& targetParamKey,const T::ContentInfo& contentInfo)
 {
   T::ParamLevelId paramLevelId = contentInfo.mFmiParameterLevelId;
   char levelBuf[10];
-  snprintf(levelBuf,sizeof(levelBuf),"%05d",contentInfo.mParameterLevel);
+  snprintf(levelBuf,sizeof(levelBuf),"%06d",contentInfo.mParameterLevel);
   return producerName + ";" +
          sourceParamKey + ";" +
          std::to_string(targetParameterKeyType) + ";" +
          targetParamKey + ";" +
-         std::to_string(contentInfo.mGeometryId) + ";;" +
+         std::to_string(contentInfo.mGeometryId) + ";1;" +
          std::to_string(paramLevelId) + ";" +
          levelBuf + ";" +
          std::to_string(contentInfo.mForecastType) + ";" +
