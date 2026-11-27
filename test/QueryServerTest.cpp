@@ -515,6 +515,67 @@ BOOST_AUTO_TEST_CASE(concatenated_producer_continues_on_the_query_time_steps)
       });
 }
 
+BOOST_AUTO_TEST_CASE(grid_time_steps_use_the_producers_of_point_time_steps)
+{
+  // A query of several time steps returning grids uses the same producers for its time steps
+  // as the same query for a point: the producer of the first time step is kept (a producer
+  // list "nowcast,forecast"), and a concatenated producer continues (nowcast;forecast).
+  // The nowcast has 05-07 UTC, the forecast hourly times from 05 UTC.
+  requireFixture(PAL);
+  requireFixture("ensemble/deterministic.grib");
+  withFmiErrors(
+      []
+      {
+        for (bool concatenated : {false, true})
+        {
+          GridWorld world;
+          world.addProducer("nowcast", "20080805T050000", {"ensemble/deterministic.grib"});
+          world.addProducer(PRODUCER, "20080805T050000", {PAL});
+          if (concatenated)
+            world.start("nowcast:5900;" + PRODUCER + ":5900\n" + PRODUCER + ":5900\n");
+          else
+            world.start("nowcast:5900\n" + PRODUCER + ":5900\n");
+
+          std::map<bool, std::map<std::string, T::ProducerId>> producers;
+          for (bool grid : {false, true})
+          {
+            T::AttributeList attributes;
+            attributes.addAttribute("timelist", "20080805T060000,20080805T080000");
+            attributes.addAttribute("producer", concatenated ? std::string("nowcast") : "nowcast," + PRODUCER);
+            attributes.addAttribute("param", "Temperature");
+
+            QueryServer::Query q;
+            QueryServer::QueryConfigurator configurator;
+            configurator.configure(q, attributes);
+            BOOST_TEST_REQUIRE(q.mQueryParameterList.size() == 1U);
+            if (grid)
+            {
+              q.mQueryParameterList[0].mType = QueryServer::QueryParameter::Type::Vector;
+              q.mQueryParameterList[0].mLocationType = QueryServer::QueryParameter::LocationType::Geometry;
+              q.mAttributeList.addAttribute("grid.geometryId", "5900");
+            }
+            else
+            {
+              q.mCoordinateType = T::CoordinateTypeValue::LATLON_COORDINATES;
+              T::Coordinate_vec point;
+              point.emplace_back(LON1, LAT1);
+              q.mAreaCoordinates.push_back(point);
+            }
+            BOOST_TEST_REQUIRE(world.queryServer.executeQuery(0, q) == 0);
+
+            for (const auto &values : q.mQueryParameterList[0].mValueList)
+              if ((values->mFlags & QueryServer::ParameterValues::Flags::DataAvailable) != 0)
+                producers[grid][utcTimeFromTimeT(values->mForecastTimeUTC)] = values->mProducerId;
+          }
+          BOOST_TEST_CONTEXT("concatenated " << concatenated)
+          {
+            BOOST_TEST(producers[true] == producers[false]);
+            BOOST_TEST(producers[false].count("20080805T060000") == 1U);
+          }
+        }
+      });
+}
+
 BOOST_FIXTURE_TEST_CASE(cyclic_producer_concatenation_ends, Fixture)
 {
   // Producers concatenated to each other (a configuration error) must not make a query without

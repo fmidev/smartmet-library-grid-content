@@ -5741,7 +5741,10 @@ void ServiceImplementation::fetchTimeStepValues(Query& query,QueryParameter& qPa
 
     //printf("SEARCH END %s %u %u %d\n",producerStr.c_str(),producerId,valueList->mValueList.getLength(),(int)concat);
 
-    if (valueList.mValueList.getLength() > 0  || ((qParam.mFlags & QueryParameter::Flags::NoReturnValues) != 0  &&  (valueList.mFlags & ParameterValues::Flags::DataAvailable) != 0))
+    // The producer and the run of the first time step with values are kept for the next time
+    // steps. Grid, vector and contour results have no point values, only the data flag.
+
+    if (valueList.mValueList.getLength() > 0  || ((valueList.mFlags & ParameterValues::Flags::DataAvailable) != 0  &&  ((qParam.mFlags & QueryParameter::Flags::NoReturnValues) != 0  ||  !valueList.mValueData.empty()  ||  !valueList.mValueVector.empty())))
       updateTimeStepFetchState(query,qParam,state,req,concat,gflags,valueList);
   }
   catch (...)
