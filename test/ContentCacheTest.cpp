@@ -66,6 +66,9 @@ class Storage : public CS::MemoryImplementation
     mMaxEventId = 0;
   }
 
+  // As if the events had been dropped from the retained window: the next event ids continue
+  void loseEvents() { mEventInfoList.clear(); }
+
   // Called once when the producer list is read the next time, i.e. in the middle of a (re)load of
   // the cache, after the cache has taken the last event id
   std::function<void()> whenProducersAreRead;
@@ -96,7 +99,7 @@ class Storage : public CS::MemoryImplementation
 class Cache : public CS::CacheImplementation
 {
  public:
-  explicit Cache(Storage &storage, bool swap)
+  explicit Cache(CS::ServiceInterface &storage, bool swap)
   {
     // (the default is true)
     setContentSwap(swap, 0, 0);
@@ -868,3 +871,51 @@ BOOST_AUTO_TEST_CASE(producer_parameter_lines_have_one_format)
     BOOST_TEST(byId == expected);
   }
 }
+
+BOOST_DATA_TEST_CASE(cache_reloads_after_an_event_id_gap, bdata::make(MODES), swap)
+{
+  // Events lost from the window the storage retains leave a gap in the event ids: the cache
+  // must reload everything instead of continuing from the next retained event
+  Storage storage;
+  T::ProducerInfo p = makeProducer("P");
+  storage.addProducerInfo(SESSION, p);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  storage.addGenerationInfo(SESSION, g);
+  addFiles(storage, p.mProducerId, g.mGenerationId, "a", 2, PARAMS);
+
+  Cache cache(storage, swap);
+  cache.sync();
+  requireSame(storage, cache);
+
+  addFiles(storage, p.mProducerId, g.mGenerationId, "b", 2, PARAMS);
+  storage.loseEvents();
+  addFiles(storage, p.mProducerId, g.mGenerationId, "c", 2, PARAMS);
+  cache.sync();
+  cache.sync();
+  requireSame(storage, cache);
+  BOOST_TEST(fileCount(cache) == 6U);
+}
+
+BOOST_AUTO_TEST_CASE(merge_reloads_after_an_event_id_gap)
+{
+  auto s0 = std::make_shared<Storage>();
+  T::ProducerInfo p = makeProducer("P");
+  BOOST_TEST_REQUIRE(s0->addProducerInfo(SESSION, p) == 0);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  BOOST_TEST_REQUIRE(s0->addGenerationInfo(SESSION, g) == 0);
+
+  Merge merge({s0});
+  merge.sync();
+  addFiles(*s0, p.mProducerId, g.mGenerationId, "a", 2, PARAMS);
+  merge.sync();
+  BOOST_TEST_REQUIRE(fileCount(merge) == 2U);
+
+  addFiles(*s0, p.mProducerId, g.mGenerationId, "b", 2, PARAMS);
+  s0->loseEvents();
+  addFiles(*s0, p.mProducerId, g.mGenerationId, "c", 2, PARAMS);
+  merge.sync();
+  merge.sync();
+  BOOST_TEST(fileCount(merge) == 6U);
+  BOOST_TEST(contentCount(merge) == 18U);
+}
+

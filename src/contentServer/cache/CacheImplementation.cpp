@@ -8390,6 +8390,20 @@ bool CacheImplementation::processNextEvents(uint& len,uint& ecnt)
 
     len = eventInfoList.getLength();
 
+    // A gap in the event ids means that events were lost from the window the content storage
+    // retains: their changes cannot be applied anymore, so everything is reloaded.
+
+    T::EventInfo *firstEvent = eventInfoList.getFirstEvent();
+    if (firstEvent != nullptr  &&  firstEvent->mEventId > mLastProcessedEventId+1)
+    {
+      PRINT_EVENT_LINE(mDebugLog,"CacheImplementation::processEvents();Event id gap detected, reload required");
+      mEventInfoList.clear();
+      reloadData();
+      mContentUpdateRequired = true;
+      len = 0;
+      return true;
+    }
+
     return processEventInfoList(eventInfoList,ecnt);
   }
   catch (...)

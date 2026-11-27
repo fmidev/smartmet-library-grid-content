@@ -6869,6 +6869,19 @@ bool MergeImplementation::processSourceEvents(uint s,bool eventThread,uint& tlen
       return false;
     }
 
+    // A gap in the event ids means that events were lost from the window the content storage
+    // retains: their changes cannot be applied anymore, so everything is reloaded.
+
+    T::EventInfo *firstEvent = eventInfoList.getFirstEvent();
+    if (firstEvent != nullptr  &&  firstEvent->mEventId > mContentSources[s].mLastProcessedEventId+1)
+    {
+      PRINT_EVENT_LINE(mDebugLog,"MergeImplementation::processEvents(%u);Event id gap detected, reload required",s);
+      mEventInfoList.clear();
+      reloadData();
+      mContentUpdateRequired  = true;
+      return false;
+    }
+
     uint len = eventInfoList.getLength();
     tlen += len;
 
