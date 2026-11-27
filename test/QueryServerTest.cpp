@@ -29,6 +29,9 @@
 #include "queryServer/definition/Query.h"
 #include "queryServer/definition/QueryConfigurator.h"
 #include "queryServer/definition/QueryParameter.h"
+#include <filesystem>
+#include <fstream>
+#include <thread>
 #include "TestCommon.h"
 #include "../src/queryServer/definition/ParameterValues.h"
 #include "../src/queryServer/implementation/ServiceImplementation.h"
@@ -1040,6 +1043,52 @@ BOOST_AUTO_TEST_CASE(analysis_time_between_two_runs_selects_the_newer_run)
             BOOST_TEST(series["20080805T070000"] == 14.0);
           }
         }
+      });
+}
+
+BOOST_AUTO_TEST_CASE(unit_conversion_aliases_follow_a_reloaded_mapping_file)
+{
+  // The unit conversion aliases (MyTemp-C from MyTemp-K) of an alias mapping file are rebuilt
+  // when the file is reloaded. The query server checks the files every 30 seconds.
+  withFmiErrors(
+      []
+      {
+        GridWorld world;
+        world.addProducer(PRODUCER, "20080805T050000", {PAL});
+        world.start("", "", "# no mappings yet\n", "K;C;SUM{$,-273.15};SUM{$,273.15}\n");
+
+        const std::string kelvin = "MyTemp-K:" + PRODUCER;
+        const std::string celsius = "MyTemp-C:" + PRODUCER;
+        const std::string time = "20080805T060000";
+        BOOST_TEST_REQUIRE(pointValue(world, kelvin, time) == ParamValueMissing);
+
+        // The geometry and the level of the temperature of the data
+        GRID::GridFile file;
+        file.read(PAL);
+        GRID::Message *temperature = nullptr;
+        for (uint i = 0; i < file.getNumberOfMessages() && temperature == nullptr; i++)
+          if (std::string(file.getMessageByIndex(i)->getFmiParameterName()) == "Temperature")
+            temperature = file.getMessageByIndex(i);
+        BOOST_TEST_REQUIRE(temperature != nullptr);
+
+        {
+          std::ofstream out(world.aliasMappingFileName(), std::ios::trunc);
+          out << PRODUCER << ";MyTemp-K;2;Temperature;" << temperature->getGridGeometryId() << ";1;"
+              << temperature->getFmiParameterLevelId() << ";" << temperature->getGridParameterLevel()
+              << ";1;1;1;0;E;;;1;\n";
+        }
+        // A file is reloaded once it is older than 10 seconds
+        std::filesystem::last_write_time(world.aliasMappingFileName(),
+                                         std::filesystem::file_time_type::clock::now() - std::chrono::minutes(1));
+
+        double k = ParamValueMissing;
+        for (int i = 0; i < 90 && k == ParamValueMissing; i++)
+        {
+          std::this_thread::sleep_for(std::chrono::milliseconds(500));
+          k = pointValue(world, kelvin, time);
+        }
+        BOOST_TEST_REQUIRE(k != ParamValueMissing, "the mapping file was not reloaded");
+        BOOST_TEST(close(pointValue(world, celsius, time), k - 273.15));
       });
 }
 

@@ -102,7 +102,12 @@ class GridWorld
   // shipped with the test configuration were made for an older parameter identification).
   // The producer search file and the height conversion file are the ones of the test
   // configuration unless given
-  void start(const std::string &producers = "", const std::string &heightConversions = "")
+  // An alias mapping file (unit conversion aliases are generated from it with the unit
+  // conversions) can be given too.
+  void start(const std::string &producers = "",
+             const std::string &heightConversions = "",
+             const std::string &aliasMappings = "",
+             const std::string &unitConversions = "")
   {
     if (!producers.empty())
       producerFile = std::make_unique<TempFile>(producers, "gridproducers");
@@ -118,6 +123,14 @@ class GridWorld
                                engineFile("mapping_fmi_test.csv"),
                                engineFile("mapping_newbase_test.csv")};
     string_vec mappingAliasFiles;
+    if (!aliasMappings.empty())
+    {
+      aliasMappingFile = std::make_unique<TempFile>(aliasMappings, "gridaliasmapping");
+      mappingFiles.push_back(aliasMappingFile->name());
+      mappingAliasFiles.push_back(aliasMappingFile->name());
+    }
+    if (!unitConversions.empty())
+      unitConversionFile = std::make_unique<TempFile>(unitConversions, "gridunits");
     string_vec aliasFiles = {engineFile("alias_demo.cfg"), engineFile("alias_newbase_extension.cfg")};
     string_vec producerAliasFiles = {engineFile("producerAlias_test.cfg")};
     string_vec luaFiles = {engineFile("function_basic.lua"),
@@ -131,7 +144,7 @@ class GridWorld
                      CONFIG,
                      heightConversionFile ? heightConversionFile->name() : engineFile("height_conversions.csv"),
                      mappingFiles,
-                     "",
+                     unitConversionFile ? unitConversionFile->name() : "",
                      mappingAliasFiles,
                      aliasFiles,
                      producerFile ? producerFile->name() : engineFile("producers_test.csv"),
@@ -239,6 +252,8 @@ class GridWorld
     GridDefInit() { Identification::gridDef.init(CONFIG); }
   } gridDefInit;
 
+  const std::string &aliasMappingFileName() const { return aliasMappingFile->name(); }
+
   TestContentServer contentServer;
   DataServer::ServiceImplementation dataServer;
   QueryServer::ServiceImplementation queryServer;
@@ -249,6 +264,8 @@ class GridWorld
   std::unique_ptr<TempFile> mappingFile;
   std::unique_ptr<TempFile> producerFile;
   std::unique_ptr<TempFile> heightConversionFile;
+  std::unique_ptr<TempFile> aliasMappingFile;
+  std::unique_ptr<TempFile> unitConversionFile;
 };
 
 }  // namespace GridTest

@@ -2437,8 +2437,9 @@ void ServiceImplementation::init(
       mParameterMappings.emplace_back(mapping);
     }
 
-    for (auto& mParameterMapping : mParameterMappings)
+    for (std::size_t m = 0; m < mParameterMappings.size(); m++)
     {
+      auto& mParameterMapping = mParameterMappings[m];
       mParameterMapping.init();
 
       for (const auto& parameterMappingAliasFile : parameterMappingAliasFiles)
@@ -2450,6 +2451,7 @@ void ServiceImplementation::init(
 
           ParameterMappingFile mapping;
           mapping.setParameterMappings(aliasMappings);
+          mParameterAliasMappingSources[m] = mParameterAliasMappings.size();
           mParameterAliasMappings.emplace_back(mapping);
         }
       }
@@ -12604,10 +12606,21 @@ void ServiceImplementation::checkParameterMappingUpdates()
       return;
 
     mParameterMapping_checkTime = time(nullptr);
-    for (auto& mParameterMapping : mParameterMappings)
+    for (std::size_t m = 0; m < mParameterMappings.size(); m++)
     {
+      auto& mParameterMapping = mParameterMappings[m];
       if (!mShutdownRequested  &&  mParameterMapping.checkUpdates())
       {
+        // The unit conversion aliases generated from the reloaded file are rebuilt too
+
+        auto it = mParameterAliasMappingSources.find(m);
+        if (it != mParameterAliasMappingSources.end())
+        {
+          ParameterMapping_vec aliasMappings;
+          mParameterMapping.getAliasMappings(aliasMappings,mUnitConversions);
+          mParameterAliasMappings[it->second].setParameterMappings(aliasMappings);
+        }
+
         mParameterMappingCache_generation++;
       }
     }

@@ -1017,6 +1017,7 @@ class ServiceImplementation : public ServiceInterface
 
      ParamMappingFile_vec       mParameterMappings;
      ParamMappingFile_vec       mParameterAliasMappings;
+     std::map<std::size_t,std::size_t> mParameterAliasMappingSources;  //!< Index in mParameterMappings -> index in mParameterAliasMappings (rebuilt on reload).
      std::string                mUnitConversionFile;
      UnitConversion_vec         mUnitConversions;
      time_t                     mParameterMapping_checkTime;
