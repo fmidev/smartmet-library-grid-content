@@ -254,7 +254,7 @@ void FileInfo::setCsv(const char *csv)
     uint c = 0;
     field[0] = tmp.data();
     char *p = tmp.data();
-    while (*p != '\0'  &&  c < 100)
+    while (*p != '\0'  &&  c < 99)
     {
       if (*p == ';'  ||  *p == '\n')
       {
