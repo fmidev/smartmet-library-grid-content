@@ -41,6 +41,7 @@
 #include <macgyver/DateTime.h>
 #include <macgyver/LocalDateTime.h>
 #include <ogr_spatialref.h>
+#include <cpl_error.h>
 #include <trax/SmoothOptions.h>
 #include <cmath>
 #include <algorithm>
@@ -965,7 +966,7 @@ void getProjectionParameters(const char *crsStr,ProjectionParameters& pp)
   OGRSpatialReference sr;
 
   if (sr.SetFromUserInput(crsStr) != OGRERR_NONE)
-    throw Fmi::Exception(BCP, "Invalid crs '" + std::string(crsStr) + "'!");
+    throw Fmi::Exception(BCP, "Invalid crs '" + std::string(crsStr) + "'!").addParameter("GDAL error",CPLGetLastErrorMsg());
 
   // sr.dumpReadable();
 
