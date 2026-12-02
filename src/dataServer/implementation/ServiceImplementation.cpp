@@ -428,6 +428,18 @@ bool ServiceImplementation::isSessionValid(T::SessionId /*sessionId*/)
 
 
 
+/*! \brief Data Server: Set how long (seconds) missing event ids are waited for before a full update (see
+           checkEventGap). */
+
+void ServiceImplementation::setEventGapWaitTime(uint waitTimeInSec)
+{
+  mEventGapWaitTime = waitTimeInSec;
+}
+
+
+
+
+
 /*! \brief Data Server: Set the maximum number of values (columns x rows) of a rectangle request
            (default 10^8). Larger requests return TOO_MANY_VALUES. */
 
@@ -6102,6 +6114,8 @@ void ServiceImplementation::fullUpdate()
         mContentServerStartTime = eventInfo.mServerTime;
     }
 
+    mEventGap = ContentServer::EventGapState();
+
     // Removing all file mappings
     mGridFileManager.clear();
 
@@ -6933,8 +6947,10 @@ void ServiceImplementation::processNewEvents()
     uint len = 10000;
     while (len > 0)
     {
+      // The last processed event is fetched too: it shows whether the content server still
+      // retains the events after it (see checkEventGap)
       T::EventInfoList eventInfoList;
-      int result = mContentServer->getEventInfoList(mServerSessionId,mServerId,mLastProcessedEventId+1,10000,eventInfoList);
+      int result = mContentServer->getEventInfoList(mServerSessionId,mServerId,std::max(mLastProcessedEventId,static_cast<T::EventId>(1)),10000,eventInfoList);
       if (result != 0)
       {
         PRINT_DATA(mDebugLog,"%s:%d: Cannot get the event info list from the content server!\n",__FILE__,__LINE__);
@@ -6953,6 +6969,19 @@ void ServiceImplementation::processNewEvents()
       if (mContentServerStartTime > 0  &&  checkInfo.mServerTime > mContentServerStartTime)
         return;
 
+      // The events are applied in the order of their ids, also when they become visible in
+      // another order (Redis with several writers, PostgreSQL transactions): a delete of a
+      // faulty run must never be skipped or overtaken by the add of the corrected one. Only the
+      // events before a missing one are applied, and the missing ones are waited for; if they
+      // do not appear in time, or can no longer appear, everything is read again.
+      if (ContentServer::checkEventGap(eventInfoList,mLastProcessedEventId,mEventGap,mEventGapWaitTime,time(nullptr)) == ContentServer::EventGapAction::Reload)
+      {
+        PRINT_DATA(mDebugLog,"#### Events %lu.. missing, full update required #######\n",mEventGap.mMissingEventId);
+        fullUpdate();
+        return;
+      }
+
+      // Zero after a gap: the missing events are waited for
       len = eventInfoList.getLength();
 
       T::EventInfo *it = eventInfoList.getFirstEvent();

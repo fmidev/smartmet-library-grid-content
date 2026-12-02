@@ -19,6 +19,7 @@
 #include <chrono>
 #include <functional>
 #include <optional>
+#include <thread>
 #include <ctime>
 #include <string>
 #include "TestCommon.h"
@@ -1153,3 +1154,82 @@ BOOST_AUTO_TEST_CASE(switch_during_an_event_fetch_applies_no_events_of_the_new_r
   dataServer.shutdown();
 }
 
+BOOST_AUTO_TEST_CASE(data_server_on_a_redis_applies_a_late_delete_first)
+{
+  // A data server reading a Redis directly (no content cache): the delete of a faulty run
+  // becomes visible only after the corrected run with the same file names was added (two
+  // writers). The add must wait for the delete, and the delete must not be skipped.
+  requireFixture(CONFIG);
+  struct GridDefInit
+  {
+    GridDefInit() { Identification::gridDef.init(CONFIG); }
+  } gridDefInit;
+  RedisLikeStorage redis;
+  addData(redis, "a", 2);
+  CountingDataServer dataServer;
+  dataServer.init(0, 1, "test", "", "", &redis);
+  dataServer.fullUpdate();
+  dataServer.processEvents();
+
+  T::ProducerInfo p;
+  BOOST_TEST_REQUIRE(redis.getProducerInfoByName(SESSION, "P", p) == 0);
+  T::GenerationInfo faulty = makeGeneration(p.mProducerId, "P:2", BASE_TIME + 3600);
+  BOOST_TEST_REQUIRE(redis.addGenerationInfo(SESSION, faulty) == 0);
+  auto faultyFiles = addFiles(redis, p.mProducerId, faulty.mGenerationId, "run", 2, PARAMS);
+  dataServer.processEvents();
+  const auto before = dataServer.files();
+  BOOST_TEST_REQUIRE(before == filesOf(redis));
+  dataServer.fullUpdates = 0;
+
+  const T::EventId deleteEvent = redis.lastEventId() + 1;
+  redis.hiddenEvents.insert(deleteEvent);
+  BOOST_TEST_REQUIRE(redis.deleteGenerationInfoById(SESSION, faulty.mGenerationId) == 0);
+  T::GenerationInfo corrected = makeGeneration(p.mProducerId, "P:2", BASE_TIME + 3600);
+  BOOST_TEST_REQUIRE(redis.addGenerationInfo(SESSION, corrected) == 0);
+  auto correctedFiles = addFiles(redis, p.mProducerId, corrected.mGenerationId, "run", 2, PARAMS);
+  dataServer.processEvents();
+  dataServer.processEvents();
+
+  // Nothing after the delete is applied before it
+  BOOST_TEST(dataServer.files() == before);
+
+  redis.hiddenEvents.clear();
+  dataServer.processEvents();
+  const auto after = dataServer.files();
+  BOOST_TEST(after == filesOf(redis));
+  for (auto id : faultyFiles)
+    BOOST_TEST(after.count(id) == 0U, "file " << id << " of the faulty run is kept");
+  for (auto id : correctedFiles)
+    BOOST_TEST(after.count(id) == 1U);
+  BOOST_TEST(dataServer.fullUpdates == 0);
+  dataServer.shutdown();
+}
+
+BOOST_AUTO_TEST_CASE(data_server_on_a_redis_reloads_after_a_lost_event)
+{
+  // An event that never appears (a failed write) is waited for, and then everything is read
+  // again
+  requireFixture(CONFIG);
+  struct GridDefInit
+  {
+    GridDefInit() { Identification::gridDef.init(CONFIG); }
+  } gridDefInit;
+  RedisLikeStorage redis;
+  addData(redis, "a", 2);
+  CountingDataServer dataServer;
+  dataServer.init(0, 1, "test", "", "", &redis);
+  dataServer.setEventGapWaitTime(1);
+  dataServer.fullUpdate();
+  dataServer.processEvents();
+  dataServer.fullUpdates = 0;
+
+  redis.hiddenEvents.insert(redis.lastEventId() + 1);
+  addData(redis, "b", 2);
+  dataServer.processEvents();
+  BOOST_TEST(dataServer.fullUpdates == 0);
+  std::this_thread::sleep_for(std::chrono::milliseconds(2100));
+  dataServer.processEvents();
+  BOOST_TEST(dataServer.fullUpdates == 1);
+  BOOST_TEST(dataServer.files() == filesOf(redis));
+  dataServer.shutdown();
+}

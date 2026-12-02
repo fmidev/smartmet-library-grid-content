@@ -13,6 +13,7 @@
 #include <vector>
 #include "GridFileManager.h"
 #include "../definition/ServiceInterface.h"
+#include "../../contentServer/definition/EventGap.h"
 
 namespace Fmi
 {
@@ -106,6 +107,7 @@ class ServiceImplementation : public ServiceInterface
      virtual void   setFileCache(bool enabled,const char *directory);
      virtual void   cacheFiles(std::map<T::FileId,std::string>& filenames);
      virtual void   setCleanup(time_t age,time_t checkInterval);
+     virtual void   setEventGapWaitTime(uint waitTimeInSec);
      virtual void   setMaxRectangleValues(std::size_t maxValues);
      void   setDem(std::shared_ptr<Fmi::DEM> dem) override;
      void   setLandCover(std::shared_ptr<Fmi::LandCover> landCover) override;
@@ -270,6 +272,8 @@ class ServiceImplementation : public ServiceInterface
      pthread_t            mEventProcessingThread;        //!< Thread handle for the event-processing background thread.
      pthread_t            mCacheProcessingThread;        //!< Thread handle for the cache-processing background thread.
      time_t               mContentServerStartTime;       //!< Startup timestamp of the ContentServer, used for event replay detection.
+     ContentServer::EventGapState mEventGap;          //!< The event ids missing from the content server, see checkEventGap.
+     uint                 mEventGapWaitTime = 30;       //!< Seconds missing event ids are waited for before a full update.
      GridFileManager      mGridFileManager;              //!< Registry of open memory-mapped grid files.
      std::vector<uint>    mFileAdditionList;             //!< Pending file-addition queue between event and main threads.
      ThreadLock           mThreadLock;                   //!< Lock protecting mFileAdditionList.
