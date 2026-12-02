@@ -7050,10 +7050,17 @@ int PostgresqlImplementation::addFileList(T::FileInfoList& fileInfoList)
     }
 
     // The ids above were given explicitly: the serial sequence of the column must follow them,
-    // otherwise addFile() (DEFAULT) gets an id that is already in use
+    // otherwise addFile() (DEFAULT) gets an id that is already in use. The sequence is never
+    // lowered: the ids of deleted files above MAX(fileId) must not be given out again, because
+    // caches keyed by the file id would return the deleted file's data. nextval()-1 is the last
+    // value the sequence has given out, also when it has not been called yet (0 for a new
+    // sequence, which with an empty table restarts it at 1).
     if (len > 0  &&  mConnection != nullptr)
     {
-      PGresult *seqRes = PQexec(mConnection,"SELECT setval(pg_get_serial_sequence('file','fileid'),(SELECT MAX(fileId) FROM file));");
+      PGresult *seqRes = PQexec(mConnection,
+          "SELECT setval(s,GREATEST(v,1),v >= 1) FROM "
+          "(SELECT s,GREATEST((SELECT MAX(fileId) FROM file),nextval(s)-1) AS v FROM "
+          "(SELECT pg_get_serial_sequence('file','fileid')::regclass AS s) AS a) AS b;");
       if (PQresultStatus(seqRes) != PGRES_TUPLES_OK)
       {
         Fmi::Exception exception(BCP,errorMessage(mConnection,seqRes));

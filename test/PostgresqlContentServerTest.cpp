@@ -497,6 +497,41 @@ BOOST_AUTO_TEST_CASE(file_added_after_a_file_list)
   BOOST_TEST(w.cs.getFileInfoByName(SESSION, "single.grib", info) == 0);
 }
 
+BOOST_AUTO_TEST_CASE(file_list_insert_does_not_lower_the_file_id_sequence)
+{
+  // A faulty run with the highest ids is deleted, a list of files is added (ids MAX+1..), and
+  // then the corrected run file by file: it must not get the ids of the deleted run, since
+  // caches keyed by the file id would return the deleted run's data
+  World w;
+  T::FileInfo first = makeFile(w.producer.mProducerId, w.generation.mGenerationId, "a.grib");
+  BOOST_TEST_REQUIRE(w.cs.addFileInfo(SESSION, first) == 0);
+
+  std::vector<T::FileId> deleted;
+  for (int i = 0; i < 3; i++)
+  {
+    T::FileInfo f = makeFile(w.producer.mProducerId, w.generation.mGenerationId,
+                             "faulty" + std::to_string(i) + ".grib");
+    BOOST_TEST_REQUIRE(w.cs.addFileInfo(SESSION, f) == 0);
+    deleted.push_back(f.mFileId);
+  }
+  for (auto id : deleted)
+    BOOST_TEST_REQUIRE(w.cs.deleteFileInfoById(SESSION, id) == 0);
+
+  std::vector<T::FileAndContent> batch(1);
+  batch[0].mFileInfo = makeFile(w.producer.mProducerId, w.generation.mGenerationId, "list.grib");
+  BOOST_TEST_REQUIRE(w.cs.addFileInfoListWithContent(SESSION, 0, batch) == 0);
+
+  for (int i = 0; i < 3; i++)
+  {
+    T::FileInfo f = makeFile(w.producer.mProducerId, w.generation.mGenerationId,
+                             "corrected" + std::to_string(i) + ".grib");
+    BOOST_TEST_REQUIRE(w.cs.addFileInfo(SESSION, f) == 0);
+    for (auto id : deleted)
+      BOOST_TEST(f.mFileId != id, "file id " << id << " of a deleted file was given again");
+    BOOST_TEST(f.mFileId > deleted.back());
+  }
+}
+
 BOOST_AUTO_TEST_CASE(tables_made_with_the_shipped_sql_file)
 {
   // createTables.sql must give the same tables as the content server makes
