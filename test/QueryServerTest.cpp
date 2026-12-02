@@ -40,6 +40,8 @@ namespace
 const std::string PAL = testData("grib/pal/200808050729_pal_skandinavia_pinta.grib");
 const std::string PRODUCER = "pal_skandinavia";
 const std::string EC = testData("grib/ecpinta/200808041930_ecmwf_eurooppa_pinta.grib");
+const std::string ECP = testData("grib/ecpainepinta/200809090714_ecmwf_skandinavia_painepinta240h.grib");
+const std::string PRESSURE_PRODUCER = "ecmwf_skandinavia_painepinta";
 
 // Helsinki and a point in Lapland
 const double LON1 = 24.94;

@@ -51,11 +51,14 @@ class GridWorld
   // Start the query server once the data has been registered. Like the grid engine does with
   // mapping_fmi_auto.csv, a mapping is generated for every registered parameter (the mappings
   // shipped with the test configuration were made for an older parameter identification).
-  // The producer search file is the one of the test configuration unless given
-  void start(const std::string &producers = "")
+  // The producer search file and the height conversion file are the ones of the test
+  // configuration unless given
+  void start(const std::string &producers = "", const std::string &heightConversions = "")
   {
     if (!producers.empty())
       producerFile = std::make_unique<TempFile>(producers, "gridproducers");
+    if (!heightConversions.empty())
+      heightConversionFile = std::make_unique<TempFile>(heightConversions, "gridheights");
 
     std::string mappings;
     for (const auto &line : mappingLines)
@@ -77,7 +80,7 @@ class GridWorld
     queryServer.init(&contentServer,
                      &dataServer,
                      CONFIG,
-                     engineFile("height_conversions.csv"),
+                     heightConversionFile ? heightConversionFile->name() : engineFile("height_conversions.csv"),
                      mappingFiles,
                      "",
                      mappingAliasFiles,
@@ -182,6 +185,7 @@ class GridWorld
   std::set<std::string> mappingLines;
   std::unique_ptr<TempFile> mappingFile;
   std::unique_ptr<TempFile> producerFile;
+  std::unique_ptr<TempFile> heightConversionFile;
 };
 
 }  // namespace GridTest
