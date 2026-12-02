@@ -274,6 +274,7 @@ void MergeImplementation::init(T::SessionId sessionId,T::SessionId dataServerSes
           if (mContentSources[t].mContentStorage->getLastEventInfo(sessionId,0,eventInfo) == 0)
           {
             mContentSources[t].mLastProcessedEventId = eventInfo.mEventId;
+          mContentSources[t].mEventGap = EventGapState();
             mContentSources[t].mContentStorageStartTime = eventInfo.mServerTime;
           }
 
@@ -564,6 +565,7 @@ void MergeImplementation::reloadData()
           // old id must not stay (as in the content cache)
 
           mContentSources[t].mLastProcessedEventId = eventInfo.mEventId;
+          mContentSources[t].mEventGap = EventGapState();
 
           readProducerList(t,mContentSources[t].mContentStorage);
           readGenerationList(t,mContentSources[t].mContentStorage);
@@ -593,6 +595,17 @@ void MergeImplementation::reloadData()
     mUpdateInProgress = false;
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
+}
+
+
+
+
+
+/*! \brief Sets how long (seconds) missing event ids of a source are waited for before a reload (checkEventGap). */
+
+void MergeImplementation::setEventGapWaitTime(uint waitTimeInSec)
+{
+  mEventGapWaitTime = waitTimeInSec;
 }
 
 
@@ -6872,29 +6885,27 @@ bool MergeImplementation::processSourceEvents(uint s,bool eventThread,uint& tlen
     if (eventInfo.mEventId <= mContentSources[s].mLastProcessedEventId)
       return true;
 
+    // The last processed event is fetched too: it shows whether the source still retains the
+    // events after it (see checkEventGap)
+
     T::EventInfoList eventInfoList;
-    result = mContentSources[s].mContentStorage->getEventInfoList(mSessionId,0,mContentSources[s].mLastProcessedEventId+1,10000,eventInfoList);
+    result = mContentSources[s].mContentStorage->getEventInfoList(mSessionId,0,std::max(mContentSources[s].mLastProcessedEventId,static_cast<T::EventId>(1)),10000,eventInfoList);
     if (result != 0)
     {
       return false;
     }
 
-    // A gap in the event ids means that events were lost from the window the content storage
-    // retains: their changes cannot be applied anymore, so everything is reloaded.
-
-    // Without a last event id the source had no events when the data was loaded (for example a
-    // content server whose event list was emptied by its own reload): all its events are new.
-
-    T::EventInfo *firstEvent = eventInfoList.getFirstEvent();
-    if (firstEvent != nullptr  &&  mContentSources[s].mLastProcessedEventId > 0  &&  firstEvent->mEventId > mContentSources[s].mLastProcessedEventId+1)
+    auto& gap = mContentSources[s].mEventGap;
+    if (checkEventGap(eventInfoList,mContentSources[s].mLastProcessedEventId,gap,mEventGapWaitTime,time(nullptr)) == EventGapAction::Reload)
     {
-      PRINT_EVENT_LINE(mDebugLog,"MergeImplementation::processEvents(%u);Event id gap detected, reload required",s);
+      PRINT_EVENT_LINE(mDebugLog,"MergeImplementation::processEvents(%u);Events %lu.. missing, reload required",s,gap.mMissingEventId);
       mEventInfoList.clear();
       reloadData();
       mContentUpdateRequired  = true;
       return false;
     }
 
+    // Zero after a gap: the missing events are waited for
     uint len = eventInfoList.getLength();
     tlen += len;
 

@@ -432,6 +432,17 @@ void CacheImplementation::setEventListMaxLength(uint maxLength)
 
 
 
+/*! \brief Sets how long (seconds) missing event ids are waited for before a reload (checkEventGap). */
+
+void CacheImplementation::setEventGapWaitTime(uint waitTimeInSec)
+{
+  mEventGapWaitTime = waitTimeInSec;
+}
+
+
+
+
+
 /*! \brief Starts the background thread that consumes events from the master source. */
 
 void CacheImplementation::startEventProcessing()
@@ -555,6 +566,7 @@ void CacheImplementation::reloadData()
       mContentStorage->getLastEventInfo(0,0,eventInfo);
 
       mLastProcessedEventId = eventInfo.mEventId;
+      mEventGap = EventGapState();
 
       // The data is now from this start of the storage: a reload asked by a client
       // (_reload) must not be followed by a second one for the restart of the storage.
@@ -8422,31 +8434,29 @@ bool CacheImplementation::processNextEvents(uint& len,uint& ecnt)
 {
   try
   {
+    // The last processed event is fetched too: it shows whether the storage still retains the
+    // events after it (see checkEventGap)
+
     T::EventInfoList eventInfoList;
-    int result = mContentStorage->getEventInfoList(mSessionId,0,mLastProcessedEventId+1,10000,eventInfoList);
+    int result = mContentStorage->getEventInfoList(mSessionId,0,std::max(mLastProcessedEventId,static_cast<T::EventId>(1)),10000,eventInfoList);
     if (result != 0)
     {
       return false;
     }
 
-    len = eventInfoList.getLength();
-
-    // A gap in the event ids means that events were lost from the window the content storage
-    // retains: their changes cannot be applied anymore, so everything is reloaded.
-
-    // Without a last event id the storage had no events when the data was loaded (for example a
-    // content server whose event list was emptied by its own reload): all its events are new.
-
-    T::EventInfo *firstEvent = eventInfoList.getFirstEvent();
-    if (firstEvent != nullptr  &&  mLastProcessedEventId > 0  &&  firstEvent->mEventId > mLastProcessedEventId+1)
+    if (checkEventGap(eventInfoList,mLastProcessedEventId,mEventGap,mEventGapWaitTime,time(nullptr)) == EventGapAction::Reload)
     {
-      PRINT_EVENT_LINE(mDebugLog,"CacheImplementation::processEvents();Event id gap detected, reload required");
+      PRINT_EVENT_LINE(mDebugLog,"CacheImplementation::processEvents();Events %lu.. missing, reload required",mEventGap.mMissingEventId);
+      mEventGap = EventGapState();
       mEventInfoList.clear();
       reloadData();
       mContentUpdateRequired = true;
       len = 0;
       return true;
     }
+
+    // Zero after a gap: the missing events are waited for
+    len = eventInfoList.getLength();
 
     return processEventInfoList(eventInfoList,ecnt);
   }

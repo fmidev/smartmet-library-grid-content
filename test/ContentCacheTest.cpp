@@ -73,6 +73,17 @@ class Storage : public CS::MemoryImplementation
   // the cache, after the cache has taken the last event id
   std::function<void()> whenProducersAreRead;
 
+  // Events not visible yet (Redis: INCR done but ZADD not yet; PostgreSQL: the transaction is
+  // not committed yet) or never (a failed ZADD, a rolled-back PostgreSQL transaction)
+  std::set<T::EventId> hiddenEvents;
+
+  T::EventId lastEventId()
+  {
+    T::EventInfo e;
+    getLastEventInfo(SESSION, 0, e);
+    return e.mEventId;
+  }
+
  protected:
   int _getProducerInfoList(T::SessionId sessionId, T::ProducerInfoList &producerInfoList) override
   {
@@ -83,6 +94,22 @@ class Storage : public CS::MemoryImplementation
       f();
     }
     return CS::MemoryImplementation::_getProducerInfoList(sessionId, producerInfoList);
+  }
+
+  int _getEventInfoList(T::SessionId sessionId,
+                        uint requestingServerId,
+                        T::EventId startEventId,
+                        int maxRecords,
+                        T::EventInfoList &eventInfoList) override
+  {
+    T::EventInfoList all;
+    int result = CS::MemoryImplementation::_getEventInfoList(
+        sessionId, requestingServerId, startEventId, maxRecords, all);
+    eventInfoList.clear();
+    for (T::EventInfo *it = all.getFirstEvent(); it != nullptr; it = it->nextItem)
+      if (hiddenEvents.count(it->mEventId) == 0)
+        eventInfoList.addEventInfo(it->duplicate());
+    return result;
   }
 
   int _getGenerationInfoById(T::SessionId sessionId,
@@ -117,6 +144,13 @@ class Cache : public CS::CacheImplementation
 
   using CS::CacheImplementation::reloadData;
 
+  int reloads = 0;
+  void reloadData() override
+  {
+    reloads++;
+    CS::CacheImplementation::reloadData();
+  }
+
   std::set<T::FileId> cachedFiles() const { return {mCachedFiles.begin(), mCachedFiles.end()}; }
 };
 
@@ -147,6 +181,13 @@ class Merge : public CS::MergeImplementation
 
   // The number of search structures published so far
   uint swapCount() const { return mContentSwapCounter; }
+
+  int reloads = 0;
+  void reloadData() override
+  {
+    reloads++;
+    CS::MergeImplementation::reloadData();
+  }
 };
 
 const std::vector<std::pair<T::FmiParamId, std::string>> PARAMS = {
@@ -951,4 +992,162 @@ BOOST_AUTO_TEST_CASE(cache_reloads_after_a_storage_clear_of_a_merge)
   cache.sync();
   BOOST_TEST(fileCount(cache) == 3U);
   BOOST_TEST(producerCount(cache) == 1U);
+}
+
+BOOST_DATA_TEST_CASE(cache_waits_for_a_missing_event, bdata::make(MODES), swap)
+{
+  // An event id can become visible after the next one (two Redis writers, PostgreSQL commits
+  // out of order). The cache must not reload, nor apply the events after the missing one: it
+  // waits for it and then applies the events in order.
+  Storage storage;
+  T::ProducerInfo p = makeProducer("P");
+  storage.addProducerInfo(SESSION, p);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  storage.addGenerationInfo(SESSION, g);
+  addFiles(storage, p.mProducerId, g.mGenerationId, "a", 2, PARAMS);
+
+  Cache cache(storage, swap);
+  cache.sync();
+  requireSame(storage, cache);
+
+  const T::EventId missing = storage.lastEventId() + 1;
+  storage.hiddenEvents.insert(missing);
+  addFiles(storage, p.mProducerId, g.mGenerationId, "b", 2, PARAMS);
+  addFiles(storage, p.mProducerId, g.mGenerationId, "c", 1, PARAMS);
+  cache.sync();
+  cache.sync();
+  BOOST_TEST(cache.reloads == 0);
+  BOOST_TEST(fileCount(cache) == 2U);
+
+  storage.hiddenEvents.clear();
+  cache.sync();
+  BOOST_TEST(cache.reloads == 0);
+  requireSame(storage, cache);
+  BOOST_TEST(fileCount(cache) == 5U);
+}
+
+BOOST_DATA_TEST_CASE(cache_waits_for_a_missing_event_in_the_middle, bdata::make(MODES), swap)
+{
+  // The events before the missing one are applied, the ones after it are not
+  Storage storage;
+  T::ProducerInfo p = makeProducer("P");
+  storage.addProducerInfo(SESSION, p);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  storage.addGenerationInfo(SESSION, g);
+
+  Cache cache(storage, swap);
+  cache.sync();
+  addFiles(storage, p.mProducerId, g.mGenerationId, "a", 2, PARAMS);
+  storage.hiddenEvents.insert(storage.lastEventId() + 1);
+  addFiles(storage, p.mProducerId, g.mGenerationId, "b", 2, PARAMS);
+  cache.sync();
+  BOOST_TEST(cache.reloads == 0);
+  BOOST_TEST(fileCount(cache) == 2U);
+
+  storage.hiddenEvents.clear();
+  cache.sync();
+  BOOST_TEST(cache.reloads == 0);
+  requireSame(storage, cache);
+}
+
+BOOST_DATA_TEST_CASE(cache_reloads_when_a_missing_event_does_not_appear, bdata::make(MODES), swap)
+{
+  // A failed Redis ZADD or a rolled-back PostgreSQL transaction leaves a gap for good: after
+  // the wait time everything is reloaded
+  Storage storage;
+  T::ProducerInfo p = makeProducer("P");
+  storage.addProducerInfo(SESSION, p);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  storage.addGenerationInfo(SESSION, g);
+  addFiles(storage, p.mProducerId, g.mGenerationId, "a", 2, PARAMS);
+
+  Cache cache(storage, swap);
+  cache.sync();
+  storage.hiddenEvents.insert(storage.lastEventId() + 1);
+  addFiles(storage, p.mProducerId, g.mGenerationId, "b", 2, PARAMS);
+
+  // Not within the wait time
+  cache.sync();
+  cache.sync();
+  BOOST_TEST(cache.reloads == 0);
+  BOOST_TEST(fileCount(cache) == 2U);
+
+  // After it
+  cache.setEventGapWaitTime(0);
+  cache.sync();
+  cache.sync();
+  BOOST_TEST(cache.reloads == 1);
+  requireSame(storage, cache);
+  BOOST_TEST(fileCount(cache) == 4U);
+
+  // and the later events are followed
+  addFiles(storage, p.mProducerId, g.mGenerationId, "c", 1, PARAMS);
+  cache.sync();
+  BOOST_TEST(cache.reloads == 1);
+  requireSame(storage, cache);
+}
+
+BOOST_AUTO_TEST_CASE(merge_waits_for_a_missing_event)
+{
+  auto s0 = std::make_shared<Storage>();
+  T::ProducerInfo p = makeProducer("P");
+  BOOST_TEST_REQUIRE(s0->addProducerInfo(SESSION, p) == 0);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  BOOST_TEST_REQUIRE(s0->addGenerationInfo(SESSION, g) == 0);
+
+  Merge merge({s0});
+  merge.sync();
+  addFiles(*s0, p.mProducerId, g.mGenerationId, "a", 2, PARAMS);
+  merge.sync();
+  BOOST_TEST_REQUIRE(fileCount(merge) == 2U);
+
+  s0->hiddenEvents.insert(s0->lastEventId() + 1);
+  addFiles(*s0, p.mProducerId, g.mGenerationId, "b", 2, PARAMS);
+  merge.sync();
+  merge.sync();
+  BOOST_TEST(merge.reloads == 0);
+  BOOST_TEST(fileCount(merge) == 2U);
+
+  s0->hiddenEvents.clear();
+  merge.sync();
+  BOOST_TEST(merge.reloads == 0);
+  BOOST_TEST(fileCount(merge) == 4U);
+  BOOST_TEST(contentCount(merge) == 12U);
+
+  // A gap that stays reloads after the wait time
+  s0->hiddenEvents.insert(s0->lastEventId() + 1);
+  addFiles(*s0, p.mProducerId, g.mGenerationId, "c", 2, PARAMS);
+  merge.setEventGapWaitTime(0);
+  merge.sync();
+  merge.sync();
+  BOOST_TEST(merge.reloads == 1);
+  BOOST_TEST(fileCount(merge) == 6U);
+}
+
+BOOST_AUTO_TEST_CASE(cache_over_a_cache_whose_events_were_truncated_reloads_at_once)
+{
+  // A cache keeps only the newest events (eventListMaxSize). A cache over it that fell behind
+  // cannot get the dropped events anymore: it reloads at once, without waiting
+  Storage storage;
+  T::ProducerInfo p = makeProducer("P");
+  storage.addProducerInfo(SESSION, p);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  storage.addGenerationInfo(SESSION, g);
+  addFiles(storage, p.mProducerId, g.mGenerationId, "a", 1, PARAMS);
+
+  Cache first(storage, false);
+  first.setEventListMaxLength(3);
+  first.sync();
+  addFiles(storage, p.mProducerId, g.mGenerationId, "b", 1, PARAMS);
+  first.sync();
+  Cache second(first, false);
+  second.sync();
+  BOOST_TEST_REQUIRE(fileCount(second) == 2U);
+
+  addFiles(storage, p.mProducerId, g.mGenerationId, "c", 5, PARAMS);
+  first.sync();
+  second.sync();
+  BOOST_TEST(second.reloads == 1);
+  BOOST_TEST(fileCount(second) == 7U);
+  BOOST_TEST(describe(second) == describe(storage));
 }

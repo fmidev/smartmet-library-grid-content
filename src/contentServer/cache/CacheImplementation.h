@@ -15,6 +15,7 @@
 #include <string>
 #include "../definition/ServiceInterface.h"
 #include "../definition/ContentInfoList.h"
+#include "../definition/EventGap.h"
 #include "../definition/EventInfo.h"
 #include "../definition/EventInfoList.h"
 #include "../definition/FileInfoList.h"
@@ -89,6 +90,7 @@ class CacheImplementation : public ServiceInterface
     virtual void    setRequestForwardEnabled(bool enabled);
     virtual void    setContentSwap(bool enabled,uint fileCacheMaxFirstWaitTime,uint fileCacheMaxWaitTime);
     virtual void    setContentUpdateInterval(uint intervalInSec);
+    virtual void    setEventGapWaitTime(uint waitTimeInSec);
     void    shutdown() override;
 
     void    getCacheStats(Fmi::Cache::CacheStatistics& statistics) const override;
@@ -345,6 +347,8 @@ class CacheImplementation : public ServiceInterface
     T::SessionId           mSessionId;                    //!< Session identifier used for master queries.
     T::SessionId           mDataServerSessionId = 0;          //!< Session identifier passed to the data server.
     T::EventId             mLastProcessedEventId;         //!< Highest event id already applied to the cache.
+    EventGapState          mEventGap;                     //!< The event ids missing from the storage, see checkEventGap.
+    uint                   mEventGapWaitTime = 30;        //!< Seconds missing event ids are waited for before a reload.
     T::FileInfoList        mFileInfoList;                 //!< Cached file records.
     T::ProducerInfoList    mProducerInfoList;             //!< Cached producer records.
     T::GenerationInfoList  mGenerationInfoList;           //!< Cached generation records.

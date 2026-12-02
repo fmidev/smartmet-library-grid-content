@@ -497,6 +497,11 @@ class RedisLikeStorage : public ContentServer::MemoryImplementation
   time_t readerTime = 0;
   int producerListReads = 0;
 
+  // Events not visible yet (two Redis writers: INCR done, ZADD not yet)
+  std::set<T::EventId> hiddenEvents;
+
+  T::EventId lastEventId() const { return mMaxEventId; }
+
   // Another writer process (filesys2smartmet restarted, another ingest tool) writes the next
   // events
   void writerRestart() { mStartTime += 5; }
@@ -525,6 +530,22 @@ class RedisLikeStorage : public ContentServer::MemoryImplementation
   {
     int result = ContentServer::MemoryImplementation::_getLastEventInfo(sessionId, requestingServerId, eventInfo);
     eventInfo.mServerTime = readerTime;
+    return result;
+  }
+
+  int _getEventInfoList(T::SessionId sessionId,
+                        uint requestingServerId,
+                        T::EventId startEventId,
+                        int maxRecords,
+                        T::EventInfoList &eventInfoList) override
+  {
+    T::EventInfoList all;
+    int result = ContentServer::MemoryImplementation::_getEventInfoList(
+        sessionId, requestingServerId, startEventId, maxRecords, all);
+    eventInfoList.clear();
+    for (T::EventInfo *it = all.getFirstEvent(); it != nullptr; it = it->nextItem)
+      if (hiddenEvents.count(it->mEventId) == 0)
+        eventInfoList.addEventInfo(it->duplicate());
     return result;
   }
 
@@ -786,5 +807,50 @@ BOOST_DATA_TEST_CASE(switch_to_another_redis_reloads_the_chain_once,
   BOOST_TEST(c.dataServer.fullUpdates == 1);
   c.requireFollowsRedis("after new events");
   BOOST_TEST(c.dataServer.files().size() == 5U);
+}
+
+BOOST_AUTO_TEST_CASE(corrected_run_is_added_only_after_the_faulty_one_is_deleted)
+{
+  // A faulty run is removed and then loaded again, corrected, with the same file names. The
+  // events must be applied in order also when the delete becomes visible only after the add (two
+  // writers): the data server must never map a file of the corrected run while the old one is
+  // there, and must not keep the old mappings.
+  requireFixture(CONFIG);
+  Chain c(false);
+  T::ProducerInfo p;
+  BOOST_TEST_REQUIRE(c.redis.getProducerInfoByName(SESSION, "P", p) == 0);
+  T::GenerationInfo faulty = makeGeneration(p.mProducerId, "P:2", BASE_TIME + 3600);
+  BOOST_TEST_REQUIRE(c.redis.addGenerationInfo(SESSION, faulty) == 0);
+  auto faultyFiles = addFiles(c.redis, p.mProducerId, faulty.mGenerationId, "run", 2, PARAMS);
+  c.sync();
+  c.requireFollowsRedis("faulty run loaded");
+  const auto before = c.dataServer.files();
+  for (auto id : faultyFiles)
+    BOOST_TEST_REQUIRE(before.count(id) == 1U);
+
+  const T::EventId deleteEvent = c.redis.lastEventId() + 1;
+  c.redis.hiddenEvents.insert(deleteEvent);
+  BOOST_TEST_REQUIRE(c.redis.deleteGenerationInfoById(SESSION, faulty.mGenerationId) == 0);
+  T::GenerationInfo corrected = makeGeneration(p.mProducerId, "P:2", BASE_TIME + 3600);
+  BOOST_TEST_REQUIRE(c.redis.addGenerationInfo(SESSION, corrected) == 0);
+  auto correctedFiles = addFiles(c.redis, p.mProducerId, corrected.mGenerationId, "run", 2, PARAMS);
+  c.sync();
+
+  // Nothing after the delete is applied before it
+  BOOST_TEST(c.dataServer.files() == before);
+  for (auto id : correctedFiles)
+    BOOST_TEST(c.dataServer.files().count(id) == 0U);
+
+  c.redis.hiddenEvents.clear();
+  c.sync();
+  c.requireFollowsRedis("corrected run loaded");
+  const auto after = c.dataServer.files();
+  for (auto id : faultyFiles)
+    BOOST_TEST(after.count(id) == 0U);
+  for (auto id : correctedFiles)
+    BOOST_TEST(after.count(id) == 1U);
+  BOOST_TEST(c.cache->reloads == 0);
+  BOOST_TEST(c.middleReloads() == 0);
+  BOOST_TEST(c.dataServer.fullUpdates == 0);
 }
 

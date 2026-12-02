@@ -18,6 +18,7 @@
 #include "../definition/ContentListStorage.h"
 #include "../definition/FileListStorage.h"
 #include "../cache/CacheImplementation.h"
+#include "../definition/EventGap.h"
 #include "../definition/EventInfo.h"
 #include "../definition/EventInfoList.h"
 #include "../definition/GenerationInfoList.h"
@@ -64,6 +65,7 @@ class ContentSource
     ContentServer_sptr     mContentStorage;          //!< Shared pointer to the backend ServiceInterface.
     time_t                 mContentStorageStartTime{0}; //!< Start time of the backend, used to detect restarts.
     T::EventId             mLastProcessedEventId{0};    //!< Highest event id already processed from this backend.
+    EventGapState          mEventGap;                   //!< The event ids missing from this backend, see checkEventGap.
     std::size_t            mHash{0};                    //!< Content hash used to detect bulk changes.
 };
 
@@ -91,6 +93,7 @@ class MergeImplementation : public ServiceInterface
     virtual void    setEventListMaxLength(uint maxLength);
     virtual void    setContentSwap(uint fileCacheMaxFirstWaitTime,uint fileCacheMaxWaitTime);
     virtual void    setContentUpdateInterval(uint intervalInSec);
+    virtual void    setEventGapWaitTime(uint waitTimeInSec);
     void    shutdown() override;
 
     void    getCacheStats(Fmi::Cache::CacheStatistics& statistics) const override;
@@ -323,6 +326,7 @@ class MergeImplementation : public ServiceInterface
     virtual void    updateContent();
 
     bool                   mReloadActivated;              //!< True when a full reload from all backends has been triggered.
+    uint                   mEventGapWaitTime = 30;        //!< Seconds missing event ids of a source are waited for before a reload.
     bool                   mShutdownRequested;            //!< True after shutdown() has been called.
     bool                   mUpdateInProgress;             //!< True while a bulk content update is running.
     bool                   mRequestForwardEnabled = false;        //!< When true, write operations are forwarded to the backends.
