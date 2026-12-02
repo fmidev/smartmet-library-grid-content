@@ -22,6 +22,8 @@
 #include <macgyver/Exception.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <unistd.h>
+#include <cerrno>
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
@@ -7170,31 +7172,54 @@ void getFileNameHash(const char *filename,std::string& hash)
 
 
 
-/*! \brief Data Server: Copy the source file into the cache file, reporting a size mismatch after the copy. Returns the new size of the cache file. */
+/*! \brief Data Server: Copy the source file into the cache file. The copy is written into a
+           temporary file in the cache directory and renamed over the cache file: a cache file
+           may be memory mapped by the grid files of an earlier version of the source file, and
+           they must keep reading the old content (a write into a mapped file would change the
+           data under their message positions, and a truncation would make them fail with
+           SIGBUS). The copy gets the modification time of the source file. Returns true if the
+           cache file is now a complete copy of the source file. */
 
-Int64 ServiceImplementation::copyCacheFile(const char *sourceFile,Int64 source_fsize,const std::string& cacheFile,Int64 target_fsize)
+bool ServiceImplementation::copyCacheFile(const char *sourceFile,const struct stat& sourceStat,const std::string& cacheFile,Int64 target_fsize)
 {
   FUNCTION_TRACE
+  std::string tmpFile = cacheFile + ".tmp" + std::to_string(getpid());
   try
   {
+    Int64 source_fsize = sourceStat.st_size;
     PRINT_DATA(mDebugLog,"Copying a file into the local cache:\n");
     PRINT_DATA(mDebugLog,"- source : %s (size: %ld)\n",sourceFile,source_fsize);
     PRINT_DATA(mDebugLog,"- target : %s (size: %ld bytes)\n",cacheFile.c_str(),target_fsize);
-    copyFile(sourceFile,cacheFile.c_str(),mShutdownRequested);
-    target_fsize = getFileSize(cacheFile.c_str());
-    if (source_fsize != target_fsize)
+    copyFile(sourceFile,tmpFile.c_str(),mShutdownRequested);
+    Int64 tmp_fsize = getFileSize(tmpFile.c_str());
+    if (source_fsize != tmp_fsize)
     {
+      (void)remove(tmpFile.c_str());
       Fmi::Exception exception(BCP,"File copying to the local cache failed!",nullptr);
       exception.addParameter("source-file",sourceFile);
       exception.addParameter("source-file-size",std::to_string(source_fsize));
       exception.addParameter("target-file",cacheFile);
-      exception.addParameter("target-file-size",std::to_string(target_fsize));
+      exception.addParameter("target-file-size",std::to_string(tmp_fsize));
       exception.printError();
+      return false;
     }
-    return target_fsize;
+
+    const struct timespec times[2] = {sourceStat.st_atim,sourceStat.st_mtim};
+    if (utimensat(AT_FDCWD,tmpFile.c_str(),times,0) != 0  ||  rename(tmpFile.c_str(),cacheFile.c_str()) != 0)
+    {
+      (void)remove(tmpFile.c_str());
+      Fmi::Exception exception(BCP,"Cannot take the copy into use in the local cache!",nullptr);
+      exception.addParameter("source-file",sourceFile);
+      exception.addParameter("target-file",cacheFile);
+      exception.addParameter("error",strerror(errno));
+      exception.printError();
+      return false;
+    }
+    return true;
   }
   catch (...)
   {
+    (void)remove(tmpFile.c_str());
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -7235,17 +7260,11 @@ void ServiceImplementation::copyToLocalCache(T::FileId fileId,const std::string&
       sameTime = (cacheStat.st_mtim.tv_sec == sourceStat.st_mtim.tv_sec  &&  cacheStat.st_mtim.tv_nsec == sourceStat.st_mtim.tv_nsec);
     }
 
-    if (source_fsize != target_fsize  ||  !sameTime)
-    {
-      target_fsize = copyCacheFile(sourceFile,source_fsize,cacheFile,target_fsize);
-      if (source_fsize == target_fsize)
-      {
-        const struct timespec times[2] = {sourceStat.st_atim,sourceStat.st_mtim};
-        (void)utimensat(AT_FDCWD,cacheFile.c_str(),times,0);
-      }
-    }
+    bool ready = (source_fsize == target_fsize  &&  sameTime);
+    if (!ready)
+      ready = copyCacheFile(sourceFile,sourceStat,cacheFile,target_fsize);
 
-    if (source_fsize == target_fsize)
+    if (ready)
     {
       GRID::GridFile_sptr gridFile = mGridFileManager.getFileByIdNoMapping(fileId);
       if (gridFile)

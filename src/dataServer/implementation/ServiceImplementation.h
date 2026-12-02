@@ -1,6 +1,7 @@
 #pragma once
 
 #include <pthread.h>
+#include <sys/stat.h>
 #include <grid-files/common/ThreadLock.h>
 #include <grid-files/common/Typedefs.h>
 #include <grid-files/grid/GridFile.h>
@@ -254,7 +255,7 @@ class ServiceImplementation : public ServiceInterface
      void                 cleanupFiles(time_t currentTime);
      void                 processNewEvents();
      void                 copyToLocalCache(T::FileId fileId,const std::string& filename);
-     Int64                copyCacheFile(const char *sourceFile,Int64 source_fsize,const std::string& cacheFile,Int64 target_fsize);
+     bool                 copyCacheFile(const char *sourceFile,const struct stat& sourceStat,const std::string& cacheFile,Int64 target_fsize);
 
      T::EventId           mLastProcessedEventId;        //!< Event identifier of the last ContentServer event processed.
      bool                 mShutdownRequested;            //!< True once shutdown() has been called.

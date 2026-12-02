@@ -9,6 +9,9 @@
 #include <grid-files/grid/Message.h>
 #include <grid-files/identification/GridDef.h>
 #include <grid-files/grid/Typedefs.h>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <unistd.h>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -306,6 +309,39 @@ BOOST_AUTO_TEST_CASE(local_cache_of_a_file_replaced_by_an_older_one)
     std::filesystem::last_write_time(entry.path(), std::filesystem::last_write_time(name));
   server.copyToLocalCache(1, name);
   BOOST_TEST((directoryContents(cache) == std::multiset<std::string>{"COPY"}));
+}
+
+BOOST_AUTO_TEST_CASE(local_cache_copy_keeps_an_old_mapping_intact)
+{
+  // A grid file of the faulty run may still have the cached copy memory mapped with the message
+  // positions of the faulty file. Copying the corrected file must not write into that mapping:
+  // the copy replaces the cache file with a new file
+  TempDir tmp("datacache");
+  const std::string cache = tmp.name() + "/cache";
+  std::filesystem::create_directories(cache);
+  const std::string name = tmp.name() + "/src/x.grib";
+  writeFile(name, "BAD!");
+
+  TestDataServer server;
+  server.setFileCache(true, cache.c_str());
+  server.copyToLocalCache(1, name);
+  BOOST_TEST_REQUIRE((directoryContents(cache) == std::multiset<std::string>{"BAD!"}));
+  const std::string cached = std::filesystem::directory_iterator(cache)->path().string();
+
+  int fd = open(cached.c_str(), O_RDONLY);
+  BOOST_TEST_REQUIRE(fd >= 0);
+  void *ptr = mmap(nullptr, 4, PROT_READ, MAP_SHARED, fd, 0);
+  close(fd);
+  BOOST_TEST_REQUIRE(ptr != MAP_FAILED);
+
+  writeFile(name, "GOOD");
+  std::filesystem::last_write_time(
+      name, std::filesystem::file_time_type::clock::now() - std::chrono::hours(1));
+  server.copyToLocalCache(1, name);
+
+  BOOST_TEST((directoryContents(cache) == std::multiset<std::string>{"GOOD"}));
+  BOOST_TEST(std::string(static_cast<const char *>(ptr), 4) == "BAD!");
+  munmap(ptr, 4);
 }
 
 BOOST_AUTO_TEST_CASE(nonexistent_file_fails_on_first_access)
