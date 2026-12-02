@@ -12,6 +12,7 @@
 #include <boost/thread/thread.hpp>
 #include <grid-files/common/AttributeNode.h>
 #include <grid-files/common/Log.h>
+#include <algorithm>
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
@@ -555,7 +556,8 @@ void MergeImplementation::reloadData()
 
           T::EventInfo eventInfo;
           eventInfo.mEventId = 0;
-          if (mContentSources[t].mContentStorage->getLastEventInfo(mSessionId,0,eventInfo) == 0)
+          int result = mContentSources[t].mContentStorage->getLastEventInfo(mSessionId,0,eventInfo);
+          if ((result == Result::OK || result == Result::DATA_NOT_FOUND)  &&  eventInfo.mServerTime > 0)
             mContentSources[t].mContentStorageStartTime = eventInfo.mServerTime;
 
           // A restarted storage that has no events yet starts its event ids from the beginning: the
@@ -578,6 +580,11 @@ void MergeImplementation::reloadData()
       mReloadActivated = false;
     }
     updateContent();
+
+    // The clients see a reload as a restart of the merge: they must drop what they hold and read
+    // everything again (the records got new ids). Set only now that the new data is searchable.
+    mStartTime = std::max(time(nullptr),mStartTime + 1);
+
     PRINT_EVENT_LINE(mDebugLog,"MergeImplementation::reloadData();End");
   }
   catch (...)
@@ -2974,6 +2981,8 @@ int MergeImplementation::_getLastEventInfo(T::SessionId sessionId,uint /*request
       return Result::DATA_NOT_FOUND;
 
     eventInfo = *lastEvent;
+    // The events may be from before a reload
+    eventInfo.mServerTime = mStartTime;
 
     return Result::OK;
   }
@@ -3046,6 +3055,7 @@ int MergeImplementation::_getEventInfoList(T::SessionId sessionId,uint /*request
         }
       }
 
+      eventInfo->mServerTime = mStartTime;
       eventInfoList.addEventInfo(eventInfo);
       event = event->nextItem;
     }
@@ -6872,8 +6882,11 @@ bool MergeImplementation::processSourceEvents(uint s,bool eventThread,uint& tlen
     // A gap in the event ids means that events were lost from the window the content storage
     // retains: their changes cannot be applied anymore, so everything is reloaded.
 
+    // Without a last event id the source had no events when the data was loaded (for example a
+    // content server whose event list was emptied by its own reload): all its events are new.
+
     T::EventInfo *firstEvent = eventInfoList.getFirstEvent();
-    if (firstEvent != nullptr  &&  firstEvent->mEventId > mContentSources[s].mLastProcessedEventId+1)
+    if (firstEvent != nullptr  &&  mContentSources[s].mLastProcessedEventId > 0  &&  firstEvent->mEventId > mContentSources[s].mLastProcessedEventId+1)
     {
       PRINT_EVENT_LINE(mDebugLog,"MergeImplementation::processEvents(%u);Event id gap detected, reload required",s);
       mEventInfoList.clear();

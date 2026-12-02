@@ -19,7 +19,14 @@
 #include <string>
 #include "TestCommon.h"
 #include "ContentFixtures.h"
+#include "contentServer/cache/CacheImplementation.h"
 #include "contentServer/memory/MemoryImplementation.h"
+#include "contentServer/merge/MergeImplementation.h"
+#include <boost/test/data/monomorphic.hpp>
+#include <boost/test/data/test_case.hpp>
+#include <fmt/format.h>
+#include <map>
+#include <memory>
 #include "dataServer/definition/GridData.h"
 #include "dataServer/definition/ServiceResults.h"
 #include "dataServer/implementation/ServiceImplementation.h"
@@ -469,4 +476,315 @@ BOOST_AUTO_TEST_CASE(content_server_restart_with_new_events_is_detected)
 }
 
 BOOST_AUTO_TEST_SUITE_END()
+
+namespace
+{
+const std::vector<std::pair<T::FmiParamId, std::string>> PARAMS = {{153, "T-K"}, {139, "P-PA"}};
+
+// A Redis-like content storage. Its events carry the start time of the process that wrote them,
+// while getLastEventInfo reports the start time of the reading process (as RedisImplementation
+// does). It can be switched to another Redis: other records with other ids, and a newer start
+// time of the reader (RedisImplementation::setConnection with reloadRequired).
+class RedisLikeStorage : public ContentServer::MemoryImplementation
+{
+ public:
+  RedisLikeStorage()
+  {
+    init(false, false, false, true, "/nonexistent", 0);
+    readerTime = mStartTime;
+  }
+
+  time_t readerTime = 0;
+  int producerListReads = 0;
+
+  // Another writer process (filesys2smartmet restarted, another ingest tool) writes the next
+  // events
+  void writerRestart() { mStartTime += 5; }
+
+  // The other Redis has nothing of this one: the event, producer, generation and file ids
+  // continue from the given ones and may overlap with the old ones
+  void switchRedis(T::EventId lastEventId, T::FileId lastFileId)
+  {
+    mFileInfoListByName.clear();
+    mFileInfoList.clear();
+    mProducerInfoList.clear();
+    mGenerationInfoList.clear();
+    mGeometryInfoList.clear();
+    mEventInfoList.clear();
+    for (int t = CONTENT_LIST_COUNT - 1; t >= 0; t--)
+      mContentInfoList[t].clear();
+    mMaxEventId = lastEventId;
+    mMaxFileId = lastFileId;
+    mMaxProducerId = 0;
+    mMaxGenerationId = 0;
+    readerTime += 10;
+  }
+
+ protected:
+  int _getLastEventInfo(T::SessionId sessionId, uint requestingServerId, T::EventInfo &eventInfo) override
+  {
+    int result = ContentServer::MemoryImplementation::_getLastEventInfo(sessionId, requestingServerId, eventInfo);
+    eventInfo.mServerTime = readerTime;
+    return result;
+  }
+
+  int _getProducerInfoList(T::SessionId sessionId, T::ProducerInfoList &producerInfoList) override
+  {
+    producerListReads++;
+    return ContentServer::MemoryImplementation::_getProducerInfoList(sessionId, producerInfoList);
+  }
+};
+
+class CountingCache : public ContentServer::CacheImplementation
+{
+ public:
+  explicit CountingCache(ContentServer::ServiceInterface &storage)
+  {
+    setContentSwap(false, 0, 0);
+    init(SESSION, 1, &storage);
+  }
+
+  int reloads = 0;
+
+  void sync()
+  {
+    processEvents(true);
+    mContentUpdateTime = 0;
+    mContentUpdateRequired = true;
+    updateContent();
+  }
+
+ protected:
+  void reloadData() override
+  {
+    reloads++;
+    ContentServer::CacheImplementation::reloadData();
+  }
+};
+
+class CountingMerge : public ContentServer::MergeImplementation
+{
+ public:
+  explicit CountingMerge(ContentServer::ContentServer_sptr_vec sources) { init(SESSION, 1, sources); }
+
+  int reloads = 0;
+
+  void sync()
+  {
+    processEvents(true);
+    mContentUpdateTime = 0;
+    mContentUpdateRequired = true;
+    updateContent();
+  }
+
+ protected:
+  void reloadData() override
+  {
+    reloads++;
+    ContentServer::MergeImplementation::reloadData();
+  }
+};
+
+class CountingDataServer : public TestDataServer
+{
+ public:
+  int fullUpdates = 0;
+
+  void fullUpdate() override
+  {
+    fullUpdates++;
+    TestDataServer::fullUpdate();
+  }
+
+  // The files the data server holds: id -> name
+  std::map<T::FileId, std::string> files()
+  {
+    std::map<T::FileId, std::string> ret;
+    for (T::FileId id = 1; id < 3000; id++)
+    {
+      auto file = mGridFileManager.getFileByIdNoMapping(id);
+      if (file)
+        ret[id] = file->getFileName();
+    }
+    BOOST_TEST(ret.size() == mGridFileManager.getFileCount());
+    return ret;
+  }
+};
+
+// The files of a content server: id -> name
+std::map<T::FileId, std::string> filesOf(ContentServer::ServiceInterface &cs)
+{
+  std::map<T::FileId, std::string> ret;
+  T::FileInfoList files;
+  BOOST_TEST_REQUIRE(cs.getFileInfoList(SESSION, 0, 1000000, files) == 0);
+  for (uint i = 0; i < files.getLength(); i++)
+    ret[files.getFileInfoByIndex(i)->mFileId] = files.getFileInfoByIndex(i)->mName;
+  return ret;
+}
+
+std::set<std::string> namesOf(const std::map<T::FileId, std::string> &files)
+{
+  std::set<std::string> ret;
+  for (const auto &f : files)
+    ret.insert(f.second);
+  return ret;
+}
+
+void addData(ContentServer::ServiceInterface &cs, const std::string &prefix, int files)
+{
+  T::ProducerInfo p;
+  if (cs.getProducerInfoByName(SESSION, "P", p) != 0)
+  {
+    p = makeProducer("P");
+    BOOST_TEST_REQUIRE(cs.addProducerInfo(SESSION, p) == 0);
+  }
+  T::GenerationInfo g;
+  if (cs.getGenerationInfoByName(SESSION, "P:1", g) != 0)
+  {
+    g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+    BOOST_TEST_REQUIRE(cs.addGenerationInfo(SESSION, g) == 0);
+  }
+  addFiles(cs, p.mProducerId, g.mGenerationId, prefix, files, PARAMS);
+}
+
+// Redis -> content cache -> content cache or merge -> data server, as in a grid engine whose
+// content source is another content server (a cache over HTTP or CORBA, or a merge)
+struct Chain
+{
+  struct GridDefInit
+  {
+    GridDefInit() { Identification::gridDef.init(CONFIG); }
+  } gridDefInit;
+
+  RedisLikeStorage redis;
+  std::shared_ptr<CountingCache> cache;
+  std::unique_ptr<CountingCache> middleCache;
+  std::unique_ptr<CountingMerge> middleMerge;
+  ContentServer::ServiceInterface *middle = nullptr;
+  CountingDataServer dataServer;
+
+  explicit Chain(bool merge)
+  {
+    addData(redis, "a", 3);
+    cache = std::make_shared<CountingCache>(redis);
+    if (merge)
+    {
+      middleMerge = std::make_unique<CountingMerge>(ContentServer::ContentServer_sptr_vec{cache});
+      middle = middleMerge.get();
+    }
+    else
+    {
+      middleCache = std::make_unique<CountingCache>(static_cast<ContentServer::ServiceInterface &>(*cache));
+      middle = middleCache.get();
+    }
+    dataServer.init(0, 1, "test", "", "", middle);
+    sync();
+    redis.producerListReads = 0;
+    dataServer.fullUpdates = 0;
+  }
+
+  ~Chain()
+  {
+    dataServer.shutdown();
+    if (middleCache)
+      middleCache->shutdown();
+    if (middleMerge)
+      middleMerge->shutdown();
+    cache->shutdown();
+  }
+
+  int middleReloads() const { return middleMerge ? middleMerge->reloads : middleCache->reloads; }
+
+  void sync()
+  {
+    // The order of the event threads does not matter, each step is repeated
+    for (int i = 0; i < 3; i++)
+    {
+      cache->sync();
+      if (middleMerge)
+        middleMerge->sync();
+      else
+        middleCache->sync();
+      dataServer.processEvents();
+    }
+  }
+
+  // Every node holds the records of the Redis, the data server the files of the node it uses
+  void requireFollowsRedis(const std::string &when)
+  {
+    BOOST_TEST_CONTEXT(when)
+    {
+      const auto expected = namesOf(filesOf(redis));
+      BOOST_TEST(namesOf(filesOf(*cache)) == expected);
+      BOOST_TEST(filesOf(*cache) == filesOf(redis));
+      BOOST_TEST(namesOf(filesOf(*middle)) == expected);
+      BOOST_TEST(dataServer.files() == filesOf(*middle));
+      BOOST_TEST(contentCount(*middle) == contentCount(redis));
+    }
+  }
+};
+
+const std::vector<bool> MIDDLE_IS_MERGE = {false, true};
+}  // namespace
+
+BOOST_DATA_TEST_CASE(new_writer_process_does_not_reload_the_chain, boost::unit_test::data::make(MIDDLE_IS_MERGE), merge)
+{
+  // The events of a Redis carry the start time of the process that wrote them. A new writer
+  // process is not a restart of the content server: nothing must be reloaded.
+  requireFixture(CONFIG);
+  Chain c(merge);
+  c.requireFollowsRedis("start");
+
+  c.redis.writerRestart();
+  addData(c.redis, "b", 2);
+  c.sync();
+  c.redis.writerRestart();
+  addData(c.redis, "c", 1);
+  c.sync();
+
+  BOOST_TEST(c.cache->reloads == 0);
+  BOOST_TEST(c.middleReloads() == 0);
+  BOOST_TEST(c.dataServer.fullUpdates == 0);
+  BOOST_TEST(c.redis.producerListReads == 0);
+  c.requireFollowsRedis("after new writers");
+  BOOST_TEST(c.dataServer.files().size() == 6U);
+}
+
+BOOST_DATA_TEST_CASE(switch_to_another_redis_reloads_the_chain_once,
+                     boost::unit_test::data::make(MIDDLE_IS_MERGE) *
+                         boost::unit_test::data::make(std::vector<T::EventId>{0, 1000}),
+                     merge,
+                     lastEventId)
+{
+  // The primary and secondary Redis have their own event, file and content ids, which may be
+  // below, above or among the old ones. After a switch every node must drop all it has and
+  // read everything from the new Redis, once, and then follow its events.
+  requireFixture(CONFIG);
+  Chain c(merge);
+  addData(c.redis, "b", 2);
+  c.sync();
+  c.requireFollowsRedis("before the switch");
+  BOOST_TEST_REQUIRE(c.dataServer.files().size() == 5U);
+
+  // File ids from one again: the same ids are other files now
+  c.redis.switchRedis(lastEventId, 0);
+  addData(c.redis, "other", 2);
+  c.sync();
+
+  BOOST_TEST(c.cache->reloads == 1);
+  BOOST_TEST(c.middleReloads() == 1);
+  BOOST_TEST(c.dataServer.fullUpdates == 1);
+  BOOST_TEST(c.redis.producerListReads == 1);
+  c.requireFollowsRedis("after the switch");
+  BOOST_TEST(c.dataServer.files().size() == 2U);
+
+  // The events of the new Redis are followed
+  addData(c.redis, "more", 3);
+  c.sync();
+  BOOST_TEST(c.cache->reloads == 1);
+  BOOST_TEST(c.middleReloads() == 1);
+  BOOST_TEST(c.dataServer.fullUpdates == 1);
+  c.requireFollowsRedis("after new events");
+  BOOST_TEST(c.dataServer.files().size() == 5U);
+}
 

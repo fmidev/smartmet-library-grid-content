@@ -12,6 +12,7 @@
 #include <boost/thread/thread.hpp>
 #include <grid-files/common/AttributeNode.h>
 #include <grid-files/common/Log.h>
+#include <algorithm>
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
@@ -554,7 +555,11 @@ void CacheImplementation::reloadData()
       mContentStorage->getLastEventInfo(0,0,eventInfo);
 
       mLastProcessedEventId = eventInfo.mEventId;
-      //mContentStorageStartTime = eventInfo.mServerTime;
+
+      // The data is now from this start of the storage: a reload asked by a client
+      // (_reload) must not be followed by a second one for the restart of the storage.
+      if (eventInfo.mServerTime > 0)
+        mContentStorageStartTime = eventInfo.mServerTime;
 
       mProducerCount = 0xFFFFFFFF;
       mGenerationCount = 0xFFFFFFFF;
@@ -597,6 +602,13 @@ void CacheImplementation::reloadData()
     }
     mReloadActivated = false;
     updateContent();
+
+    // The clients (a data server, query server, cache or merge) see a reload as a restart of
+    // this cache: they must drop what they hold and read everything again, since the event ids
+    // of the reloaded data may differ (another Redis after a switch). Set only now that the
+    // new data is searchable.
+    if (mContentStorage != nullptr)
+      mStartTime = std::max(time(nullptr),mStartTime + 1);
   }
   catch (...)
   {
@@ -3663,7 +3675,10 @@ int CacheImplementation::_getLastEventInfo(T::SessionId sessionId,uint requestin
   //FUNCTION_TRACE
   try
   {
-    eventInfo.mServerTime = mContentStorageStartTime;
+    // The start time is the one of this cache, not the one in the events of the storage, which
+    // can be the start time of the process that wrote the event (Redis). It changes only when
+    // this cache starts or reloads its data (reloadData).
+    eventInfo.mServerTime = mStartTime;
 
     if (mReloadActivated)
       return Result::DATA_NOT_FOUND;
@@ -3672,7 +3687,11 @@ int CacheImplementation::_getLastEventInfo(T::SessionId sessionId,uint requestin
       return Result::OK;
 
     if (mUpdateInProgress)
-      return mContentStorage->getLastEventInfo(sessionId,requestingServerId,eventInfo);
+    {
+      int result = mContentStorage->getLastEventInfo(sessionId,requestingServerId,eventInfo);
+      eventInfo.mServerTime = mStartTime;
+      return result;
+    }
 
     AutoReadLock lock(&mModificationLock);
 
@@ -3684,6 +3703,7 @@ int CacheImplementation::_getLastEventInfo(T::SessionId sessionId,uint requestin
       return Result::DATA_NOT_FOUND;
 
     eventInfo = *lastEvent;
+    eventInfo.mServerTime = mStartTime;
 
     return Result::OK;
   }
@@ -3707,8 +3727,15 @@ int CacheImplementation::_getEventInfoList(T::SessionId sessionId,uint requestin
     if (mUpdateInProgress &&  !mRequestForwardEnabled)
       return Result::OK;
 
+    // The events carry the start time of this cache, as in _getLastEventInfo
+
     if (mUpdateInProgress)
-      return mContentStorage->getEventInfoList(sessionId,requestingServerId,startEventId,maxRecords,eventInfoList);
+    {
+      int result = mContentStorage->getEventInfoList(sessionId,requestingServerId,startEventId,maxRecords,eventInfoList);
+      for (T::EventInfo *it = eventInfoList.getFirstEvent(); it != nullptr; it = it->nextItem)
+        it->mServerTime = mStartTime;
+      return result;
+    }
 
     AutoReadLock lock(&mModificationLock);
 
@@ -3718,6 +3745,8 @@ int CacheImplementation::_getEventInfoList(T::SessionId sessionId,uint requestin
     eventInfoList.clear();
 
     mEventInfoList.getEventInfoList(startEventId,maxRecords,eventInfoList);
+    for (T::EventInfo *it = eventInfoList.getFirstEvent(); it != nullptr; it = it->nextItem)
+      it->mServerTime = mStartTime;
     return Result::OK;
   }
   catch (...)
@@ -8405,8 +8434,11 @@ bool CacheImplementation::processNextEvents(uint& len,uint& ecnt)
     // A gap in the event ids means that events were lost from the window the content storage
     // retains: their changes cannot be applied anymore, so everything is reloaded.
 
+    // Without a last event id the storage had no events when the data was loaded (for example a
+    // content server whose event list was emptied by its own reload): all its events are new.
+
     T::EventInfo *firstEvent = eventInfoList.getFirstEvent();
-    if (firstEvent != nullptr  &&  firstEvent->mEventId > mLastProcessedEventId+1)
+    if (firstEvent != nullptr  &&  mLastProcessedEventId > 0  &&  firstEvent->mEventId > mLastProcessedEventId+1)
     {
       PRINT_EVENT_LINE(mDebugLog,"CacheImplementation::processEvents();Event id gap detected, reload required");
       mEventInfoList.clear();

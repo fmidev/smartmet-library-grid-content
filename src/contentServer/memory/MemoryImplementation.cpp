@@ -491,6 +491,9 @@ int MemoryImplementation::_reload(T::SessionId sessionId)
 
     mUpdateInProgress = false;
 
+    // The events were dropped: the clients must see the reload as a restart and read everything
+    mStartTime = std::max(time(nullptr),mStartTime + 1);
+
    return Result::OK;
   }
   catch (...)

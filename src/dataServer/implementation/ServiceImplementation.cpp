@@ -6108,7 +6108,13 @@ void ServiceImplementation::fullUpdate()
       mContentServerStartTime = eventInfo.mServerTime;
     }
     else
+    if (result == Result::DATA_NOT_FOUND)
     {
+      // No events yet: all of the next ones are new. After a restart or a reload of the content
+      // server (for example after a switch to another Redis) the ids can start below the old ones.
+      mLastProcessedEventId = 0;
+      if (eventInfo.mServerTime > 0)
+        mContentServerStartTime = eventInfo.mServerTime;
     }
 
     // Removing all file mappings
@@ -7021,15 +7027,16 @@ void ServiceImplementation::processEvents()
     int result = mContentServer->getLastEventInfo(mServerSessionId,mServerId,eventInfo);
     if (result == Result::DATA_NOT_FOUND)
     {
-      if (mContentServerStartTime > 0 &&  eventInfo.mServerTime > mContentServerStartTime)
+      // A zero start time is unknown (an older remote content server without events)
+      if (eventInfo.mServerTime > 0)
       {
-        if (mContentServerStartTime > 0)
+        if (mContentServerStartTime > 0 &&  eventInfo.mServerTime > mContentServerStartTime)
         {
           PRINT_DATA(mDebugLog, "#### Content server restart detected, full update required #######\n");
           fullUpdate();
         }
+        mContentServerStartTime = eventInfo.mServerTime;
       }
-      mContentServerStartTime = eventInfo.mServerTime;
       return;
     }
 
