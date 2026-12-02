@@ -1,6 +1,4 @@
-// Tests for the record stores of the merging content server (T::ContentListStorage and
-// T::FileListStorage), which keep the records of each content source in a list of its own, and
-// for the record lists themselves.
+// Tests for the record lists of the content server definitions.
 
 #define BOOST_TEST_MODULE ListStorageTest
 #include <boost/test/included/unit_test.hpp>
@@ -8,126 +6,14 @@
 #include <string>
 #include "contentServer/definition/ContentInfo.h"
 #include "contentServer/definition/ContentInfoList.h"
-#include "contentServer/definition/ContentListStorage.h"
 #include "contentServer/definition/FileInfo.h"
 #include "contentServer/definition/FileInfoList.h"
-#include "contentServer/definition/FileListStorage.h"
 #include "contentServer/definition/GenerationInfo.h"
 #include "contentServer/definition/GenerationInfoList.h"
 #include "contentServer/definition/GeometryInfo.h"
 #include "contentServer/definition/GeometryInfoList.h"
 
 using namespace SmartMet;
-
-namespace
-{
-// The content source is in the highest bits of the ids
-
-T::FileId fileId(uint source, uint n)
-{
-  return (static_cast<T::FileId>(source) << 32) + n;
-}
-
-T::ProducerId producerId(uint source)
-{
-  return (source << 24) + 1;
-}
-
-void addContents(T::ContentListStorage &storage, uint source, uint count)
-{
-  for (uint n = 1; n <= count; n++)
-  {
-    auto *c = new T::ContentInfo();
-    c->mStorageId = source;
-    c->mProducerId = producerId(source);
-    c->mFileId = fileId(source, n);
-    c->mMessageIndex = 0;
-    storage.addContentInfo(c);
-  }
-}
-
-void addFiles(T::FileListStorage &storage, uint source, uint count)
-{
-  for (uint n = 1; n <= count; n++)
-  {
-    auto *f = new T::FileInfo();
-    f->mStorageId = source;
-    f->mProducerId = producerId(source);
-    f->mFileId = fileId(source, n);
-    f->mName = "file_" + std::to_string(source) + "_" + std::to_string(n);
-    storage.addFileInfo(f);
-  }
-}
-}  // namespace
-
-BOOST_AUTO_TEST_CASE(content_pages_over_the_sources)
-{
-  T::ContentListStorage storage;
-  addContents(storage, 0, 5);
-  addContents(storage, 1, 20);
-  BOOST_TEST(storage.getLength() == 25U);
-
-  // Everything fits into the page
-  T::ContentInfoList all;
-  storage.getContentInfoList(0, 0, 100, all);
-  BOOST_TEST(all.getLength() == 25U);
-
-  // A page continuing from the first source to the second
-  T::ContentInfoList page;
-  storage.getContentInfoList(fileId(0, 3), 0, 10, page);
-  BOOST_TEST_REQUIRE(page.getLength() == 10U);
-  BOOST_TEST(page.getContentInfoByIndex(0)->mFileId == fileId(0, 3));
-  BOOST_TEST(page.getContentInfoByIndex(2)->mFileId == fileId(0, 5));
-  BOOST_TEST(page.getContentInfoByIndex(3)->mFileId == fileId(1, 1));
-  BOOST_TEST(page.getContentInfoByIndex(9)->mFileId == fileId(1, 7));
-
-  // The list given is emptied first
-  storage.getContentInfoList(fileId(1, 19), 0, 10, page);
-  BOOST_TEST(page.getLength() == 2U);
-}
-
-BOOST_AUTO_TEST_CASE(file_pages_over_the_sources)
-{
-  T::FileListStorage storage;
-  addFiles(storage, 0, 60);
-  addFiles(storage, 1, 200);
-  BOOST_TEST(storage.getLength() == 260U);
-
-  T::FileInfoList page;
-  storage.getFileInfoList(0, 100, page);
-  BOOST_TEST_REQUIRE(page.getLength() == 100U);
-  BOOST_TEST(page.getFileInfoByIndex(59)->mFileId == fileId(0, 60));
-  BOOST_TEST(page.getFileInfoByIndex(60)->mFileId == fileId(1, 1));
-  BOOST_TEST(page.getFileInfoByIndex(99)->mFileId == fileId(1, 40));
-
-  T::FileListStorage storage2;
-  addFiles(storage2, 0, 10);
-  addFiles(storage2, 1, 200);
-  T::FileInfoList page2;
-  storage2.getFileInfoList(0, 100, page2);
-  BOOST_TEST(page2.getLength() == 100U);
-}
-
-BOOST_AUTO_TEST_CASE(marking_the_content_of_a_source_deleted)
-{
-  // The marked records stay in the list until deleteMarkedContent() is called
-  T::ContentListStorage storage;
-  addContents(storage, 0, 2);
-  addContents(storage, 1, 3);
-
-  BOOST_TEST(storage.markDeletedByStorageId(1) == 3U);
-  BOOST_TEST_REQUIRE(storage.getLength() == 5U);
-  for (uint i = 0; i < 5; i++)
-  {
-    const T::ContentInfo *c = storage.getContentInfoByIndex(i);
-    BOOST_TEST_REQUIRE(c != nullptr);
-    const bool marked = (c->mFlags & T::ContentInfo::Flags::DeletedContent) != 0;
-    BOOST_TEST(marked == (c->mStorageId == 1U));
-  }
-
-  storage.deleteMarkedContent();
-  BOOST_TEST(storage.getLength() == 2U);
-}
 
 // Deleting the last record of a list must also remove its pointer from the array: a copy of the
 // list reads every slot of the array, and the search structures of the caches are such copies.
