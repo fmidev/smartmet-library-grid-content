@@ -18,6 +18,7 @@
 #include <set>
 #include <chrono>
 #include <functional>
+#include <optional>
 #include <ctime>
 #include <string>
 #include "TestCommon.h"
@@ -919,5 +920,189 @@ BOOST_AUTO_TEST_CASE(corrected_run_is_added_only_after_the_faulty_one_is_deleted
   BOOST_TEST(c.cache->reloads == 0);
   BOOST_TEST(c.middleReloads() == 0);
   BOOST_TEST(c.dataServer.fullUpdates == 0);
+}
+
+namespace
+{
+// The ensemble GRIBs have three messages of the same size, each file its own constant value
+const std::string CONTROL = std::filesystem::absolute("ensemble/control.grib").string();    // 4
+const std::string MEMBER1 = std::filesystem::absolute("ensemble/member1.grib").string();    // 1
+const std::string CONTROL2 = std::filesystem::absolute("ensemble/control2.grib").string();  // 5
+
+// The content records of the messages of a GRIB file, at positions shifted by offset bytes
+void addContentRecords(const std::string &grib, T::FilePosition offset, T::ContentInfoList &contents)
+{
+  GRID::GridFile gridFile;
+  gridFile.read(grib);
+  for (uint i = 0; i < gridFile.getNumberOfMessages(); i++)
+  {
+    GRID::Message *message = gridFile.getMessageByIndex(i);
+    auto *c = new T::ContentInfo();
+    c->mMessageIndex = i;
+    c->mFileType = message->getMessageType();
+    c->mFilePosition = message->getFilePosition() + offset;
+    c->mMessageSize = message->getMessageSize();
+    c->setForecastTime(message->getForecastTime());
+    c->mFmiParameterId = message->getFmiParameterId();
+    c->setFmiParameterName(message->getFmiParameterName());
+    c->mFmiParameterLevelId = message->getFmiParameterLevelId();
+    c->mParameterLevel = message->getGridParameterLevel();
+    c->mForecastType = message->getForecastType();
+    c->mForecastNumber = message->getForecastNumber();
+    c->mGeometryId = message->getGridGeometryId();
+    c->mSourceId = 100;
+    contents.addContentInfo(c);
+  }
+}
+
+// A file is replaced by renaming a new file over it, never rewritten in place
+void replaceFile(const std::string &name, const std::string &contents)
+{
+  writeFile(name + ".new", contents);
+  std::filesystem::rename(name + ".new", name);
+}
+
+class ReregisteringContentServer : public TestContentServer
+{
+ public:
+  // The next added file gets this id (as when the ids of a deleted run are given again)
+  void giveFileIdAgain(T::FileId fileId) { mMaxFileId = fileId - 1; }
+};
+
+// A content server with the first version of a file (the messages of the control forecast,
+// value 4), and a data server following its events. The second version has the messages of
+// another forecast first: the messages of the second control forecast (value 5) are after them.
+struct ChangingFile
+{
+  struct GridDefInit
+  {
+    GridDefInit() { Identification::gridDef.init(CONFIG); }
+  } gridDefInit;
+
+  TempDir dir{"datachange"};
+  const std::string name = dir.name() + "/x.grib";
+  ReregisteringContentServer contentServer;
+  TestDataServer dataServer;
+  T::ProducerInfo producer;
+  T::GenerationInfo generation;
+  T::FileId fileId = 0;
+
+  ChangingFile()
+  {
+    contentServer.init(false, false, false, true, "/nonexistent", 0);
+    dataServer.init(0, 1, "test", "", "", &contentServer);
+    producer = makeProducer("P");
+    BOOST_TEST_REQUIRE(contentServer.addProducerInfo(SESSION, producer) == 0);
+    generation = makeGeneration(producer.mProducerId, "P:1", BASE_TIME);
+    BOOST_TEST_REQUIRE(contentServer.addGenerationInfo(SESSION, generation) == 0);
+
+    writeFile(name, readFile(CONTROL));
+    fileId = registerFile(CONTROL, 0);
+    dataServer.fullUpdate();
+    dataServer.processEvents();
+  }
+
+  ~ChangingFile()
+  {
+    dataServer.shutdown();
+    contentServer.shutdown();
+  }
+
+  T::FileId registerFile(const std::string &grib, T::FilePosition offset)
+  {
+    T::FileInfo f = makeFile(producer.mProducerId, generation.mGenerationId, name);
+    f.mFileType = T::FileTypeValue::Grib2;
+    f.mServerType = T::FileInfo::ServerType::Filesys;
+    T::ContentInfoList contents;
+    addContentRecords(grib, offset, contents);
+    BOOST_TEST_REQUIRE(contentServer.addFileInfoWithContentList(SESSION, f, contents) == 0);
+    return f.mFileId;
+  }
+
+  void writeSecondVersion() { replaceFile(name, readFile(MEMBER1) + readFile(CONTROL2)); }
+
+  T::FileId registerSecondVersion()
+  {
+    return registerFile(CONTROL2, std::filesystem::file_size(MEMBER1));
+  }
+
+  // The value of a message, or nothing if the request fails
+  std::optional<double> value(T::MessageIndex index)
+  {
+    T::GridData data;
+    int result = -1;
+    try
+    {
+      result = dataServer.getGridData(SESSION, fileId, index, data);
+    }
+    catch (...)
+    {
+      result = -1;
+    }
+    if (result != 0 || data.mValues.empty())
+      return std::nullopt;
+    return data.mValues[0];
+  }
+
+  void requireValues(double expected, const std::string &when)
+  {
+    BOOST_TEST_CONTEXT(when)
+    {
+      for (T::MessageIndex i = 0; i < 3; i++)
+      {
+        auto v = value(i);
+        BOOST_TEST_REQUIRE(v.has_value(), "message " << i);
+        BOOST_TEST(*v == expected, "message " << i);
+      }
+    }
+  }
+};
+
+double firstValueOf(GRID::GridFile &gridFile, uint index)
+{
+  T::ParamValue_vec values;
+  GRID::Message *message = gridFile.getMessageByIndex(index);
+  BOOST_TEST_REQUIRE(message != nullptr);
+  message->getGridValueVector(values);
+  BOOST_TEST_REQUIRE(!values.empty());
+  return values[0];
+}
+}  // namespace
+
+BOOST_AUTO_TEST_CASE(updated_file_is_read_at_its_new_message_positions)
+{
+  // A file registered again under the same name (FILE_UPDATED, the same file id) has its
+  // messages at other positions: the data server must read them there, not keep the old
+  // message list and mapping. A request in flight keeps the old version.
+  requireFixture(CONFIG);
+  ChangingFile c;
+  c.requireValues(4, "first version");
+  GRID::GridFile_sptr old = c.dataServer.getGridFile(c.fileId);
+  BOOST_TEST_REQUIRE(old.get() != nullptr);
+  BOOST_TEST_REQUIRE(old->isMemoryMapped());
+
+  c.writeSecondVersion();
+  BOOST_TEST_REQUIRE(c.registerSecondVersion() == c.fileId);
+  c.dataServer.processEvents();
+
+  c.requireValues(5, "second version");
+  BOOST_TEST(firstValueOf(*old, 0) == 4);
+}
+
+BOOST_AUTO_TEST_CASE(file_added_again_with_the_same_id_is_read_at_its_new_message_positions)
+{
+  // A deleted file added again with the same name and id (FILE_DELETED, FILE_ADDED) must be
+  // read at its new message positions, also within the time a deleted file is still served
+  requireFixture(CONFIG);
+  ChangingFile c;
+  c.requireValues(4, "first version");
+
+  BOOST_TEST_REQUIRE(c.contentServer.deleteFileInfoById(SESSION, c.fileId) == 0);
+  c.writeSecondVersion();
+  c.contentServer.giveFileIdAgain(c.fileId);
+  BOOST_TEST_REQUIRE(c.registerSecondVersion() == c.fileId);
+  c.dataServer.processEvents();
+
+  c.requireValues(5, "second version");
 }
 

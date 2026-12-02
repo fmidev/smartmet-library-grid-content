@@ -5900,41 +5900,28 @@ void ServiceImplementation::addFile(T::FileInfo& fileInfo,T::ContentInfoList& co
     else
       filename = fileInfo.mName;
 
-    GRID::GridFile_sptr storageFile = mGridFileManager.getFileByIdNoMapping(fileInfo.mFileId);
+    // A grid file with the same id is replaced by a new one built from the given (current)
+    // content records: the file was added again after a delete, often with the same name, or
+    // updated, and the positions of its messages may have changed. The old grid file must not be
+    // used with the new records, nor the new records with its mapping. Requests in flight keep
+    // the old object (and its mapping) alive through their shared pointers.
 
-    GRID::GridFile *gridFile = nullptr;
-    if (storageFile)
-    {
-      // File already in the content storage
-      gridFile = storageFile.get();
+    mGridFileManager.deleteFileById(fileInfo.mFileId);
 
-      if (gridFile->getFileName() != filename)
-      {
-        // The filename does not match to the found grid file. We should remove the old file.
+    auto *gridFile = new GRID::GridFile();
+    gridFile->setFileName(filename);
+    gridFile->setFileId(fileInfo.mFileId);
+    gridFile->setProducerId(fileInfo.mProducerId);
+    gridFile->setGenerationId(fileInfo.mGenerationId);
+    gridFile->setSourceId(fileInfo.mSourceId);
+    gridFile->setDeletionTime(fileInfo.mDeletionTime);
+    gridFile->setProtocol(fileInfo.mProtocol);
+    gridFile->setServerType(fileInfo.mServerType);
+    gridFile->setServer(fileInfo.mServer);
+    gridFile->setSize(fileInfo.mSize);
 
-        // std::cout << "DELETING FILE INFO : " << gridFile->getFileName() << " : " << filename << "\n";
-        mGridFileManager.deleteFileById(fileInfo.mFileId);
-        gridFile = nullptr;
-      }
-    }
-
-    if (gridFile == nullptr)
-    {
-      gridFile = new GRID::GridFile();
-      gridFile->setFileName(filename);
-      gridFile->setFileId(fileInfo.mFileId);
-      gridFile->setProducerId(fileInfo.mProducerId);
-      gridFile->setGenerationId(fileInfo.mGenerationId);
-      gridFile->setSourceId(fileInfo.mSourceId);
-      gridFile->setDeletionTime(fileInfo.mDeletionTime);
-      gridFile->setProtocol(fileInfo.mProtocol);
-      gridFile->setServerType(fileInfo.mServerType);
-      gridFile->setServer(fileInfo.mServer);
-      gridFile->setSize(fileInfo.mSize);
-
-      if (fileInfo.mFlags & T::FileInfo::Flags::LocalCacheRecommended)
-        gridFile->setFlags(GRID::GridFile::Flags::LocalCacheExpected);
-    }
+    if (fileInfo.mFlags & T::FileInfo::Flags::LocalCacheRecommended)
+      gridFile->setFlags(GRID::GridFile::Flags::LocalCacheExpected);
 
     /*
     T::ProducerInfo producerInfo;
@@ -5955,7 +5942,10 @@ void ServiceImplementation::addFile(T::FileInfo& fileInfo,T::ContentInfoList& co
       for (uint t=0; t<cLen; t++)
       {
         if (mShutdownRequested)
+        {
+          delete gridFile;
           return;
+        }
 
         T::ContentInfo *info = contentList.getContentInfoByIndex(t);
 
@@ -5979,25 +5969,16 @@ void ServiceImplementation::addFile(T::FileInfo& fileInfo,T::ContentInfoList& co
       }
     }
 
-    if (gridFile->getModificationTime() != 0)
-    {
-      if (!storageFile)
-      {
-        mGridFileManager.addFile(gridFile);
-      }
-    }
-    else
+    if (gridFile->getModificationTime() == 0)
     {
       // The grid file does not exist.
-
-      if (!storageFile)
-        delete gridFile;
-
+      delete gridFile;
       return;
     }
 
     gridFile->setAccessTime(checkTime);
     gridFile->setCheckTime(checkTime);
+    mGridFileManager.addFile(gridFile);
   }
   catch (...)
   {
@@ -6511,55 +6492,31 @@ void ServiceImplementation::event_fileDeleted(T::EventInfo& eventInfo)
 
 /*! \brief Data Server: Event file updated. */
 
-void ServiceImplementation::event_fileUpdated(T::EventInfo& /*eventInfo*/)
+void ServiceImplementation::event_fileUpdated(T::EventInfo& eventInfo)
 {
   FUNCTION_TRACE
   try
   {
-#if 0
-    //printf("EVENT[%llu]: filedUpdated(%u)\n",eventInfo.mEventId,eventInfo.mId1);
+    // The file was registered again, usually because it has changed: the positions of its
+    // messages may have changed too. The grid file is built again from the current content
+    // records (addFile replaces the old one), whatever the registered modification time says.
 
-    GRID::GridFile_sptr storageFile = mGridFileManager.getFileByIdNoMapping(eventInfo.mId1);
-    if (storageFile)
-    {
-      GRID::GridFile *gridFile = storageFile.get();
-      std::string filename = gridFile->getFileName();
-
-      if (getFileModificationTime(filename.c_str()) == gridFile->getModificationTime())
-      {
-        // The file has not been modified.
-        //printf("-- no update required\n");
-        return;
-      }
-
-      //printf("-- update required\n");
-      // Removing the current file.
-      mGridFileManager.deleteFileById(eventInfo.mId1);
-    }
-
-    // Adding a new file information.
     T::FileInfo fileInfo;
-    int result = mContentServer->getFileInfoById(mServerSessionId,eventInfo.mId1,fileInfo);
-    if (result != 0)
+    T::ContentInfoList contentList;
+    if (!getFileAndContentList(eventInfo.mId1,fileInfo,contentList))
     {
-      PRINT_DATA(mDebugLog,"%s:%d: Cannot get the file info (fileId=%lu) from the content server\n",__FILE__,__LINE__,eventInfo.mId1);
-      PRINT_DATA(mDebugLog,"-- %d : %s\n",result,ContentServer::getResultString(result).c_str());
+      mGridFileManager.deleteFileById(eventInfo.mId1);
       return;
     }
 
-    T::ContentInfoList currentContentList;
-
-    // If the content list is not predefined the we should remove it and replace it with a new list.
-    result = mContentServer->getContentListByFileId(mServerSessionId,fileInfo.mFileId,currentContentList);
-    if (result != 0)
+    if (contentList.getLength() == 0)
     {
-      PRINT_DATA(mDebugLog,"%s:%d: Cannot get the content list (fileId=%lu) from the content server!\n",__FILE__,__LINE__,fileInfo.mFileId);
-      PRINT_DATA(mDebugLog,"-- %d : %s\n",result,ContentServer::getResultString(result).c_str());
+      // The content comes with its own events (or the file is loaded when it is asked for)
+      mGridFileManager.deleteFileById(eventInfo.mId1);
       return;
     }
 
-    addFile(fileInfo,currentContentList);
-#endif
+    addFile(fileInfo,contentList);
   }
   catch (...)
   {
