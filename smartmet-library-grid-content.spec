@@ -66,6 +66,7 @@ Requires: smartmet-library-spine >= 26.12.3
 #TestRequires: smartmet-library-spine-devel >= 26.12.3
 #TestRequires: smartmet-library-grid-files-test >= 26.10.16
 #TestRequires: smartmet-test-data
+#TestRequires: redis
 
 Provides: %{SPECNAME}
 
