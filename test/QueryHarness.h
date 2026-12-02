@@ -12,6 +12,7 @@
 #include <grid-files/grid/GridFile.h>
 #include <grid-files/grid/Message.h>
 #include <grid-files/identification/GridDef.h>
+#include <grid-files/common/AutoWriteLock.h>
 #include <grid-files/common/Typedefs.h>
 #include <grid-files/grid/Typedefs.h>
 #include <boost/test/included/unit_test.hpp>
@@ -70,6 +71,26 @@ class TestContentServer : public ContentServer::MemoryImplementation
     BOOST_TEST_REQUIRE(producerListCalls >= calls + 2, "the query server did not read the producers");
   }
 
+ // As a switch to another Redis: nothing of the old content is left, the ids start from one
+  // again (the same ids can name other records), and the start time is newer
+  void switchStorage()
+  {
+    AutoWriteLock lock(&mModificationLock);
+    mFileInfoListByName.clear();
+    mFileInfoList.clear();
+    mProducerInfoList.clear();
+    mGenerationInfoList.clear();
+    mGeometryInfoList.clear();
+    mEventInfoList.clear();
+    for (int t = CONTENT_LIST_COUNT - 1; t >= 0; t--)
+      mContentInfoList[t].clear();
+    mMaxEventId = 0;
+    mMaxFileId = 0;
+    mMaxProducerId = 0;
+    mMaxGenerationId = 0;
+    mStartTime += 10;
+  }
+
  protected:
   int _getContentChangeTime(T::SessionId sessionId, time_t &t) override
   {
@@ -86,6 +107,13 @@ class TestContentServer : public ContentServer::MemoryImplementation
  private:
   std::atomic<uint> producerListCalls{0};
   std::atomic<time_t> changeTime{0};
+};
+
+// A data server whose full update can be run by the tests (no event thread is started)
+class UpdatableDataServer : public DataServer::ServiceImplementation
+{
+ public:
+  using DataServer::ServiceImplementation::fullUpdate;
 };
 
 class GridWorld
@@ -164,7 +192,8 @@ class GridWorld
   // Register a producer with one generation and the given GRIB files
   T::GenerationId addProducer(const std::string &producer,
                               const std::string &analysisTime,
-                              const std::vector<std::string> &files)
+                              const std::vector<std::string> &files,
+                              bool swapMessageIndexes = false)
   {
     T::ProducerId producerId = producerIds[producer];
     if (producerId == 0)
@@ -184,23 +213,49 @@ class GridWorld
     g.mStatus = T::GenerationInfo::Status::Ready;
     g.mSourceId = 100;
     BOOST_TEST_REQUIRE(contentServer.addGenerationInfo(0, g) == 0);
-    addFiles(producer, g.mGenerationId, files);
+    addFiles(producer, g.mGenerationId, files, {}, swapMessageIndexes);
     return g.mGenerationId;
   }
 
+  // The producers are registered again (after TestContentServer::switchStorage)
+  void forgetProducers() { producerIds.clear(); }
+
   // Register GRIB files into a generation of the producer. With a filter only the accepted
   // messages are registered (the parameter mappings are generated for all of them, so that the
-  // rest can be registered after start()).
+  // rest can be registered after start()). The message indexes of neighbouring messages of the
+  // same parameter and time (two levels) can be swapped: other records under the same file id and
+  // message index.
   void addFiles(const std::string &producer,
                 T::GenerationId generationId,
                 const std::vector<std::string> &files,
-                const std::function<bool(const GRID::Message &)> &filter = {})
+                const std::function<bool(const GRID::Message &)> &filter = {},
+                bool swapMessageIndexes = false)
   {
     const T::ProducerId producerId = producerIds[producer];
     for (const auto &file : files)
     {
       GRID::GridFile gridFile;
       gridFile.read(file);
+
+      std::map<uint, uint> messageIndexes;
+      if (swapMessageIndexes)
+      {
+        std::map<std::string, std::vector<uint>> byParameter;
+        for (uint i = 0; i < gridFile.getNumberOfMessages(); i++)
+        {
+          GRID::Message *message = gridFile.getMessageByIndex(i);
+          const char *name = message->getFmiParameterName();
+          byParameter[std::string(name != nullptr ? name : "") + " " +
+                      std::to_string(message->getForecastTimeT())]
+              .push_back(i);
+        }
+        for (const auto &p : byParameter)
+          for (std::size_t j = 0; j + 1 < p.second.size(); j += 2)
+          {
+            messageIndexes[p.second[j]] = p.second[j + 1];
+            messageIndexes[p.second[j + 1]] = p.second[j];
+          }
+      }
 
       T::FileInfo f;
       f.mProducerId = producerId;
@@ -218,7 +273,7 @@ class GridWorld
         const char *name = message->getFmiParameterName();
         const bool accepted = (!filter || filter(*message));
         auto *c = (accepted ? new T::ContentInfo() : &ignored);
-        c->mMessageIndex = i;
+        c->mMessageIndex = (messageIndexes.count(i) != 0 ? messageIndexes[i] : i);
         c->mFileType = message->getMessageType();
         c->mFilePosition = message->getFilePosition();
         c->mMessageSize = message->getMessageSize();
@@ -255,7 +310,7 @@ class GridWorld
   const std::string &aliasMappingFileName() const { return aliasMappingFile->name(); }
 
   TestContentServer contentServer;
-  DataServer::ServiceImplementation dataServer;
+  UpdatableDataServer dataServer;
   QueryServer::ServiceImplementation queryServer;
 
  private:

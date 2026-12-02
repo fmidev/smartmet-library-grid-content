@@ -600,6 +600,8 @@ class ServiceImplementation : public ServiceInterface
      ContentCacheEntry_sptr findContentCacheEntry(std::size_t& hash,std::size_t hash3,bool& newEntry);
      void           updateContentCacheEntry(ContentCacheEntry& entry,bool newEntry,T::SessionId sessionId,UInt64 producerHash,T::GenerationId generationId,T::ParamKeyType parameterKeyType,const std::string& parameterKey,T::ParamLevelId parameterLevelId,T::ParamLevel level,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId geometryId,std::size_t& hash,std::size_t hash3);
      void           searchContentList(T::ContentInfoList& contentList,T::ProducerId producerId,T::GenerationId generationId,T::ParamKeyType parameterKeyType,const std::string& parameterKey,uint fmiId,T::ParamLevelId parameterLevelId,T::ParamLevel level,T::ForecastType forecastType,T::ForecastNumber forecastNumber,T::GeometryId geometryId,time_t forecastTime,T::ContentInfoList& cList);
+     void           clearContentSearchCacheIfRequired();
+     void           clearContentCacheIfRequired();
      void           storeContentSearchResult(std::size_t hash2,const std::shared_ptr<T::ContentInfoList>& cList,UInt64 producerHash,T::GenerationId generationId);
      void           storeContentCacheEntry(std::size_t hash,const ContentCacheEntry_sptr& entry);
      void           updateRequestStatistics(time_t& prevTime,Int64& prevCounter);

@@ -802,6 +802,7 @@ BOOST_FIXTURE_TEST_CASE(value_vector_of_a_geometry, Fixture)
         BOOST_TEST(attributes.getLength() == attributeCount);
       });
 }
+
 BOOST_AUTO_TEST_CASE(height_level_values_of_point_lists_with_the_same_first_point)
 {
   // The value at a height is interpolated between the pressure levels around it using the
@@ -852,6 +853,89 @@ BOOST_AUTO_TEST_CASE(height_level_values_of_point_lists_with_the_same_first_poin
       });
 }
 
+BOOST_AUTO_TEST_CASE(heights_after_a_switch_come_from_the_new_content)
+{
+  // After a switch of the content source the same file id and message index can name another
+  // message: the cached heights of the old message must not be used. Here the same file is
+  // registered again with the message indexes of neighbouring levels of each parameter swapped,
+  // so the correct value is the same as before the switch, and the old heights under the same
+  // keys are of other levels.
+  requireFixture(ECP);
+  withFmiErrors(
+      []
+      {
+        GridWorld world;
+        world.addProducer(PRESSURE_PRODUCER, "20080909T000000", {ECP});
+        world.start("", PRESSURE_PRODUCER + ";2;" + PRESSURE_PRODUCER + ";GeopHeight;1.0\n");
+
+        const std::string param = "Temperature:" + PRESSURE_PRODUCER + ":5901:2:M2000";
+        const std::string time = "20080909T120000";
+        std::vector<T::Coordinate> points = {T::Coordinate(LON1, LAT1), T::Coordinate(8.0, 61.0)};
+
+        auto run = [&]()
+        {
+          std::vector<T::ParamValue> values;
+          int ret = world.queryServer.getParameterValuesByPointListAndTime(
+              0,
+              PRESSURE_PRODUCER,
+              param,
+              T::CoordinateTypeValue::LATLON_COORDINATES,
+              points,
+              time,
+              T::AreaInterpolationMethod::Linear,
+              T::TimeInterpolationMethod::Linear,
+              T::LevelInterpolationMethod::Linear,
+              values);
+          if (ret != 0)
+            values.clear();
+          return values;
+        };
+
+        const auto expected = run();
+        BOOST_TEST_REQUIRE(expected.size() == points.size());
+        for (auto v : expected)
+          BOOST_TEST_REQUIRE(v != ParamValueMissing);
+
+        T::ContentInfoList before;
+        BOOST_TEST_REQUIRE(world.contentServer.getContentList(0, 0, 0, 1000000, before) == 0);
+
+        world.contentServer.switchStorage();
+        world.forgetProducers();
+        world.addProducer(PRESSURE_PRODUCER, "20080909T000000", {ECP}, true);
+        world.dataServer.fullUpdate();
+
+        T::ContentInfoList after;
+        BOOST_TEST_REQUIRE(world.contentServer.getContentList(0, 0, 0, 1000000, after) == 0);
+        BOOST_TEST_REQUIRE(after.getLength() == before.getLength());
+        BOOST_TEST_REQUIRE(after.getContentInfoByIndex(0)->mFileId ==
+                           before.getContentInfoByIndex(0)->mFileId);
+
+        // The grid-files value cache of the data server is keyed by the file id and message index
+        // too (fixed in grid-files). It is flushed here, so that only the cache of the query
+        // server is tested also with an older grid-files.
+        for (int i = 0; i < 400; i++)
+        {
+          std::vector<T::Coordinate> other = {T::Coordinate(20.0 + i * 0.01, 60.0)};
+          T::ParamValue_vec values;
+          double_vec none;
+          world.dataServer.getGridValueVectorByCoordinateList(
+              0, after.getContentInfoByIndex(0)->mFileId, i % after.getLength(),
+              T::CoordinateTypeValue::LATLON_COORDINATES, other, T::AreaInterpolationMethod::Linear,
+              0, none, values);
+        }
+
+        // The query server sees the switch within a few seconds
+        std::vector<T::ParamValue> values;
+        for (int i = 0; i < 100; i++)
+        {
+          values = run();
+          if (values == expected)
+            break;
+          std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+        BOOST_TEST(values == expected, boost::test_tools::per_element());
+      });
+}
 
 BOOST_AUTO_TEST_CASE(height_far_outside_the_levels_is_missing)
 {

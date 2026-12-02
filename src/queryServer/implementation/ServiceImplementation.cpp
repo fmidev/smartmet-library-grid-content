@@ -14,6 +14,7 @@
 #include <macgyver/NumericCast.h>
 #include <macgyver/Hash.h>
 #include <fmt/format.h>
+#include <boost/functional/hash.hpp>
 #include <boost/numeric/conversion/cast.hpp>
 #include <gis/DEM.h>
 #include <gis/LandCover.h>
@@ -6244,6 +6245,12 @@ void ServiceImplementation::checkThreadCacheState()
 
     if ((mContentSearchCache_clearTime + mContentSearchCache_clearInterval) < currentTime)
       mContentSearchCache_clearRequiredTime = currentTime;
+
+    // A requested clear (a restart or switch of the content server) must take effect before
+    // the caches are searched, not only when something is added to them: otherwise the
+    // records of the old content server are found under the same keys.
+    clearContentSearchCacheIfRequired();
+    clearContentCacheIfRequired();
   }
   catch (...)
   {
@@ -6423,9 +6430,10 @@ void ServiceImplementation::searchContentList(T::ContentInfoList& contentList,T:
 
 
 
-/*! \brief Query Server: Store the search result into the content search cache (clearing the cache first when required). */
+/*! \brief Query Server: Clear the content search cache of this thread if a clear was requested (for example after a
+           restart or a switch of the content server), or if it is full. */
 
-void ServiceImplementation::storeContentSearchResult(std::size_t hash2,const std::shared_ptr<T::ContentInfoList>& cList,UInt64 producerHash,T::GenerationId generationId)
+void ServiceImplementation::clearContentSearchCacheIfRequired()
 {
   try
   {
@@ -6445,6 +6453,60 @@ void ServiceImplementation::storeContentSearchResult(std::size_t hash2,const std
       mContentSearchCache_misses = 0;
       mContentSearchCache_inserts = 0;
     }
+  }
+  catch (...)
+  {
+    throw Fmi::Exception(BCP, "Operation failed!", nullptr);
+  }
+}
+
+
+
+
+
+/*! \brief Query Server: Clear the content cache of this thread if a clear was requested (for example after a restart
+           or a switch of the content server), or if it is full. */
+
+void ServiceImplementation::clearContentCacheIfRequired()
+{
+  try
+  {
+    UInt64 globalGeneration = mContentCache_globalGeneration.load();
+    if (mContentCache_clearTime < mContentCache_clearRequiredTime ||
+        mContentCache_seenGlobalGeneration != globalGeneration ||
+        mContentCache_records > mContentCache_maxRecordsPerThread)
+    {
+      mContentCache_seenGlobalGeneration = globalGeneration;
+      //printf("CLEAR CONTENT CACHE %ld %ld %ld\n",mContentCache_records,mContentCache_maxRecordsPerThread,(std::size_t)mContentCache_size);
+      mContentCache_size -= mContentCache_records;
+      mContentCache.clear();
+      mContentCache_hits = 0;
+      mContentCache_misses = 0;
+      mContentCache_inserts = 0;
+      mContentCache_records = 0;
+      mContentCache_clearTime = time(nullptr);
+      mContentCache_stats.starttime = Fmi::SecondClock::universal_time();
+
+      mLevelContentCache.clear();
+    }
+  }
+  catch (...)
+  {
+    throw Fmi::Exception(BCP, "Operation failed!", nullptr);
+  }
+}
+
+
+
+
+
+/*! \brief Query Server: Store the search result into the content search cache (clearing the cache first when required). */
+
+void ServiceImplementation::storeContentSearchResult(std::size_t hash2,const std::shared_ptr<T::ContentInfoList>& cList,UInt64 producerHash,T::GenerationId generationId)
+{
+  try
+  {
+    clearContentSearchCacheIfRequired();
 
     auto rr = mContentSearchCache.find(hash2);
     if (rr == mContentSearchCache.end())
@@ -6492,24 +6554,7 @@ void ServiceImplementation::storeContentCacheEntry(std::size_t hash,const Conten
 {
   try
   {
-    UInt64 globalGeneration = mContentCache_globalGeneration.load();
-    if (mContentCache_clearTime < mContentCache_clearRequiredTime ||
-        mContentCache_seenGlobalGeneration != globalGeneration ||
-        mContentCache_records > mContentCache_maxRecordsPerThread)
-    {
-      mContentCache_seenGlobalGeneration = globalGeneration;
-      //printf("CLEAR CONTENT CACHE %ld %ld %ld\n",mContentCache_records,mContentCache_maxRecordsPerThread,(std::size_t)mContentCache_size);
-      mContentCache_size -= mContentCache_records;
-      mContentCache.clear();
-      mContentCache_hits = 0;
-      mContentCache_misses = 0;
-      mContentCache_inserts = 0;
-      mContentCache_records = 0;
-      mContentCache_clearTime = time(nullptr);
-      mContentCache_stats.starttime = Fmi::SecondClock::universal_time();
-
-      mLevelContentCache.clear();
-    }
+    clearContentCacheIfRequired();
 
     if (mContentCache.find(hash) == mContentCache.end())
     {
@@ -12243,7 +12288,15 @@ bool ServiceImplementation::getHeightValueVector(const T::ContentInfo& info,ucha
     short areaInterpolationMethod = T::AreaInterpolationMethod::Linear;
     double_vec modificationParameters;
 
-    std::size_t key = ((std::size_t)info.mFileId << 24) + info.mMessageIndex + coordinateHash;
+    // The file id and message index name another message after a switch of the content source
+    // or when a file is registered again: the position and size of the message and the record's
+    // modification time are in the key too (the time only as a value that changes).
+    std::size_t key = coordinateHash;
+    boost::hash_combine(key,info.mFileId);
+    boost::hash_combine(key,info.mMessageIndex);
+    boost::hash_combine(key,info.mFilePosition);
+    boost::hash_combine(key,info.mMessageSize);
+    boost::hash_combine(key,info.mModificationTime);
 
     auto it = mHeightVecCache.find(key);
     if (it)
@@ -12682,6 +12735,7 @@ void ServiceImplementation::checkContentServerRestart()
           mContentCache_globalGeneration++;
 
           mPointHeightCache.clear();
+          mHeightVecCache.clear();
           mLevelRangeCache.clear();
           mLevelContentCache.clear();
 
