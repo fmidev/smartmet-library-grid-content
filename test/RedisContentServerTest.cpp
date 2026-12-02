@@ -651,3 +651,86 @@ BOOST_AUTO_TEST_CASE(clear_by_another_process_reloads_the_readers_at_once)
 }
 
 BOOST_AUTO_TEST_SUITE_END()
+
+namespace
+{
+// Remove the last event of the Redis as if its writer had incremented the event counter but
+// not added the event yet. Returns the event in CSV, to be added later.
+std::string hideLastEvent(World &w)
+{
+  T::EventInfo last;
+  BOOST_TEST_REQUIRE(w.cs.getLastEventInfo(SESSION, 0, last) == 0);
+  T::EventInfoList list;
+  BOOST_TEST_REQUIRE(w.cs.getEventInfoList(SESSION, 0, last.mEventId, 1, list) == 0);
+  BOOST_TEST_REQUIRE(list.getLength() == 1U);
+  BOOST_TEST_REQUIRE(list.getFirstEvent()->mEventData.empty());
+  const std::string csv = list.getFirstEvent()->getCsv();
+  BOOST_TEST_REQUIRE(csv.find(' ') == std::string::npos);
+  BOOST_TEST_REQUIRE(w.redis.command(fmt::format("ZREMRANGEBYSCORE test.events {} {}",
+                                                 last.mEventId, last.mEventId)) == ":1");
+  return csv;
+}
+
+void showEvent(World &w, const std::string &csv)
+{
+  const std::string id = csv.substr(0, csv.find(';'));
+  BOOST_TEST_REQUIRE(w.redis.command("ZADD test.events " + id + " " + csv) == ":1");
+}
+}  // namespace
+
+BOOST_AUTO_TEST_SUITE(redis_event_window, *redisAvailable())
+
+BOOST_AUTO_TEST_CASE(reload_between_the_event_counter_and_the_event)
+{
+  // A content cache (re)loads its data while a writer has incremented the event counter but
+  // not added the event yet: it must not replay the whole event log, and the event must be
+  // applied when it appears
+  World w;
+  w.addFile("a.grib");
+  w.addFile("b.grib");
+  T::GenerationInfo g = makeGeneration(w.producer.mProducerId, "P:2", BASE_TIME + 3600);
+  BOOST_TEST_REQUIRE(w.cs.addGenerationInfo(SESSION, g) == 0);
+  const std::string hidden = hideLastEvent(w);
+
+  CS::RedisImplementation reader;
+  reader.init("127.0.0.1", w.redis.port(), "test.", false, "");
+
+  LoggingCache cache(reader);
+  cache.sync();
+  BOOST_TEST(cache.log.empty(), "the event log was replayed: " << cache.log.size() << " events");
+
+  showEvent(w, hidden);
+  cache.log.clear();
+  cache.sync();
+  BOOST_TEST(cache.log == std::vector<std::string>{"event"}, boost::test_tools::per_element());
+  BOOST_TEST(cache.reloads() == 0);
+  T::GenerationInfo info;
+  BOOST_TEST(cache.getGenerationInfoByName(SESSION, "P:2", info) == 0);
+  reader.shutdown();
+}
+
+BOOST_AUTO_TEST_CASE(merge_reload_between_the_event_counter_and_the_event)
+{
+  // The same for a content merge reading the Redis directly
+  World w;
+  w.addFile("a.grib");
+  w.addFile("b.grib");
+  T::GenerationInfo g = makeGeneration(w.producer.mProducerId, "P:2", BASE_TIME + 3600);
+  BOOST_TEST_REQUIRE(w.cs.addGenerationInfo(SESSION, g) == 0);
+  const std::string hidden = hideLastEvent(w);
+
+  CS::RedisImplementation reader;
+  reader.init("127.0.0.1", w.redis.port(), "test.", false, "");
+  LoggingMerge merge(reader);
+  merge.sync();
+  BOOST_TEST(merge.log.empty(), "the event log was replayed: " << merge.log.size() << " events");
+
+  showEvent(w, hidden);
+  merge.log.clear();
+  merge.sync();
+  BOOST_TEST(merge.log == std::vector<std::string>{"event"}, boost::test_tools::per_element());
+  merge.shutdown();
+  reader.shutdown();
+}
+
+BOOST_AUTO_TEST_SUITE_END()

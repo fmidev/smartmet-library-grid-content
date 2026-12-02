@@ -4743,24 +4743,40 @@ int RedisImplementation::_getLastEventInfo(T::SessionId sessionId,uint /*request
       return Result::OK;
     }
 
-    reply = static_cast<redisReply*>(redisCommand(mContext,"ZRANGEBYSCORE %sevents %lu %lu",mTablePrefix.c_str(),eventId,eventId));
-    if (reply == nullptr)
-    {
-      closeConnection();
-      return Result::PERMANENT_STORAGE_ERROR;
-    }
+    // A writer increments the event counter and adds the event with separate commands. Between
+    // them the counter names an event that is not there yet. Then the newest visible event
+    // before it is the last event: a reload that takes its id does not replay the whole event
+    // log (which an id of zero would mean), and the missing event is applied when it appears
+    // (the readers wait for missing event ids, see checkEventGap).
 
-    if (reply->type == REDIS_REPLY_ARRAY  &&  reply->elements == 1)
+    for (int attempt = 0; attempt < 6; attempt++)
     {
-      mLastEvent.setCsv(reply->element[0]->str);
+      if (attempt == 5)
+        reply = static_cast<redisReply*>(redisCommand(mContext,"ZREVRANGEBYSCORE %sevents (%lu -inf LIMIT 0 1",mTablePrefix.c_str(),eventId));
+      else
+        reply = static_cast<redisReply*>(redisCommand(mContext,"ZRANGEBYSCORE %sevents %lu %lu",mTablePrefix.c_str(),eventId,eventId));
+
+      if (reply == nullptr)
+      {
+        closeConnection();
+        return Result::PERMANENT_STORAGE_ERROR;
+      }
+
+      if (reply->type == REDIS_REPLY_ARRAY  &&  reply->elements == 1)
+      {
+        mLastEvent.setCsv(reply->element[0]->str);
+        freeReplyObject(reply);
+
+        eventInfo = mLastEvent;
+        eventInfo.mServerTime = mStartTime;
+        return Result::OK;
+      }
+
       freeReplyObject(reply);
-
-      eventInfo = mLastEvent;
-      eventInfo.mServerTime = mStartTime;
-      return Result::OK;
+      if (attempt < 4)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 
-    freeReplyObject(reply);
     return Result::DATA_NOT_FOUND;
   }
   catch (...)
