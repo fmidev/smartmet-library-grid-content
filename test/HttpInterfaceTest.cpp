@@ -415,3 +415,51 @@ BOOST_AUTO_TEST_CASE(request_values_with_line_breaks_are_rejected)
   T::ProducerInfo producer;
   BOOST_CHECK_THROW(client.getProducerInfoByName(SESSION, "P\n", producer), Fmi::Exception);
 }
+
+BOOST_AUTO_TEST_CASE(events_are_transferred_to_the_client)
+{
+  // A content cache or merge over HTTP follows the events of the server: their ids and the start
+  // time of the server must arrive, also the start time when the server has no events
+  World w;
+  T::EventInfo last;
+  BOOST_TEST_REQUIRE(w.storage.getLastEventInfo(SESSION, 0, last) == 0);
+  BOOST_TEST_REQUIRE(last.mEventId > 1U);
+
+  T::EventInfo clientLast;
+  BOOST_TEST_REQUIRE(w.client.getLastEventInfo(SESSION, 0, clientLast) == 0);
+  BOOST_TEST(clientLast.mEventId == last.mEventId);
+  BOOST_TEST(clientLast.mServerTime == last.mServerTime);
+
+  T::EventInfoList expected;
+  BOOST_TEST_REQUIRE(w.storage.getEventInfoList(SESSION, 0, 1, 1000, expected) == 0);
+  T::EventInfoList events;
+  BOOST_TEST_REQUIRE(w.client.getEventInfoList(SESSION, 0, 1, 1000, events) == 0);
+  BOOST_TEST_REQUIRE(events.getLength() == expected.getLength());
+  BOOST_TEST_REQUIRE(events.getLength() > 0U);
+  T::EventInfo *e = expected.getFirstEvent();
+  T::EventInfo *a = events.getFirstEvent();
+  while (e != nullptr && a != nullptr)
+  {
+    BOOST_TEST(a->mEventId == e->mEventId);
+    BOOST_TEST(a->mType == e->mType);
+    BOOST_TEST(a->mId1 == e->mId1);
+    BOOST_TEST(a->mServerTime == e->mServerTime);
+    // Data of several lines cannot be sent, the client reads the records by the ids instead
+    if (e->mEventData.find('\n') == std::string::npos)
+      BOOST_TEST(a->mEventData == e->mEventData);
+    else
+      BOOST_TEST(a->mEventData.empty());
+    e = e->nextItem;
+    a = a->nextItem;
+  }
+
+  CS::MemoryImplementation empty;
+  empty.init(false, false, false, true, "/nonexistent", 0);
+  LoopClient emptyClient(empty);
+  T::EventInfo none;
+  BOOST_TEST_REQUIRE(empty.getLastEventInfo(SESSION, 0, none) == CS::Result::DATA_NOT_FOUND);
+  BOOST_TEST_REQUIRE(none.mServerTime > 0);
+  T::EventInfo clientNone;
+  BOOST_TEST(emptyClient.getLastEventInfo(SESSION, 0, clientNone) == CS::Result::DATA_NOT_FOUND);
+  BOOST_TEST(clientNone.mServerTime == none.mServerTime);
+}

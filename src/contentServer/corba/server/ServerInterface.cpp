@@ -2429,7 +2429,8 @@ SmartMet::C::Result ServerInterface::getLastEventInfo(SmartMet::C::SessionId ses
 
     int result = mService->getLastEventInfo(sessionId,requestingServerId,sEventInfo);
 
-    if (result == 0)
+    // Without events the start time still tells the clients about a restart
+    if (result == 0 || result == Result::DATA_NOT_FOUND)
       Converter::convert(sEventInfo,*corbaEventInfo);
 
     return result;

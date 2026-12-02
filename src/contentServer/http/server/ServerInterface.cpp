@@ -4216,6 +4216,9 @@ void ServerInterface::getLastEventInfo(T::RequestMessage& request,T::ResponseMes
     else
     {
       response.addLine("resultString",getResultString(result));
+      // Without events the start time still tells the clients about a restart
+      if (result == Result::DATA_NOT_FOUND)
+        response.addLine("serverTime",static_cast<UInt64>(eventInfo.mServerTime));
     }
   }
   catch (...)
@@ -4281,7 +4284,16 @@ void ServerInterface::getEventInfoList(T::RequestMessage& request,T::ResponseMes
 
       while (info != nullptr)
       {
-        response.addLine("eventInfo",info->getCsv());
+        // The data of a file event has a line per record, which would end the response line.
+        // The clients read the records of an event without data from the content server.
+        if (info->mEventData.find('\n') != std::string::npos)
+        {
+          T::EventInfo event(*info);
+          event.mEventData.clear();
+          response.addLine("eventInfo",event.getCsv());
+        }
+        else
+          response.addLine("eventInfo",info->getCsv());
         info = info->nextItem;
       }
     }

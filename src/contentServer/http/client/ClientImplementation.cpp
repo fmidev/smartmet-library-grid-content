@@ -2869,6 +2869,12 @@ int ClientImplementation::_addEventInfo(T::SessionId sessionId,T::EventInfo& eve
     int result = response.getLineValueByKey("result");
     if (result == Result::OK)
       eventInfo.setCsv(response.getLineByKey("eventInfo"));
+    else if (result == Result::DATA_NOT_FOUND)
+    {
+      Int64 serverTime = 0;
+      if (response.getLineByKey("serverTime",serverTime))
+        eventInfo.mServerTime = static_cast<time_t>(serverTime);
+    }
 
     return result;
   }
@@ -2901,6 +2907,12 @@ int ClientImplementation::_getLastEventInfo(T::SessionId sessionId,uint requesti
     int result = response.getLineValueByKey("result");
     if (result == Result::OK)
       eventInfo.setCsv(response.getLineByKey("eventInfo"));
+    else if (result == Result::DATA_NOT_FOUND)
+    {
+      Int64 serverTime = 0;
+      if (response.getLineByKey("serverTime",serverTime))
+        eventInfo.mServerTime = static_cast<time_t>(serverTime);
+    }
 
     return result;
   }
@@ -2938,7 +2950,7 @@ int ClientImplementation::_getEventInfoList(T::SessionId sessionId,uint requesti
     if (result == Result::OK)
     {
       string_vec lines;
-      uint len = response.getLinesByKey("fileInfo",lines);
+      uint len = response.getLinesByKey("eventInfo",lines);
       for (uint t=0; t<len; t++)
       {
         auto *info = new T::EventInfo();

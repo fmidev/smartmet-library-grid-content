@@ -2192,8 +2192,11 @@ int ClientImplementation::_getLastEventInfo(T::SessionId sessionId,uint requesti
 
     int result = mService->getLastEventInfo(sessionId, requestingServerId, corbaEventInfo);
 
+    // Without events only the start time is set (zero from an older server)
     if (result == 0)
       ContentServer::Corba::Converter::convert(corbaEventInfo, eventInfo);
+    else if (result == Result::DATA_NOT_FOUND)
+      eventInfo.mServerTime = C_UINT(corbaEventInfo->serverTime);
 
     mLastAccessTime = time(nullptr);
     return result;
