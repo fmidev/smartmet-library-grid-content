@@ -8,6 +8,7 @@
 #include <fmt/format.h>
 #include <iostream>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 #include "TestCommon.h"
@@ -530,6 +531,50 @@ BOOST_AUTO_TEST_CASE(file_list_insert_does_not_lower_the_file_id_sequence)
       BOOST_TEST(f.mFileId != id, "file id " << id << " of a deleted file was given again");
     BOOST_TEST(f.mFileId > deleted.back());
   }
+}
+
+BOOST_AUTO_TEST_CASE(file_list_insert_does_not_reuse_the_ids_of_deleted_files)
+{
+  // A faulty run with the highest ids is deleted and the corrected run is added as a list (as
+  // radon2smartmet does): it must not get the ids of the deleted run, since caches keyed by the
+  // file id would return the deleted run's data
+  World w;
+  T::FileInfo first = makeFile(w.producer.mProducerId, w.generation.mGenerationId, "a.grib");
+  BOOST_TEST_REQUIRE(w.cs.addFileInfo(SESSION, first) == 0);
+
+  std::vector<T::FileId> deleted;
+  for (int i = 0; i < 3; i++)
+  {
+    T::FileInfo f = makeFile(w.producer.mProducerId, w.generation.mGenerationId,
+                             "run" + std::to_string(i) + ".grib");
+    BOOST_TEST_REQUIRE(w.cs.addFileInfo(SESSION, f) == 0);
+    deleted.push_back(f.mFileId);
+  }
+  for (auto id : deleted)
+    BOOST_TEST_REQUIRE(w.cs.deleteFileInfoById(SESSION, id) == 0);
+
+  std::vector<T::FileAndContent> batch(3);
+  for (int i = 0; i < 3; i++)
+    batch[i].mFileInfo = makeFile(w.producer.mProducerId, w.generation.mGenerationId,
+                                  "run" + std::to_string(i) + ".grib");
+  BOOST_TEST_REQUIRE(w.cs.addFileInfoListWithContent(SESSION, 0, batch) == 0);
+
+  std::set<T::FileId> ids;
+  for (int i = 0; i < 3; i++)
+  {
+    T::FileInfo info;
+    BOOST_TEST_REQUIRE(w.cs.getFileInfoByName(SESSION, "run" + std::to_string(i) + ".grib", info) == 0);
+    for (auto id : deleted)
+      BOOST_TEST(info.mFileId != id, "file id " << id << " of a deleted file was given again");
+    BOOST_TEST(info.mFileId > deleted.back());
+    ids.insert(info.mFileId);
+  }
+  BOOST_TEST(ids.size() == 3U);
+
+  // The next single insert gets a new id too
+  T::FileInfo next = makeFile(w.producer.mProducerId, w.generation.mGenerationId, "next.grib");
+  BOOST_TEST_REQUIRE(w.cs.addFileInfo(SESSION, next) == 0);
+  BOOST_TEST(next.mFileId > *ids.rbegin());
 }
 
 BOOST_AUTO_TEST_CASE(tables_made_with_the_shipped_sql_file)

@@ -6955,23 +6955,49 @@ int PostgresqlImplementation::addFileList(T::FileInfoList& fileInfoList)
     PQclear(res);
     */
 
-    PGresult *res = PQexec(mConnection,"SELECT MAX(fileId) FROM file;");
-    if (PQresultStatus(res) != PGRES_TUPLES_OK)
+    // The ids are taken from the serial sequence of the column, as in addFile() (DEFAULT): ids
+    // of MAX(fileId)+1.. would give the ids of a just deleted run with the highest ids again,
+    // and caches keyed by the file id would return the deleted files' data.
+    std::vector<T::FileId> fileIds;
+    if (len > 0)
     {
-      if (PQresultStatus(res) == PGRES_FATAL_ERROR)
-        closeConnection();
+      // Older versions gave the list inserts explicit ids without advancing the sequence: it
+      // is first moved past MAX(fileId), but never lowered. nextval()-1 is the last value the
+      // sequence has given out, also when it has not been called yet (0 for a new sequence,
+      // which with an empty table restarts it at 1).
+      PGresult *seqRes = PQexec(mConnection,
+          "SELECT setval(s,GREATEST(v,1),v >= 1) FROM "
+          "(SELECT s,GREATEST((SELECT MAX(fileId) FROM file),nextval(s)-1) AS v FROM "
+          "(SELECT pg_get_serial_sequence('file','fileid')::regclass AS s) AS a) AS b;");
+      if (PQresultStatus(seqRes) != PGRES_TUPLES_OK)
+      {
+        Fmi::Exception exception(BCP,errorMessage(mConnection,seqRes));
+        if (PQresultStatus(seqRes) == PGRES_FATAL_ERROR)
+          closeConnection();
+        PQclear(seqRes);
+        throw exception;
+      }
+      PQclear(seqRes);
 
-      Fmi::Exception exception(BCP,PQresultErrorMessage(res));
+      PGresult *res = PQexec(mConnection,fmt::format("SELECT nextval(pg_get_serial_sequence('file','fileid')) FROM generate_series(1,{});",len).c_str());
+      if (PQresultStatus(res) != PGRES_TUPLES_OK)
+      {
+        Fmi::Exception exception(BCP,errorMessage(mConnection,res));
+        if (PQresultStatus(res) == PGRES_FATAL_ERROR)
+          closeConnection();
+        PQclear(res);
+        throw exception;
+      }
+
+      int rowCount = PQntuples(res);
+      for (int t=0; t<rowCount; t++)
+        fileIds.push_back(toInt64(PQgetvalue(res,t,0)));
+
       PQclear(res);
-      throw exception;
+
+      if (fileIds.size() != len)
+        throw Fmi::Exception(BCP,"Cannot get the file ids from the sequence!");
     }
-
-    T::FileId maxFileId = 0;
-    int rowCount = PQntuples(res);
-    if (rowCount > 0)
-      maxFileId = toInt64(PQgetvalue(res, 0, 0)) & 0xFFFFFFFF;
-
-    PQclear(res);
 
 
     std::string sql;
@@ -6999,9 +7025,8 @@ int PostgresqlImplementation::addFileList(T::FileInfoList& fileInfoList)
     const std::size_t pp = sql.size();
     while (c < len)
     {
-      maxFileId++;
       T::FileInfo *fileInfo  = fileInfoList.getFileInfoByIndex(c);
-      fileInfo->mFileId = maxFileId;
+      fileInfo->mFileId = fileIds[c];
 
       std::string modificationTime = utcTimeFromTimeT(fileInfo->mModificationTime);
       std::string deletionTime = utcTimeFromTimeT(fileInfo->mDeletionTime);
@@ -7049,28 +7074,6 @@ int PostgresqlImplementation::addFileList(T::FileInfoList& fileInfoList)
       c++;
     }
 
-    // The ids above were given explicitly: the serial sequence of the column must follow them,
-    // otherwise addFile() (DEFAULT) gets an id that is already in use. The sequence is never
-    // lowered: the ids of deleted files above MAX(fileId) must not be given out again, because
-    // caches keyed by the file id would return the deleted file's data. nextval()-1 is the last
-    // value the sequence has given out, also when it has not been called yet (0 for a new
-    // sequence, which with an empty table restarts it at 1).
-    if (len > 0  &&  mConnection != nullptr)
-    {
-      PGresult *seqRes = PQexec(mConnection,
-          "SELECT setval(s,GREATEST(v,1),v >= 1) FROM "
-          "(SELECT s,GREATEST((SELECT MAX(fileId) FROM file),nextval(s)-1) AS v FROM "
-          "(SELECT pg_get_serial_sequence('file','fileid')::regclass AS s) AS a) AS b;");
-      if (PQresultStatus(seqRes) != PGRES_TUPLES_OK)
-      {
-        Fmi::Exception exception(BCP,errorMessage(mConnection,seqRes));
-        if (PQresultStatus(seqRes) == PGRES_FATAL_ERROR)
-          closeConnection();
-        PQclear(seqRes);
-        throw exception;
-      }
-      PQclear(seqRes);
-    }
 
     /*
     res = PQexec(mConnection,"COMMIT TRANSACTION;");
