@@ -277,6 +277,37 @@ BOOST_AUTO_TEST_CASE(file_name_relative_to_the_data_directory)
   BOOST_TEST(data.mFileName == name);
 }
 
+BOOST_AUTO_TEST_CASE(local_cache_of_a_file_replaced_by_an_older_one)
+{
+  // A corrected file of the same size with an older modification time (copied in with cp -p or
+  // rsync -t) replaces the cached faulty file
+  TempDir tmp("datacache");
+  const std::string cache = tmp.name() + "/cache";
+  std::filesystem::create_directories(cache);
+  const std::string name = tmp.name() + "/src/x.grib";
+  writeFile(name, "BAD!");
+
+  TestDataServer server;
+  server.setFileCache(true, cache.c_str());
+  server.copyToLocalCache(1, name);
+  BOOST_TEST_REQUIRE((directoryContents(cache) == std::multiset<std::string>{"BAD!"}));
+
+  writeFile(name, "GOOD");
+  std::filesystem::last_write_time(
+      name, std::filesystem::file_time_type::clock::now() - std::chrono::hours(1));
+
+  server.copyToLocalCache(1, name);
+  BOOST_TEST((directoryContents(cache) == std::multiset<std::string>{"GOOD"}));
+
+  // An unchanged file is not copied again
+  for (const auto &entry : std::filesystem::directory_iterator(cache))
+    writeFile(entry.path().string(), "COPY");
+  for (const auto &entry : std::filesystem::directory_iterator(cache))
+    std::filesystem::last_write_time(entry.path(), std::filesystem::last_write_time(name));
+  server.copyToLocalCache(1, name);
+  BOOST_TEST((directoryContents(cache) == std::multiset<std::string>{"COPY"}));
+}
+
 BOOST_AUTO_TEST_CASE(nonexistent_file_fails_on_first_access)
 {
   // A file registered in the content server but missing from the disk is accepted by the

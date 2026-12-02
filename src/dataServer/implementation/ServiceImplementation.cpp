@@ -20,6 +20,8 @@
 #include <grid-files/grid/Message.h>
 #include <grid-files/grid/ValueCache.h>
 #include <macgyver/Exception.h>
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
@@ -7201,7 +7203,7 @@ Int64 ServiceImplementation::copyCacheFile(const char *sourceFile,Int64 source_f
 
 
 
-/*! \brief Data Server: Copy the grid file into the local cache unless an equal sized copy exists, and take the
+/*! \brief Data Server: Copy the grid file into the local cache unless a copy of the same size and modification time exists, and take the
            cache file into use when its size matches. */
 
 void ServiceImplementation::copyToLocalCache(T::FileId fileId,const std::string& filename)
@@ -7210,21 +7212,38 @@ void ServiceImplementation::copyToLocalCache(T::FileId fileId,const std::string&
   try
   {
     const char *sourceFile = filename.c_str();
-    auto source_fsize = getFileSize(sourceFile);
-
-    if (source_fsize <= 0)
+    struct stat sourceStat{};
+    if (stat(sourceFile,&sourceStat) != 0  ||  sourceStat.st_size <= 0)
       return;
+
+    Int64 source_fsize = sourceStat.st_size;
 
     std::string hash;
     getFileNameHash(sourceFile,hash);
     std::string cacheFile = mFileCache_directory + "/" + hash;
 
-    // The cache directory survives restarts: a copy older than the source file is stale also
-    // when the sizes are equal
+    // The cache directory survives restarts, and a file may be replaced by a file of the same
+    // size with an older modification time (cp -p, rsync -t). The copy gets the modification
+    // time of the source file, and any difference in the size or the time copies it again.
 
-    auto target_fsize = getFileSize(cacheFile.c_str());
-    if (source_fsize != target_fsize  ||  getFileModificationTime(sourceFile) > getFileModificationTime(cacheFile.c_str()))
+    struct stat cacheStat{};
+    Int64 target_fsize = -1;
+    bool sameTime = false;
+    if (stat(cacheFile.c_str(),&cacheStat) == 0)
+    {
+      target_fsize = cacheStat.st_size;
+      sameTime = (cacheStat.st_mtim.tv_sec == sourceStat.st_mtim.tv_sec  &&  cacheStat.st_mtim.tv_nsec == sourceStat.st_mtim.tv_nsec);
+    }
+
+    if (source_fsize != target_fsize  ||  !sameTime)
+    {
       target_fsize = copyCacheFile(sourceFile,source_fsize,cacheFile,target_fsize);
+      if (source_fsize == target_fsize)
+      {
+        const struct timespec times[2] = {sourceStat.st_atim,sourceStat.st_mtim};
+        (void)utimensat(AT_FDCWD,cacheFile.c_str(),times,0);
+      }
+    }
 
     if (source_fsize == target_fsize)
     {
