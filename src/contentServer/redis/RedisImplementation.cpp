@@ -821,8 +821,9 @@ void RedisImplementation::setConnection(redisContext *context)
   if (mStartTime == 0 || mReloadRequired)
     mStartTime = (mConnected ? std::max(time(nullptr),mStartTime + 1) : time(nullptr));
 
-  // The last event read may be from the other Redis
+  // The last event and the clear counter read may be from the other Redis
   mLastEvent = T::EventInfo();
+  mClearCounterKnown = false;
   mConnected = true;
 }
 
@@ -1113,6 +1114,19 @@ int RedisImplementation::_clear(T::SessionId sessionId)
     // Lets wait for awhile so that clients (like the grid-engine's ContentServer) receive this event)
     std::this_thread::sleep_for(std::chrono::seconds(5));
 
+    // The CLEAR event is deleted below with the other events, and the ids start from one again.
+    // The readers (other processes) see the clear as a restart: getLastEventInfo gives them a
+    // newer start time when the clear counter has changed.
+    auto *counterReply = writeReply(redisCommand(mContext,"INCR %sclearCounter",mTablePrefix.c_str()));
+    if (counterReply == nullptr)
+    {
+      closeConnection();
+      return Result::PERMANENT_STORAGE_ERROR;
+    }
+    mClearCounter = counterReply->integer;
+    mClearCounterKnown = true;
+    freeReplyObject(counterReply);
+
     auto *reply = writeReply(redisCommand(mContext,"DEL %sproducerCounter",mTablePrefix.c_str()));
     if (reply == nullptr)
     {
@@ -1225,7 +1239,8 @@ int RedisImplementation::_clear(T::SessionId sessionId)
 
     // Resetting the server start time usually forces the client to reload all information.
 
-    mStartTime = time(nullptr);
+    mStartTime = std::max(time(nullptr),mStartTime + 1);
+    mLastEvent = T::EventInfo();
 
     return Result::OK;
   }
@@ -4687,18 +4702,36 @@ int RedisImplementation::_getLastEventInfo(T::SessionId sessionId,uint /*request
       return Result::NO_CONNECTION_TO_PERMANENT_STORAGE;
 
     T::EventId eventId = 0;
+    long long clearCounter = 0;
 
-    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"GET %seventCounter",mTablePrefix.c_str()));
+    auto *reply = static_cast<redisReply*>(redisCommand(mContext,"MGET %seventCounter %sclearCounter",mTablePrefix.c_str(),mTablePrefix.c_str()));
     if (reply == nullptr)
     {
       closeConnection();
       return Result::PERMANENT_STORAGE_ERROR;
     }
 
-    if (reply->str != nullptr)
-      eventId = (T::EventId)toInt64(reply->str);
+    if (reply->type == REDIS_REPLY_ARRAY  &&  reply->elements == 2)
+    {
+      if (reply->element[0]->str != nullptr)
+        eventId = (T::EventId)toInt64(reply->element[0]->str);
+      if (reply->element[1]->str != nullptr)
+        clearCounter = toInt64(reply->element[1]->str);
+    }
 
     freeReplyObject(reply);
+
+    // The Redis was cleared (by another process) since it was read last: its ids start from one
+    // again and the events before the clear are gone. The readers must reload everything, as
+    // after a restart.
+    if (mClearCounterKnown  &&  clearCounter != mClearCounter)
+    {
+      mStartTime = std::max(time(nullptr),mStartTime + 1);
+      mLastEvent = T::EventInfo();
+    }
+    mClearCounter = clearCounter;
+    mClearCounterKnown = true;
+    eventInfo.mServerTime = mStartTime;
 
     if (eventId == 0)
       return Result::DATA_NOT_FOUND;

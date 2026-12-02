@@ -614,3 +614,40 @@ BOOST_AUTO_TEST_CASE(switch_without_reload_required_is_not_detected)
 }
 
 BOOST_AUTO_TEST_SUITE_END()
+
+BOOST_AUTO_TEST_SUITE(redis_clear, *redisAvailable())
+
+BOOST_AUTO_TEST_CASE(clear_by_another_process_reloads_the_readers_at_once)
+{
+  // A Redis cleared by another process (the CLEAR event is deleted with the other events and
+  // the ids start from one again) must be seen by the readers as a restart: a content cache
+  // reloads at once, also when nothing is added after the clear
+  World w;
+  w.addFile("a.grib");
+  w.addFile("b.grib");
+  CS::RedisImplementation reader;
+  reader.init("127.0.0.1", w.redis.port(), "test.", false, "");
+  LoggingCache cache(reader);
+  cache.sync();
+  BOOST_TEST_REQUIRE(fileNames(cache) == (std::set<std::string>{"a.grib", "b.grib"}));
+  T::EventInfo before;
+  reader.getLastEventInfo(SESSION, 0, before);
+
+  BOOST_TEST_REQUIRE(w.cs.clear(SESSION) == 0);
+  T::EventInfo after;
+  reader.getLastEventInfo(SESSION, 0, after);
+  BOOST_TEST(after.mServerTime > before.mServerTime);
+
+  cache.sync();
+  BOOST_TEST(cache.reloads() == 1);
+  BOOST_TEST(fileNames(cache).empty());
+
+  // New content after the clear is followed
+  fill(w.cs, "new", 2);
+  cache.sync();
+  BOOST_TEST(cache.reloads() == 1);
+  BOOST_TEST(fileNames(cache) == (std::set<std::string>{"new_000.grib", "new_001.grib"}));
+  reader.shutdown();
+}
+
+BOOST_AUTO_TEST_SUITE_END()
