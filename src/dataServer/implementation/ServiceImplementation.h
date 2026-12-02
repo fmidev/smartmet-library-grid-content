@@ -108,6 +108,7 @@ class ServiceImplementation : public ServiceInterface
      virtual void   cacheFiles(std::map<T::FileId,std::string>& filenames);
      virtual void   setCleanup(time_t age,time_t checkInterval);
      virtual void   setEventGapWaitTime(uint waitTimeInSec);
+     uint           getEventGapWaitTime() const { return mEventGapWaitTime; }
      virtual void   setMaxRectangleValues(std::size_t maxValues);
      void   setDem(std::shared_ptr<Fmi::DEM> dem) override;
      void   setLandCover(std::shared_ptr<Fmi::LandCover> landCover) override;

@@ -91,6 +91,7 @@ class CacheImplementation : public ServiceInterface
     virtual void    setContentSwap(bool enabled,uint fileCacheMaxFirstWaitTime,uint fileCacheMaxWaitTime);
     virtual void    setContentUpdateInterval(uint intervalInSec);
     virtual void    setEventGapWaitTime(uint waitTimeInSec);
+    uint            getEventGapWaitTime() const { return mEventGapWaitTime; }
     void    shutdown() override;
 
     void    getCacheStats(Fmi::Cache::CacheStatistics& statistics) const override;
