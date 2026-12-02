@@ -6,6 +6,12 @@
 #include <boost/test/included/unit_test.hpp>
 #include <grid-files/grid/Typedefs.h>
 #include <fmt/format.h>
+#include <algorithm>
+#include <chrono>
+#include <ctime>
+#include <functional>
+#include <set>
+#include <thread>
 #include <memory>
 #include <string>
 #include <vector>
@@ -14,6 +20,8 @@
 #include "ExternalServers.h"
 #include "contentServer/definition/ServiceResults.h"
 #include "contentServer/redis/RedisImplementation.h"
+#include "contentServer/cache/CacheImplementation.h"
+#include "contentServer/merge/MergeImplementation.h"
 #include "../src/contentServer/definition/ContentInfoList.h"
 #include "../src/contentServer/definition/ForecastTime.h"
 #include "../src/contentServer/definition/EventInfoList.h"
@@ -260,6 +268,349 @@ BOOST_AUTO_TEST_CASE(deleting_by_generation_and_forecast_time_deletes_matching_c
 {
   World w;
   checkDeleteByGenerationAndForecastTime(w.cs, w.producer.mProducerId, w.generation.mGenerationId);
+}
+
+BOOST_AUTO_TEST_SUITE_END()
+
+namespace
+{
+// Producer P with generation P:1 and the given files of one message
+void fill(CS::ServiceInterface &cs, const std::string &prefix, int files)
+{
+  T::ProducerInfo p;
+  if (cs.getProducerInfoByName(SESSION, "P", p) != 0)
+  {
+    p = makeProducer("P");
+    BOOST_TEST_REQUIRE(cs.addProducerInfo(SESSION, p) == 0);
+  }
+  T::GenerationInfo g;
+  if (cs.getGenerationInfoByName(SESSION, "P:1", g) != 0)
+  {
+    g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+    BOOST_TEST_REQUIRE(cs.addGenerationInfo(SESSION, g) == 0);
+  }
+  addFiles(cs, p.mProducerId, g.mGenerationId, prefix, files, {{153, "T-K"}});
+}
+
+std::set<std::string> fileNames(CS::ServiceInterface &cs)
+{
+  std::set<std::string> ret;
+  T::FileInfoList files;
+  BOOST_TEST_REQUIRE(cs.getFileInfoList(SESSION, 0, 1000000, files) == 0);
+  for (uint i = 0; i < files.getLength(); i++)
+    ret.insert(files.getFileInfoByIndex(i)->mName);
+  return ret;
+}
+
+// A Redis content server whose connection is lost and taken again (to the secondary Redis)
+// just before the events are fetched, as when another thread's request failed meanwhile
+class SwitchingRedis : public CS::RedisImplementation
+{
+ public:
+  std::function<void()> beforeEventFetch;
+
+ protected:
+  int _getEventInfoList(T::SessionId sessionId,
+                        uint requestingServerId,
+                        T::EventId startEventId,
+                        int maxRecords,
+                        T::EventInfoList &eventInfoList) override
+  {
+    if (beforeEventFetch)
+    {
+      auto action = beforeEventFetch;
+      beforeEventFetch = nullptr;
+      action();
+    }
+    return CS::RedisImplementation::_getEventInfoList(
+        sessionId, requestingServerId, startEventId, maxRecords, eventInfoList);
+  }
+};
+
+// A content cache over the Redis, recording its event processing and reloads
+class LoggingCache : public CS::CacheImplementation
+{
+ public:
+  explicit LoggingCache(CS::ServiceInterface &storage)
+  {
+    setContentSwap(false, 0, 0);
+    init(SESSION, 1, &storage);
+    log.clear();
+  }
+
+  std::vector<std::string> log;
+
+  void sync()
+  {
+    processEvents(true);
+    mContentUpdateTime = 0;
+    mContentUpdateRequired = true;
+    updateContent();
+  }
+
+  int reloads() const { return static_cast<int>(std::count(log.begin(), log.end(), "reload")); }
+
+ protected:
+  void reloadData() override
+  {
+    log.push_back("reload");
+    CS::CacheImplementation::reloadData();
+  }
+
+  void processEvent(T::EventInfo &eventInfo) override
+  {
+    log.push_back("event");
+    CS::CacheImplementation::processEvent(eventInfo);
+  }
+};
+
+// A content merge over the Redis, recording its event processing and reloads
+class LoggingMerge : public CS::MergeImplementation
+{
+ public:
+  explicit LoggingMerge(CS::ServiceInterface &storage)
+  {
+    CS::ContentServer_sptr_vec sources = {
+        CS::ContentServer_sptr(&storage, [](CS::ServiceInterface *) {})};
+    init(SESSION, 1, sources);
+    log.clear();
+  }
+
+  std::vector<std::string> log;
+
+  void sync()
+  {
+    processEvents(true);
+    mContentUpdateTime = 0;
+    mContentUpdateRequired = true;
+    updateContent();
+  }
+
+ protected:
+  void reloadData() override
+  {
+    log.push_back("reload");
+    CS::MergeImplementation::reloadData();
+  }
+
+  void processEvent(uint s, T::EventInfo &eventInfo) override
+  {
+    log.push_back("event");
+    CS::MergeImplementation::processEvent(s, eventInfo);
+  }
+};
+
+// A primary and a secondary Redis with their own content (the secondary has more events), and
+// a content server reading the primary, or the secondary when the primary is down
+struct TwoRedis
+{
+  RedisServer primary;
+  RedisServer secondary;
+  SwitchingRedis reader;
+
+  explicit TwoRedis(bool reloadRequired, bool initReader = true)
+  {
+    BOOST_TEST_REQUIRE(primary.running(), primary.error());
+    BOOST_TEST_REQUIRE(secondary.running(), secondary.error());
+    {
+      CS::RedisImplementation writer;
+      writer.init("127.0.0.1", primary.port(), "test.", false, "");
+      fill(writer, "primary", 3);
+      writer.shutdown();
+    }
+    {
+      CS::RedisImplementation writer;
+      writer.init("127.0.0.1", secondary.port(), "test.", false, "");
+      fill(writer, "secondary", 10);
+      writer.shutdown();
+    }
+    this->reloadRequired = reloadRequired;
+    if (initReader)
+      initialize();
+  }
+
+  bool reloadRequired = true;
+
+  void initialize()
+  {
+    reader.init("127.0.0.1", primary.port(), "test.", "127.0.0.1", secondary.port(), false,
+                reloadRequired, "");
+  }
+
+  ~TwoRedis() { reader.shutdown(); }
+
+  std::set<std::string> primaryFiles()
+  {
+    return {"primary_000.grib", "primary_001.grib", "primary_002.grib"};
+  }
+
+  std::set<std::string> secondaryFiles()
+  {
+    std::set<std::string> ret;
+    for (int i = 0; i < 10; i++)
+      ret.insert(fmt::format("secondary_{:03d}.grib", i));
+    return ret;
+  }
+};
+
+void waitForTheNextSecond()
+{
+  const time_t now = time(nullptr);
+  while (time(nullptr) == now)
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+}
+}  // namespace
+
+BOOST_AUTO_TEST_SUITE(redis_switch, *redisAvailable())
+
+BOOST_AUTO_TEST_CASE(switch_to_the_secondary_reloads_the_cache)
+{
+  // The primary goes down: the content cache must drop everything it read from the primary
+  // and load everything from the secondary, whose ids are its own
+  TwoRedis r(true);
+  LoggingCache cache(r.reader);
+  cache.sync();
+  BOOST_TEST_REQUIRE(fileNames(cache) == r.primaryFiles());
+
+  waitForTheNextSecond();
+  r.primary.stop();
+  for (int i = 0; i < 3; i++)
+    cache.sync();
+
+  BOOST_TEST(cache.reloads() == 1);
+  BOOST_TEST(fileNames(cache) == r.secondaryFiles());
+}
+
+BOOST_AUTO_TEST_CASE(switch_within_the_second_of_the_connection_reloads_the_cache)
+{
+  // The reconnect to the secondary happens within the same second as the first connection:
+  // the start time must still change
+  for (int attempt = 0; attempt < 5; attempt++)
+  {
+    TwoRedis r(true, false);
+    waitForTheNextSecond();
+    const time_t start = time(nullptr);
+    r.initialize();
+    LoggingCache cache(r.reader);
+    cache.sync();
+    BOOST_TEST_REQUIRE(fileNames(cache) == r.primaryFiles());
+    T::EventInfo before;
+    r.reader.getLastEventInfo(SESSION, 0, before);
+
+    r.primary.stop();
+    T::EventInfo after;
+    for (int i = 0; i < 3; i++)
+    {
+      if (r.reader.getLastEventInfo(SESSION, 0, after) == 0)
+        break;
+    }
+    if (time(nullptr) != start)
+      continue;  // not within the second, try again
+
+    BOOST_TEST(after.mServerTime > before.mServerTime);
+    for (int i = 0; i < 3; i++)
+      cache.sync();
+    BOOST_TEST(cache.reloads() == 1);
+    BOOST_TEST(fileNames(cache) == r.secondaryFiles());
+    return;
+  }
+  BOOST_FAIL("the reconnect was never made within the second of the connection");
+}
+
+BOOST_AUTO_TEST_CASE(switch_during_an_event_fetch_applies_no_events_of_the_secondary)
+{
+  // The connection is taken to the secondary between the check of the start time and the event
+  // fetch: the fetched events are the secondary's and must not be applied to the primary's data
+  TwoRedis r(true);
+  LoggingCache cache(r.reader);
+  cache.sync();
+  BOOST_TEST_REQUIRE(fileNames(cache) == r.primaryFiles());
+
+  {
+    CS::RedisImplementation writer;
+    writer.init("127.0.0.1", r.primary.port(), "test.", false, "");
+    fill(writer, "late", 1);
+    writer.shutdown();
+  }
+  waitForTheNextSecond();
+  r.reader.beforeEventFetch = [&]
+  {
+    r.primary.stop();
+    T::ProducerInfoList list;
+    r.reader.getProducerInfoList(SESSION, list);  // fails and closes the connection
+  };
+  cache.log.clear();
+  for (int i = 0; i < 3; i++)
+  {
+    cache.sync();
+    BOOST_TEST_CONTEXT("sync " << i)
+    {
+      const auto names = fileNames(cache);
+      std::set<std::string> mixed;
+      for (const auto &name : names)
+        if (r.secondaryFiles().count(name) != 0)
+          mixed.insert(name);
+      BOOST_TEST((mixed.empty() || names == r.secondaryFiles()),
+                 "the secondary's files beside the primary's");
+    }
+  }
+
+  BOOST_TEST_REQUIRE(!cache.log.empty());
+  BOOST_TEST(cache.log.front() == "reload", "an event of the secondary was applied before the reload");
+  BOOST_TEST(cache.reloads() == 1);
+  BOOST_TEST(fileNames(cache) == r.secondaryFiles());
+}
+
+BOOST_AUTO_TEST_CASE(switch_during_an_event_fetch_applies_no_events_of_the_secondary_in_a_merge)
+{
+  // The same for a content merge reading the Redis directly
+  TwoRedis r(true);
+  LoggingMerge merge(r.reader);
+  merge.sync();
+  BOOST_TEST_REQUIRE(fileNames(merge) == r.primaryFiles());
+
+  {
+    CS::RedisImplementation writer;
+    writer.init("127.0.0.1", r.primary.port(), "test.", false, "");
+    fill(writer, "late", 1);
+    writer.shutdown();
+  }
+  waitForTheNextSecond();
+  r.reader.beforeEventFetch = [&]
+  {
+    r.primary.stop();
+    T::ProducerInfoList list;
+    r.reader.getProducerInfoList(SESSION, list);  // fails and closes the connection
+  };
+  merge.log.clear();
+  for (int i = 0; i < 3; i++)
+    merge.sync();
+
+  BOOST_TEST_REQUIRE(!merge.log.empty());
+  BOOST_TEST(merge.log.front() == "reload", "an event of the secondary was applied before the reload");
+  BOOST_TEST(fileNames(merge) == r.secondaryFiles());
+  merge.shutdown();
+}
+
+BOOST_AUTO_TEST_CASE(switch_without_reload_required_is_not_detected)
+{
+  // DOCUMENTS THE CURRENT BEHAVIOUR, this is not a fix: with reloadRequired = false a switch to
+  // the secondary does not change the start time, so the cache does not reload and keeps the
+  // primary's records (the secondary's events may be applied over them by id).
+  TwoRedis r(false);
+  LoggingCache cache(r.reader);
+  cache.sync();
+  BOOST_TEST_REQUIRE(fileNames(cache) == r.primaryFiles());
+
+  waitForTheNextSecond();
+  r.primary.stop();
+  for (int i = 0; i < 3; i++)
+    cache.sync();
+
+  BOOST_TEST(cache.reloads() == 0);
+  BOOST_TEST(fileNames(cache) != r.secondaryFiles());
+  for (const auto &name : r.primaryFiles())
+    BOOST_TEST(fileNames(cache).count(name) == 1U, name << " of the primary is kept");
 }
 
 BOOST_AUTO_TEST_SUITE_END()

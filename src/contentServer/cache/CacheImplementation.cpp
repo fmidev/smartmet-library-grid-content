@@ -8427,6 +8427,29 @@ bool CacheImplementation::reloadAfterRestart(const T::EventInfo& eventInfo)
 
 
 
+/*! \brief Returns true if the start time of the content storage is still the one of the loaded data. */
+
+bool CacheImplementation::sameStorageStart()
+{
+  try
+  {
+    T::EventInfo eventInfo;
+    int result = mContentStorage->getLastEventInfo(mSessionId,0,eventInfo);
+    if (result != Result::OK  &&  result != Result::DATA_NOT_FOUND)
+      return false;
+
+    return (mContentStorageStartTime == 0  ||  eventInfo.mServerTime <= mContentStorageStartTime);
+  }
+  catch (...)
+  {
+    throw Fmi::Exception(BCP,"Operation failed!",nullptr);
+  }
+}
+
+
+
+
+
 /*! \brief Fetch and process the events after the last processed event. Sets len to the number of fetched events.
            Returns false if the events cannot be fetched or a shutdown was requested. */
 
@@ -8441,6 +8464,17 @@ bool CacheImplementation::processNextEvents(uint& len,uint& ecnt)
     int result = mContentStorage->getEventInfoList(mSessionId,0,std::max(mLastProcessedEventId,static_cast<T::EventId>(1)),10000,eventInfoList);
     if (result != 0)
     {
+      return false;
+    }
+
+    // The storage may have restarted or switched to another Redis while the events were fetched
+    // (another thread's failed request closed the connection, and the fetch reconnected to the
+    // other Redis). The events of the new storage must not be applied to the data of the old
+    // one: the batch is applied only if the start time is still the one the data is from. The
+    // next round reloads.
+    if (!sameStorageStart())
+    {
+      len = 0;
       return false;
     }
 

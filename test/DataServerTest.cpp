@@ -568,6 +568,9 @@ class RedisLikeStorage : public ContentServer::MemoryImplementation
   // Events not visible yet (two Redis writers: INCR done, ZADD not yet)
   std::set<T::EventId> hiddenEvents;
 
+  // Called once at the next event fetch, before the events are read
+  std::function<void()> beforeEventFetch;
+
   T::EventId lastEventId() const { return mMaxEventId; }
 
   // Another writer process (filesys2smartmet restarted, another ingest tool) writes the next
@@ -607,6 +610,12 @@ class RedisLikeStorage : public ContentServer::MemoryImplementation
                         int maxRecords,
                         T::EventInfoList &eventInfoList) override
   {
+    if (beforeEventFetch)
+    {
+      auto action = beforeEventFetch;
+      beforeEventFetch = nullptr;
+      action();
+    }
     T::EventInfoList all;
     int result = ContentServer::MemoryImplementation::_getEventInfoList(
         sessionId, requestingServerId, startEventId, maxRecords, all);
@@ -1104,5 +1113,43 @@ BOOST_AUTO_TEST_CASE(file_added_again_with_the_same_id_is_read_at_its_new_messag
   c.dataServer.processEvents();
 
   c.requireValues(5, "second version");
+}
+
+BOOST_AUTO_TEST_CASE(switch_during_an_event_fetch_applies_no_events_of_the_new_redis)
+{
+  // A data server reading a Redis directly: the Redis is switched between the check of its
+  // start time and the event fetch. The fetched events are of the new Redis, whose file ids
+  // name other files, and must not be applied to the files of the old one.
+  requireFixture(CONFIG);
+  struct GridDefInit
+  {
+    GridDefInit() { Identification::gridDef.init(CONFIG); }
+  } gridDefInit;
+  RedisLikeStorage redis;
+  addData(redis, "a", 3);
+  CountingDataServer dataServer;
+  dataServer.init(0, 1, "test", "", "", &redis);
+  dataServer.fullUpdate();
+  dataServer.processEvents();
+  BOOST_TEST_REQUIRE(dataServer.files() == filesOf(redis));
+  addData(redis, "b", 1);
+  dataServer.fullUpdates = 0;
+
+  redis.beforeEventFetch = [&]
+  {
+    redis.switchRedis(1000, 0);
+    addData(redis, "other", 5);
+  };
+  dataServer.processEvents();
+  const auto now = dataServer.files();
+  for (const auto &f : now)
+    BOOST_TEST(f.second.find("other") == std::string::npos,
+               f.second << " of the new Redis beside the files of the old one");
+  BOOST_TEST(dataServer.fullUpdates == 0);
+
+  dataServer.processEvents();
+  BOOST_TEST(dataServer.fullUpdates == 1);
+  BOOST_TEST(dataServer.files() == filesOf(redis));
+  dataServer.shutdown();
 }
 

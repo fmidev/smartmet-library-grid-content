@@ -6942,6 +6942,17 @@ void ServiceImplementation::processNewEvents()
         return;
       }
 
+      // The content server may have restarted or switched to another Redis while the events
+      // were fetched: its events must not be applied to the files of the old one. The events
+      // are applied only if the start time is still the one the files are from; the next round
+      // makes the full update.
+      T::EventInfo checkInfo;
+      result = mContentServer->getLastEventInfo(mServerSessionId,mServerId,checkInfo);
+      if (result != Result::OK  &&  result != Result::DATA_NOT_FOUND)
+        return;
+      if (mContentServerStartTime > 0  &&  checkInfo.mServerTime > mContentServerStartTime)
+        return;
+
       len = eventInfoList.getLength();
 
       T::EventInfo *it = eventInfoList.getFirstEvent();

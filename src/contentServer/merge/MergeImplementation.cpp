@@ -6895,6 +6895,16 @@ bool MergeImplementation::processSourceEvents(uint s,bool eventThread,uint& tlen
       return false;
     }
 
+    // The source may have restarted or switched to another Redis while the events were fetched:
+    // the events of the new source must not be applied to the data of the old one. The batch is
+    // applied only if the start time is still the one the data is from; the next round reloads.
+    T::EventInfo checkInfo;
+    result = mContentSources[s].mContentStorage->getLastEventInfo(mSessionId,0,checkInfo);
+    if (result != Result::OK  &&  result != Result::DATA_NOT_FOUND)
+      return false;
+    if (mContentSources[s].mContentStorageStartTime > 0  &&  checkInfo.mServerTime > mContentSources[s].mContentStorageStartTime)
+      return false;
+
     auto& gap = mContentSources[s].mEventGap;
     if (checkEventGap(eventInfoList,mContentSources[s].mLastProcessedEventId,gap,mEventGapWaitTime,time(nullptr)) == EventGapAction::Reload)
     {

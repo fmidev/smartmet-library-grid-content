@@ -314,6 +314,7 @@ class RedisImplementation : public ServiceInterface
      bool           mShutdownRequested;     //!< True after shutdown() has been called.
      bool           mDatabaseLockEnabled;   //!< True if distributed Redis locking is used for write operations.
      bool           mReloadRequired;        //!< True if the cache should perform a full reload on startup.
+     bool           mConnected = false;     //!< True after the first connection was taken into use.
      ThreadLock     mThreadLock;            //!< Serialises concurrent Redis operations.
      time_t         mContentChangeTime;     //!< Time of the most recent content change.
 };

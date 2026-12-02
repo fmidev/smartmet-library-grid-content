@@ -813,8 +813,17 @@ int RedisImplementation::connectRedis(redisContext*& context)
 void RedisImplementation::setConnection(redisContext *context)
 {
   mContext = context;
+
+  // The new connection can be to the other Redis (primary or secondary), whose ids are not the
+  // ones read before. With reloadRequired the readers see a newer start time and reload. It
+  // must be newer also when the reconnect happens within the same second as the previous
+  // start.
   if (mStartTime == 0 || mReloadRequired)
-    mStartTime = time(nullptr);
+    mStartTime = (mConnected ? std::max(time(nullptr),mStartTime + 1) : time(nullptr));
+
+  // The last event read may be from the other Redis
+  mLastEvent = T::EventInfo();
+  mConnected = true;
 }
 
 

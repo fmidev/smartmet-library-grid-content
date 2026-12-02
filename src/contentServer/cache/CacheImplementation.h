@@ -261,6 +261,7 @@ class CacheImplementation : public ServiceInterface
     void                 updateContentIfRequired();
     bool                 reloadAfterRestart(const T::EventInfo& eventInfo);
     bool                 processNextEvents(uint& len,uint& ecnt);
+    bool                 sameStorageStart();
     void                 deleteMarkedRecords();
     bool                 isSearchStructureCurrent();
     bool                 isCachedFileWaitAllowed();
