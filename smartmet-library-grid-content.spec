@@ -4,7 +4,7 @@
 Summary: grid file handling library
 Name: %{SPECNAME}
 Version: 26.12.3
-Release: 1%{?dist}.fmi
+Release: 2%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
 URL: https://github.com/fmidev/smartmet-library-grid-content
@@ -38,7 +38,7 @@ BuildRequires: omniORB-devel >= 4.3.0
 BuildRequires: omniORBpy-devel >= 4.3.0
 BuildRequires: rpm-build
 BuildRequires: smartmet-library-gis-devel >= 26.12.3
-BuildRequires: smartmet-library-grid-files-devel >= 26.12.3
+BuildRequires: smartmet-library-grid-files-devel >= 26.12.3-2
 BuildRequires: smartmet-library-macgyver-devel >= 26.12.3
 BuildRequires: smartmet-library-spine-devel >= 26.12.3
 BuildRequires: postgresql15-devel
@@ -49,7 +49,7 @@ Requires: omniORB
 Requires: gdal312
 Requires: postgresql15-libs
 Requires: smartmet-library-gis >= 26.12.3
-Requires: smartmet-library-grid-files >= 26.12.3
+Requires: smartmet-library-grid-files >= 26.12.3-2
 Requires: smartmet-library-macgyver >= 26.12.3
 Requires: smartmet-library-spine >= 26.12.3
 #TestRequires: %{smartmet_boost}-devel
@@ -60,7 +60,7 @@ Requires: smartmet-library-spine >= 26.12.3
 #TestRequires: luajit-devel
 #TestRequires: omniORB-devel >= 4.3.0
 #TestRequires: smartmet-library-gis-devel >= 26.12.3
-#TestRequires: smartmet-library-grid-files-devel >= 26.12.3
+#TestRequires: smartmet-library-grid-files-devel >= 26.12.3-2
 #TestRequires: smartmet-library-macgyver-devel >= 26.12.3
 #TestRequires: smartmet-library-newbase-devel >= 26.12.3
 #TestRequires: smartmet-library-spine-devel >= 26.12.3
@@ -102,7 +102,7 @@ Requires: %{SPECNAME}
 Requires: smartmet-library-macgyver-devel >= 26.12.3
 Requires: smartmet-library-gis-devel >= 26.12.3
 Requires: smartmet-library-spine-devel >= 26.12.3
-Requires: smartmet-library-grid-files-devel >= 26.12.3
+Requires: smartmet-library-grid-files-devel >= 26.12.3-2
 
 %description -n %{SPECNAME}-devel
 FMI Grid Content library development files
@@ -112,6 +112,11 @@ FMI Grid Content library development files
 %{_includedir}/smartmet/%{DIRNAME}
 
 %changelog
+* Thu Dec 3 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.3-2.fmi
+- Query function fixes: ROUND with negative decimals, IN_PRCNT and OUT_PRCNT and MODE with missing members, SUB and FEELS_LIKE with shorter grids, empty parentheses
+- Fixed buffer overflows with long parameter names and point query time lists, list and generation copy holes, FileInfoList index checks, setCsv field splitting
+- Fixed getParameterValueVectorByGeometryAndTime, height polygon values, level interpolated point values, producer concatenation cycles, empty forecast time ranges, UserManagement getUserInfo
+
 * Thu Dec 3 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.3-1.fmi
 - Repackaged due to the ABI change of the date library in macgyver
 
