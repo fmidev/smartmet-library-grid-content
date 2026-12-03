@@ -3,7 +3,7 @@
 %define SPECNAME smartmet-library-%{DIRNAME}
 Summary: grid file handling library
 Name: %{SPECNAME}
-Version: 26.11.30
+Version: 26.12.3
 Release: 1%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
@@ -37,10 +37,10 @@ BuildRequires: make
 BuildRequires: omniORB-devel >= 4.3.0
 BuildRequires: omniORBpy-devel >= 4.3.0
 BuildRequires: rpm-build
-BuildRequires: smartmet-library-gis-devel >= 26.10.16
-BuildRequires: smartmet-library-grid-files-devel >= 26.11.20
-BuildRequires: smartmet-library-macgyver-devel >= 26.11.26
-BuildRequires: smartmet-library-spine-devel >= 26.10.16
+BuildRequires: smartmet-library-gis-devel >= 26.12.3
+BuildRequires: smartmet-library-grid-files-devel >= 26.12.3
+BuildRequires: smartmet-library-macgyver-devel >= 26.12.3
+BuildRequires: smartmet-library-spine-devel >= 26.12.3
 BuildRequires: postgresql15-devel
 Requires: hiredis-devel
 Requires: libcurl
@@ -48,10 +48,10 @@ Requires: luajit-devel
 Requires: omniORB
 Requires: gdal312
 Requires: postgresql15-libs
-Requires: smartmet-library-gis >= 26.10.17
-Requires: smartmet-library-grid-files >= 26.11.20
-Requires: smartmet-library-macgyver >= 26.11.26
-Requires: smartmet-library-spine >= 26.10.17
+Requires: smartmet-library-gis >= 26.12.3
+Requires: smartmet-library-grid-files >= 26.12.3
+Requires: smartmet-library-macgyver >= 26.12.3
+Requires: smartmet-library-spine >= 26.12.3
 #TestRequires: %{smartmet_boost}-devel
 #TestRequires: %{smartmet_fmt_devel}
 #TestRequires: gcc-c++
@@ -59,11 +59,11 @@ Requires: smartmet-library-spine >= 26.10.17
 #TestRequires: gdal312-devel
 #TestRequires: luajit-devel
 #TestRequires: omniORB-devel >= 4.3.0
-#TestRequires: smartmet-library-gis-devel >= 26.10.16
-#TestRequires: smartmet-library-grid-files-devel >= 26.10.16
-#TestRequires: smartmet-library-macgyver-devel >= 26.11.26
-#TestRequires: smartmet-library-newbase-devel
-#TestRequires: smartmet-library-spine-devel >= 26.10.16
+#TestRequires: smartmet-library-gis-devel >= 26.12.3
+#TestRequires: smartmet-library-grid-files-devel >= 26.12.3
+#TestRequires: smartmet-library-macgyver-devel >= 26.12.3
+#TestRequires: smartmet-library-newbase-devel >= 26.12.3
+#TestRequires: smartmet-library-spine-devel >= 26.12.3
 #TestRequires: smartmet-library-grid-files-test >= 26.10.16
 #TestRequires: smartmet-test-data
 
@@ -99,10 +99,10 @@ rm -rf $RPM_BUILD_ROOT
 Summary: FMI Grid Content library development files
 Provides: %{SPECNAME}-devel
 Requires: %{SPECNAME}
-Requires: smartmet-library-macgyver-devel >= 26.10.16
-Requires: smartmet-library-gis-devel >= 26.10.16
-Requires: smartmet-library-spine-devel >= 26.10.16
-Requires: smartmet-library-grid-files-devel >= 26.10.16
+Requires: smartmet-library-macgyver-devel >= 26.12.3
+Requires: smartmet-library-gis-devel >= 26.12.3
+Requires: smartmet-library-spine-devel >= 26.12.3
+Requires: smartmet-library-grid-files-devel >= 26.12.3
 
 %description -n %{SPECNAME}-devel
 FMI Grid Content library development files
@@ -112,6 +112,9 @@ FMI Grid Content library development files
 %{_includedir}/smartmet/%{DIRNAME}
 
 %changelog
+* Thu Dec 3 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.3-1.fmi
+- Repackaged due to the ABI change of the date library in macgyver
+
 * Mon Nov 30 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.11.30-1.fmi
 - GDAL error messages are now included in the exceptions thrown when a GDAL call fails
 
