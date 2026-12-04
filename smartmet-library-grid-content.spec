@@ -3,8 +3,8 @@
 %define SPECNAME smartmet-library-%{DIRNAME}
 Summary: grid file handling library
 Name: %{SPECNAME}
-Version: 26.12.3
-Release: 2%{?dist}.fmi
+Version: 26.12.4
+Release: 1%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
 URL: https://github.com/fmidev/smartmet-library-grid-content
@@ -38,7 +38,7 @@ BuildRequires: omniORB-devel >= 4.3.0
 BuildRequires: omniORBpy-devel >= 4.3.0
 BuildRequires: rpm-build
 BuildRequires: smartmet-library-gis-devel >= 26.12.3
-BuildRequires: smartmet-library-grid-files-devel >= 26.12.3-2
+BuildRequires: smartmet-library-grid-files-devel >= 26.12.4
 BuildRequires: smartmet-library-macgyver-devel >= 26.12.3
 BuildRequires: smartmet-library-spine-devel >= 26.12.3
 BuildRequires: postgresql15-devel
@@ -49,7 +49,7 @@ Requires: omniORB
 Requires: gdal312
 Requires: postgresql15-libs
 Requires: smartmet-library-gis >= 26.12.3
-Requires: smartmet-library-grid-files >= 26.12.3-2
+Requires: smartmet-library-grid-files >= 26.12.4
 Requires: smartmet-library-macgyver >= 26.12.3
 Requires: smartmet-library-spine >= 26.12.3
 #TestRequires: %{smartmet_boost}-devel
@@ -60,7 +60,7 @@ Requires: smartmet-library-spine >= 26.12.3
 #TestRequires: luajit-devel
 #TestRequires: omniORB-devel >= 4.3.0
 #TestRequires: smartmet-library-gis-devel >= 26.12.3
-#TestRequires: smartmet-library-grid-files-devel >= 26.12.3-2
+#TestRequires: smartmet-library-grid-files-devel >= 26.12.4
 #TestRequires: smartmet-library-macgyver-devel >= 26.12.3
 #TestRequires: smartmet-library-newbase-devel >= 26.12.3
 #TestRequires: smartmet-library-spine-devel >= 26.12.3
@@ -102,7 +102,7 @@ Requires: %{SPECNAME}
 Requires: smartmet-library-macgyver-devel >= 26.12.3
 Requires: smartmet-library-gis-devel >= 26.12.3
 Requires: smartmet-library-spine-devel >= 26.12.3
-Requires: smartmet-library-grid-files-devel >= 26.12.3-2
+Requires: smartmet-library-grid-files-devel >= 26.12.4
 
 %description -n %{SPECNAME}-devel
 FMI Grid Content library development files
@@ -112,6 +112,57 @@ FMI Grid Content library development files
 %{_includedir}/smartmet/%{DIRNAME}
 
 %changelog
+* Fri Dec 4 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.4-1.fmi
+- Keep the content times and hash when a generation is constructed from CSV
+- Write level records in the form they are read
+- Keep the loaded Lua functions when a reload of the file fails
+- Store own copies of the records of a batch in the memory content server
+- Report the clearing of the memory content server to the caches
+- Delete all content of the files deleted by forecast time
+- Register the missing methods of the content server HTTP interface
+- Fix the swapped HTTP handlers of the content lists by file id
+- Fix the response key of addGeometryInfo in the HTTP interface
+- Send the generation and producer ids in the geometry requests of the HTTP client
+- Send the generation status with the name the HTTP server reads
+- Fix the method name of deleteContentListByFileName in the HTTP client
+- Read the content record of getContentInfo from its own response line
+- Read the producer hash as an unsigned number in the HTTP client
+- Send the geometry id in the parameter searches of the HTTP client
+- Report a failed HTTP request as an error in the content server client
+- Refresh the access time of the grid files that have no deletion time
+- Keep the whole file name in the grid data when there is no data directory
+- Hash every coordinate into the key of the height vector cache
+- Keep the last field of a configuration line without a newline or with a comment
+- Fix the null pointer dereference when a producer is renamed in the memory content server
+- Advance the producer id counter when a producer is added with an explicit id
+- Make getProducerInfoListByParameter of the memory content server work
+- Sample the coordinates of large lists in the height vector cache key
+- Refresh the level independent content cache entry with all levels
+- Continue the search when a height level point query finds no height levels
+- Set the source information of the value vectors of a height level
+- Save the content files of the memory content server also when the record count stays the same
+- Keep the content when the memory content server synchronizes with its content file
+- Add the content of an interrupted synchronization to the parameter searches
+- Send the level id in the event of a geometry added by the content file synchronization
+- Send delete events only for existing records in the memory list deletes
+- Assemble whole response lines in the HTTP content server client
+- Do not lock the event list twice in EventInfoList::operator=
+- Clear the result lists in the HTTP content server client getters
+- Keep trailing UTF-8 letters of alias lines
+- Write the latlon step of grid files as (last-first)/(size-1)
+- Use half-open ranges in the grid version of REPLACE
+- Look up a lazily loaded data server file in the data directory
+- Implement the time_t content searches of the HTTP content server client
+- Store the new values in the memory content server setContentInfo
+- Reject content server HTTP request values containing line breaks
+- Fail data requests for a registered local file that does not exist
+- Handle INCLUDE_TIME_BEFORE/AFTER in all content searches as in the generation id search
+- Select the newer run for an analysis time between runs also in time range queries
+- Return missing for heights more than half a level outside the levels
+- Rebuild the unit conversion aliases when their mapping file is reloaded
+- Continue a fixed-step time range query in a concatenated producer on the query time steps
+- Keep the producer and run of the first time step also for grid results
+
 * Thu Dec 3 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.3-2.fmi
 - Query function fixes: ROUND with negative decimals, IN_PRCNT and OUT_PRCNT and MODE with missing members, SUB and FEELS_LIKE with shorter grids, empty parentheses
 - Fixed buffer overflows with long parameter names and point query time lists, list and generation copy holes, FileInfoList index checks, setCsv field splitting
