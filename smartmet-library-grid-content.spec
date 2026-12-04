@@ -4,7 +4,7 @@
 Summary: grid file handling library
 Name: %{SPECNAME}
 Version: 26.12.4
-Release: 2%{?dist}.fmi
+Release: 3%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
 URL: https://github.com/fmidev/smartmet-library-grid-content
@@ -117,6 +117,65 @@ FMI Grid Content library development files
 %{_includedir}/smartmet/%{DIRNAME}
 
 %changelog
+* Fri Dec 4 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.4-3.fmi
+- Read the storage id of a file record from its own field
+- Fix the removal of files from the cached file list of the content cache
+- Keep the whole event data when an event is read from CSV
+- Fix the paged record lists of the merging content server
+- Mark the content of a storage deleted instead of deleting it
+- Map the generation id of geometry events in the content merge
+- Give a deletion time also to a broken grid file that had none
+- Do not lose the content added during a full update of the data server
+- Do not report success when a producer is added through the content merge
+- Replace an updated file in the content cache also without the content swap
+- Do not duplicate the records in a reload of the content cache without the content swap
+- Do not add a file twice into the content cache without the content swap
+- Follow the events of a restarted content source from the beginning in the content merge
+- Remove the records marked as deleted from the lists of the content merge
+- Rebuild the search structures when only a file record has changed
+- Give every file its own data server local cache file name
+- Copy a data server cache file again when the source file is newer
+- Check the new file name when a Redis file record is renamed
+- Do not use a closed Redis context in the database lock
+- Treat Redis error replies of write commands as failures
+- Remove the stray semicolon of the PostgreSQL geometry list queries
+- Keep the PostgreSQL error message of a failed statement
+- Insert the storage id of PostgreSQL file and content records
+- Read the size, status and storage id of PostgreSQL file records
+- Use the existing level and forecast number columns in PostgreSQL parameter queries
+- Implement the time_t content searches of the PostgreSQL content server
+- Remove only the record itself when a Redis content or geometry record changes
+- Advance the PostgreSQL file id sequence after a file list insert
+- Add the storageId columns to the shipped PostgreSQL table definitions
+- Give PostgreSQL content records the producer and generation of their file
+- Delete the content of a file deleted by a forecast time list in Redis and PostgreSQL
+- Accept an empty forecast time list in the PostgreSQL content server
+- Clear the geometries of the content cache on a CLEAR event
+- Detect an unchanged content merge of several sources
+- Do not report success from a content merge clear request
+- Read the storage id of PostgreSQL producer, generation and content records
+- Filter PostgreSQL content searches by the level type
+- Limit the number of values of a data server rectangle request
+- Write producer parameter lines in one format in all content server back ends
+- Reload the content cache and merge after a gap in the event ids
+- Reload the content cache on a STORAGE_CLEAR event of a merge
+- Detect a content server restart in the data server also when the server has events
+- Insert PostgreSQL files and their content in one transaction
+- Delete only the matching content by generation and forecast time in all back ends
+- Transfer the events and the start time of an empty content server over HTTP and CORBA
+- Report the own start time of a content cache and merge, and change it when they reload
+- Wait for missing event ids instead of reloading the content cache and merge at once
+- Never lower the PostgreSQL file id sequence after a file list insert
+- Copy a data server cache file again when its size or modification time differs
+- Replace a data server cache file by renaming a new copy over it
+- Build a new data server grid file when a file is added again or updated
+- Clear the query server height and content caches of an old content source before they are used
+- Take the ids of a PostgreSQL file list insert from the file id sequence
+- Signal every Redis reconnect and apply no events fetched across a reconnect
+- Show a Redis clear to the readers as a restart
+- Apply the events of a content source in id order also in a data server without a content cache
+- Give the newest visible Redis event as the last one while the next is being added
+
 * Fri Dec 4 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.4-2.fmi
 - Keep an empty last field of a configuration line without a newline
 
