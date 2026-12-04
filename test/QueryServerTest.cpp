@@ -515,6 +515,68 @@ BOOST_AUTO_TEST_CASE(concatenated_producer_continues_on_the_query_time_steps)
       });
 }
 
+BOOST_AUTO_TEST_CASE(grid_time_steps_keep_the_run_of_the_first_time_step)
+{
+  // A query requiring the same analysis time for all values keeps the run of the first time step
+  // with values, also when the time steps return grids. The newer run has 05-07 UTC and the older
+  // one hourly times from 05 UTC: 08 UTC must not come from the older run when 06 UTC came from
+  // the newer one.
+  requireFixture(PAL);
+  requireFixture("ensemble/deterministic.grib");
+  withFmiErrors(
+      []
+      {
+        GridWorld world;
+        world.addProducer(PRODUCER, "20080805T040000", {PAL});
+        world.addProducer(PRODUCER, "20080805T050000", {"ensemble/deterministic.grib"});
+        world.start(PRODUCER + ":5900\n");
+
+        std::map<bool, std::map<std::string, std::string>> runs;
+        for (bool grid : {false, true})
+        {
+          T::AttributeList attributes;
+          attributes.addAttribute("timelist", "20080805T060000,20080805T080000");
+          attributes.addAttribute("producer", PRODUCER);
+          attributes.addAttribute("param", "Temperature");
+
+          QueryServer::Query q;
+          QueryServer::QueryConfigurator configurator;
+          configurator.configure(q, attributes);
+          BOOST_TEST_REQUIRE(q.mQueryParameterList.size() == 1U);
+          q.mFlags |= QueryServer::Query::Flags::SameAnalysisTime;
+          if (grid)
+          {
+            q.mQueryParameterList[0].mType = QueryServer::QueryParameter::Type::Vector;
+            q.mQueryParameterList[0].mLocationType = QueryServer::QueryParameter::LocationType::Geometry;
+            q.mAttributeList.addAttribute("grid.geometryId", "5900");
+          }
+          else
+          {
+            q.mCoordinateType = T::CoordinateTypeValue::LATLON_COORDINATES;
+            T::Coordinate_vec point;
+            point.emplace_back(LON1, LAT1);
+            q.mAreaCoordinates.push_back(point);
+          }
+          BOOST_TEST_REQUIRE(world.queryServer.executeQuery(0, q) == 0);
+
+          for (const auto &values : q.mQueryParameterList[0].mValueList)
+            if ((values->mFlags & QueryServer::ParameterValues::Flags::DataAvailable) != 0)
+              runs[grid][utcTimeFromTimeT(values->mForecastTimeUTC)] = values->mAnalysisTime;
+        }
+        for (bool grid : {false, true})
+        {
+          BOOST_TEST_CONTEXT((grid ? "grid" : "point"))
+          {
+            std::set<std::string> analysisTimes;
+            for (const auto &run : runs[grid])
+              analysisTimes.insert(run.second);
+            BOOST_TEST(runs[grid].count("20080805T060000") == 1U);
+            BOOST_TEST(analysisTimes.size() == 1U);
+          }
+        }
+      });
+}
+
 BOOST_AUTO_TEST_CASE(grid_time_steps_use_the_producers_of_point_time_steps)
 {
   // A query of several time steps returning grids uses the same producers for its time steps
