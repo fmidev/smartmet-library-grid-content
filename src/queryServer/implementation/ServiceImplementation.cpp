@@ -561,6 +561,83 @@ void checkMaxProcessingTime(const Query& query,const char *parameterName)
 
 
 
+/*! \brief Add the description of the request to an exception: what was asked (parameter, producers), where
+           (the location type and the coordinates) and when. The errors of a parameter fetch are printed and
+           not thrown, so without this the log does not tell which request failed. */
+
+void addQueryInformation(Fmi::Exception& exception,const Query& query,const QueryParameter& qParam)
+{
+  try
+  {
+    static const char *locationTypes[] = {"Point","Polygon","Path","Circle","Grid","Geometry"};
+
+    exception.addParameter("Parameter",qParam.mParam);
+    if (qParam.mOrigParam != qParam.mParam)
+      exception.addParameter("Original parameter",qParam.mOrigParam);
+
+    std::string producers;
+    for (const auto& producer : query.mProducerNameList)
+      producers += (producers.empty() ? "" : ",") + producer;
+    exception.addParameter("Producers",producers);
+
+    exception.addParameter("Location type",qParam.mLocationType < 6 ? locationTypes[qParam.mLocationType] : std::to_string(qParam.mLocationType).c_str());
+    exception.addParameter("Coordinate type",std::to_string(query.mCoordinateType));
+
+    // The number of coordinates of each area and the first coordinates of the first areas
+    std::string areas;
+    uint areaCount = 0;
+    for (const auto& area : query.mAreaCoordinates)
+    {
+      if (areaCount < 3)
+      {
+        areas += "[" + std::to_string(area.size()) + ":";
+        for (std::size_t t = 0; t < area.size()  &&  t < 5; t++)
+          areas += fmt::format(" {},{}",area[t].x(),area[t].y());
+        if (area.size() > 5)
+          areas += " ...";
+        areas += "] ";
+      }
+      areaCount++;
+    }
+    exception.addParameter("Areas",std::to_string(areaCount));
+    exception.addParameter("Area coordinates",areas);
+    if (query.mRadius != 0)
+      exception.addParameter("Radius",std::to_string(query.mRadius));
+
+    for (const char *name : {"grid.geometryId","grid.geometryString","grid.urn","grid.crs"})
+    {
+      const char *value = query.mAttributeList.getAttributeValue(name);
+      if (value != nullptr)
+        exception.addParameter(name,value);
+    }
+
+    if (query.mSearchType == Query::SearchType::TimeRange)
+    {
+      exception.addParameter("Search type","TimeRange");
+      exception.addParameter("Start time",utcTimeFromTimeT(query.mStartTime));
+      exception.addParameter("End time",utcTimeFromTimeT(query.mEndTime));
+    }
+    else
+    {
+      exception.addParameter("Search type","TimeSteps");
+      exception.addParameter("Time steps",std::to_string(query.mForecastTimeList.size()));
+      if (!query.mForecastTimeList.empty())
+      {
+        exception.addParameter("First time",utcTimeFromTimeT(*query.mForecastTimeList.begin()));
+        exception.addParameter("Last time",utcTimeFromTimeT(*query.mForecastTimeList.rbegin()));
+      }
+    }
+    if (!query.mAnalysisTime.empty())
+      exception.addParameter("Analysis time",query.mAnalysisTime);
+  }
+  catch (...)
+  {
+    // The description must not hide the original error
+  }
+}
+
+
+
 /*! \brief Throw an exception if the query has no area (coordinates, geometry, grid or crs) for the parameter, or if a
            polygon has less than 3 coordinates. */
 
@@ -583,6 +660,7 @@ void checkGridValueArea(const Query& query,const QueryParameter& qParam,const ch
       if (mAreaCoordinate.size() < 3)
       {
         Fmi::Exception exception(BCP, polygonError);
+        exception.addParameter("Coordinates in the area",std::to_string(mAreaCoordinate.size()));
         throw exception;
       }
     }
@@ -5217,6 +5295,7 @@ void ServiceImplementation::fetchTimeRangeParameter(Query& query,QueryParameter&
     {
       Fmi::rethrow_if_cancelled();
       Fmi::Exception exception(BCP, "Operation failed!", nullptr);
+      addQueryInformation(exception,query,qParam);
       exception.printError();
     }
   }
@@ -5583,6 +5662,7 @@ void ServiceImplementation::fetchTimeStepParameter(Query& query,QueryParameter& 
       {
         Fmi::rethrow_if_cancelled();
         Fmi::Exception exception(BCP, "Operation failed!", nullptr);
+        addQueryInformation(exception,query,qParam);
         exception.printError();
       }
 

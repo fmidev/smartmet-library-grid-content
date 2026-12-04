@@ -577,6 +577,65 @@ BOOST_AUTO_TEST_CASE(grid_time_steps_keep_the_run_of_the_first_time_step)
       });
 }
 
+BOOST_AUTO_TEST_CASE(printed_fetch_error_describes_the_request)
+{
+  // The errors of a parameter fetch are printed and not thrown. The printed error tells which
+  // request failed: the parameter, the producers, the location type and coordinates, the times.
+  requireFixture(PAL);
+  withFmiErrors(
+      []
+      {
+        GridWorld world;
+        world.addProducer(PRODUCER, "20080805T050000", {PAL});
+        world.start();
+
+        for (bool timeRange : {true, false})
+        {
+          T::AttributeList attributes;
+          if (timeRange)
+          {
+            attributes.addAttribute("starttime", "20080805T050000");
+            attributes.addAttribute("endtime", "20080805T070000");
+            attributes.addAttribute("timestep", "data");
+          }
+          else
+            attributes.addAttribute("timelist", "20080805T060000");
+          attributes.addAttribute("producer", PRODUCER);
+          attributes.addAttribute("param", "Temperature");
+
+          QueryServer::Query q;
+          QueryServer::QueryConfigurator configurator;
+          configurator.configure(q, attributes);
+          BOOST_TEST_REQUIRE(q.mQueryParameterList.size() == 1U);
+
+          // A polygon of two points is refused
+          q.mQueryParameterList[0].mLocationType = QueryServer::QueryParameter::LocationType::Polygon;
+          q.mCoordinateType = T::CoordinateTypeValue::LATLON_COORDINATES;
+          T::Coordinate_vec area;
+          area.emplace_back(25.5, 60.25);
+          area.emplace_back(26.5, 61.25);
+          q.mAreaCoordinates.push_back(area);
+
+          std::ostringstream errors;
+          std::streambuf *old = std::cerr.rdbuf(errors.rdbuf());
+          int result = world.queryServer.executeQuery(0, q);
+          std::cerr.rdbuf(old);
+          BOOST_TEST(result == 0);
+
+          const std::string text = errors.str();
+          BOOST_TEST_CONTEXT((timeRange ? "time range" : "time steps") << ":\n" << text)
+          {
+            BOOST_TEST(text.find("at least 3") != std::string::npos);
+            BOOST_TEST(text.find("Temperature") != std::string::npos);
+            BOOST_TEST(text.find(PRODUCER) != std::string::npos);
+            BOOST_TEST(text.find("Polygon") != std::string::npos);
+            BOOST_TEST(text.find("[2: 25.5,60.25 26.5,61.25]") != std::string::npos);
+            BOOST_TEST(text.find(timeRange ? "TimeRange" : "TimeSteps") != std::string::npos);
+          }
+        }
+      });
+}
+
 BOOST_AUTO_TEST_CASE(grid_time_steps_use_the_producers_of_point_time_steps)
 {
   // A query of several time steps returning grids uses the same producers for its time steps
