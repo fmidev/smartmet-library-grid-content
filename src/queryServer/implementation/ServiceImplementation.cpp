@@ -163,6 +163,7 @@ uint splitFields(char* st,char** field)
   uint c = 1;
   field[0] = st;
   char* p = st;
+  char lastSeparator = '\0';
   while (*p != '\0' && c < 100)
   {
     if (*p == '"')
@@ -170,6 +171,7 @@ uint splitFields(char* st,char** field)
 
     if ((*p == ';' || *p == '\n') && !ind)
     {
+      lastSeparator = *p;
       *p = '\0';
       p++;
       field[c] = p;
@@ -181,8 +183,9 @@ uint splitFields(char* st,char** field)
     }
   }
 
-  // A last field without a newline (the last line of the file) is ended like the other fields
-  if (*field[c-1] != '\0' && c < 100)
+  // A last field without a newline (the last line of the file) is ended like the other fields,
+  // also when it is an empty field after a separator
+  if ((*field[c-1] != '\0' || lastSeparator == ';') && c < 100)
   {
     field[c] = p;
     c++;

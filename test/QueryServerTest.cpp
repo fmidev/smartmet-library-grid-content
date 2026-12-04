@@ -1205,6 +1205,40 @@ BOOST_AUTO_TEST_CASE(unit_conversion_aliases_follow_a_reloaded_mapping_file)
       });
 }
 
+BOOST_AUTO_TEST_CASE(unit_conversion_file_with_an_empty_last_field_and_no_final_newline)
+{
+  // The reverse conversion function may be empty. Such a line is read also when it is the last
+  // line of the file and has no newline: the alias MyTemp-C is generated from MyTemp-K with it.
+  requireFixture(PAL);
+  withFmiErrors(
+      []
+      {
+        GridWorld world;
+
+        // The geometry and the level of the temperature of the data
+        GRID::GridFile file;
+        file.read(PAL);
+        GRID::Message *temperature = nullptr;
+        for (uint i = 0; i < file.getNumberOfMessages() && temperature == nullptr; i++)
+          if (std::string(file.getMessageByIndex(i)->getFmiParameterName()) == "Temperature")
+            temperature = file.getMessageByIndex(i);
+        BOOST_TEST_REQUIRE(temperature != nullptr);
+
+        std::ostringstream mapping;
+        mapping << PRODUCER << ";MyTemp-K;2;Temperature;" << temperature->getGridGeometryId() << ";1;"
+                << temperature->getFmiParameterLevelId() << ";" << temperature->getGridParameterLevel()
+                << ";1;1;1;0;E;;;1;\n";
+
+        world.addProducer(PRODUCER, "20080805T050000", {PAL});
+        world.start("", "", mapping.str(), "K;C;SUM{$,-273.15};");
+
+        const std::string time = "20080805T060000";
+        double k = pointValue(world, "MyTemp-K:" + PRODUCER, time);
+        BOOST_TEST_REQUIRE(k != ParamValueMissing);
+        BOOST_TEST(close(pointValue(world, "MyTemp-C:" + PRODUCER, time), k - 273.15));
+      });
+}
+
 BOOST_AUTO_TEST_CASE(forecast_without_a_type_with_two_control_forecasts)
 {
   // Two control forecasts (numbers 0 and 1): the values come from one forecast and agree with the
