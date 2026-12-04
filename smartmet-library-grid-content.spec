@@ -42,7 +42,7 @@ BuildRequires: smartmet-library-grid-files-devel >= 26.12.4
 BuildRequires: smartmet-library-macgyver-devel >= 26.12.3
 BuildRequires: smartmet-library-spine-devel >= 26.12.3
 BuildRequires: postgresql15-devel
-Requires: hiredis-devel
+Requires: hiredis
 Requires: libcurl
 Requires: luajit-devel
 Requires: omniORB
@@ -103,6 +103,10 @@ Requires: smartmet-library-macgyver-devel >= 26.12.3
 Requires: smartmet-library-gis-devel >= 26.12.3
 Requires: smartmet-library-spine-devel >= 26.12.3
 Requires: smartmet-library-grid-files-devel >= 26.12.4
+Requires: omniORB-devel
+Requires: hiredis-devel
+Requires: libcurl-devel
+Requires: %{smartmet_boost}-devel
 
 %description -n %{SPECNAME}-devel
 FMI Grid Content library development files
