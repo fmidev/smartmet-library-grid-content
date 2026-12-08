@@ -21,6 +21,7 @@
 #include "../definition/FileInfoList.h"
 #include "../definition/GenerationInfoList.h"
 #include "../definition/GeometryInfoList.h"
+#include "../definition/GeometrySummary.h"
 #include "../definition/ProducerInfoList.h"
 
 namespace SmartMet
@@ -60,6 +61,7 @@ class SearchStructure
     T::FileInfoList        mFileInfoList;        //!< File records indexed by file id.
     T::FileInfoList        mFileInfoListByName;  //!< File records indexed by filename.
     T::ContentInfoList     mContentInfoList[CONTENT_LIST_COUNT];  //!< Double-buffered content records.
+    T::GeometrySummaryMap_sptr mGeometrySummaries;              //!< Content summaries of the generation geometries (built with the generation time ranges).
 };
 
 //using SearchStructure_sptr = boost::atomic_shared_ptr<SearchStructure>;
@@ -239,6 +241,7 @@ class CacheImplementation : public ServiceInterface
 
     int     _getContentCount(T::SessionId sessionId,uint& count) override;
     int     _getHashByProducerId(T::SessionId sessionId,T::ProducerId producerId,UInt64 & hash) override;
+    int     _getGeometrySummaries(T::SessionId sessionId,T::GeometrySummaryMap_sptr& summaries) override;
 
     int     _getLevelInfoList(T::SessionId sessionId,T::LevelInfoList& levelInfoList) override;
 
@@ -272,7 +275,7 @@ class CacheImplementation : public ServiceInterface
     void                 reportExceededCachedFileWait();
     SearchStructure_sptr newSearchStructure();
     bool                 updateProducerHashes(SearchStructure& ss,uint contentListIndex);
-    bool                 updateGenerationTimeRanges(SearchStructure& ss);
+    bool                 updateGenerationTimeRanges(SearchStructure& ss,const SearchStructure* previous);
     bool                 swapSearchStructure(SearchStructure_sptr ssp);
     SearchStructure_sptr createSearchStructure();
     void                 setSearchStructureLocking(SearchStructure& ss,bool enabled);

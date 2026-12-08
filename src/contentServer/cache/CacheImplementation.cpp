@@ -6204,6 +6204,46 @@ int CacheImplementation::_getContentCount(T::SessionId sessionId,uint& count)
 
 
 
+/*! \brief Cache override: returns the content summaries of the generation geometries of the active search
+           structure. They are built when the search structure is updated, and stay the same (also during
+           a reload) until the next update. */
+
+int CacheImplementation::_getGeometrySummaries(T::SessionId sessionId,T::GeometrySummaryMap_sptr& summaries)
+{
+  FUNCTION_TRACE
+  try
+  {
+    summaries.reset();
+
+    if (!isSessionValid(sessionId))
+      return Result::INVALID_SESSION;
+
+    auto ssp = activeSearchStructure();
+    if (!ssp)
+      return Result::DATA_NOT_FOUND;
+
+    // Without the content swap the update replaces the summaries of the active structure
+    ModificationLock *mlock = &mSearchModificationLock;
+    if (mContentSwapEnabled)
+      mlock = nullptr;
+
+    AutoReadLock readLock(mlock);
+    summaries = ssp->mGeometrySummaries;
+    if (!summaries)
+      return Result::DATA_NOT_FOUND;
+
+    return Result::OK;
+  }
+  catch (...)
+  {
+    throw Fmi::Exception(BCP,"Operation failed!",nullptr);
+  }
+}
+
+
+
+
+
 /*! \brief Cache override: returns a hash representing the cached content state of the given producer. */
 
 int CacheImplementation::_getHashByProducerId(T::SessionId sessionId,T::ProducerId producerId,UInt64 & hash)
@@ -8983,24 +9023,23 @@ bool CacheImplementation::updateProducerHashes(SearchStructure& ss,uint contentL
 
 
 
-/*! \brief Update the content time ranges of the generations of the search structure. Returns false if a shutdown was requested. */
+/*! \brief Update the content time ranges and hashes of the generations of the search structure and the
+           content summaries of their geometries (sharing the unchanged ones with the previous search
+           structure). Returns false if a shutdown was requested. */
 
-bool CacheImplementation::updateGenerationTimeRanges(SearchStructure& ss)
+bool CacheImplementation::updateGenerationTimeRanges(SearchStructure& ss,const SearchStructure* previous)
 {
   try
   {
-    // ### Updating generation time ranges
+    const T::GeometrySummaryMap* previousSummaries = nullptr;
+    if (previous != nullptr)
+      previousSummaries = previous->mGeometrySummaries.get();
 
-    uint glen = ss.mGenerationInfoList.getLength();
-    for (uint g=0; g<glen; g++)
-    {
-      if (mShutdownRequested)
-        return false;
+    auto summaries = T::updateGenerationContentInfo(ss.mContentInfoList[1],ss.mGenerationInfoList,previousSummaries,&mShutdownRequested);
+    if (!summaries)
+      return false;
 
-      auto *ginfo = ss.mGenerationInfoList.getGenerationInfoByIndex(g);
-      ss.mContentInfoList[1].getForecastTimeRangeByGenerationId(ginfo->mProducerId,ginfo->mGenerationId,ginfo->mContentStartTime,ginfo->mContentEndTime,ginfo->mContentHash);
-    }
-
+    ss.mGeometrySummaries = summaries;
     return true;
   }
   catch (...)
@@ -9059,7 +9098,7 @@ bool CacheImplementation::swapSearchStructure(SearchStructure_sptr ssp)
     // replaced structure keep it alive through their references.
     auto nptr = newSearchStructure();
 
-    if (!updateProducerHashes(*nptr,1)  ||  !updateGenerationTimeRanges(*nptr))
+    if (!updateProducerHashes(*nptr,1)  ||  !updateGenerationTimeRanges(*nptr,ssp.get()))
       return false;
 
     mSsProducerHash = nptr->mProducerInfoList.getHash();
@@ -9462,16 +9501,13 @@ bool CacheImplementation::updateSearchStructure(SearchStructure_sptr ssp)
       return false;
 
 
-    // ### Updating generation time ranges
+    // ### Updating generation time ranges and geometry summaries (the structure is updated in place,
+    // its previous summaries are the ones to share)
 
 
     PRINT_DATA(mDebugLog, "  -- Updating generation time ranges\n");
-    uint glen = ssp->mGenerationInfoList.getLength();
-    for (uint g=0; g<glen; g++)
-    {
-      auto *ginfo = ssp->mGenerationInfoList.getGenerationInfoByIndex(g);
-      ssp->mContentInfoList[1].getForecastTimeRangeByGenerationId(ginfo->mProducerId,ginfo->mGenerationId,ginfo->mContentStartTime,ginfo->mContentEndTime,ginfo->mContentHash);
-    }
+    if (!updateGenerationTimeRanges(*ssp,ssp.get()))
+      return false;
 
 
     // Disabled locking

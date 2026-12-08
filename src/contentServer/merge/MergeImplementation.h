@@ -242,6 +242,7 @@ class MergeImplementation : public ServiceInterface
 
     int     _getContentCount(T::SessionId sessionId,uint& count) override;
     int     _getHashByProducerId(T::SessionId sessionId,T::ProducerId producerId,UInt64 & hash) override;
+    int     _getGeometrySummaries(T::SessionId sessionId,T::GeometrySummaryMap_sptr& summaries) override;
 
     int     _getLevelInfoList(T::SessionId sessionId,T::LevelInfoList& levelInfoList) override;
 
@@ -269,7 +270,7 @@ class MergeImplementation : public ServiceInterface
     T::FileInfo*         getFileMissingFromLocalCache();
     void                 delayContentSwap(T::FileInfo& file);
     void                 reportExceededCachedFileWait();
-    bool                 updateSearchStructureHashes(SearchStructure& ss);
+    bool                 updateSearchStructureHashes(SearchStructure& ss,const SearchStructure* previous);
 
     virtual bool    isSessionValid(T::SessionId sessionId);
 

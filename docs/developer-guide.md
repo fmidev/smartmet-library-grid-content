@@ -264,6 +264,19 @@ event thread) does the following:
    completely new `SearchStructure` (all sorted lists) and swaps it in, so readers never
    see a half-updated index. Without swap mode, events update the live lists under the
    write lock.
+4. In the same update the content time ranges and content hashes of the generations
+   and the content summaries of the generation geometries (`T::GeometrySummary`,
+   `definition/GeometrySummary.h`: the forecast times, FMI parameter names and levels by
+   level type, and of all level types) are computed in one pass over the contents
+   (`T::updateGenerationContentInfo`). Each summary has a hash of its contents; a summary
+   whose hash has not changed is shared with the previous search structure instead of
+   being built again. `getGeometrySummaries()` returns the summaries of the active search
+   structure, so they always describe the contents the other requests are answered from,
+   whatever feed (radon2smartmet, filesys2smartmet, …) added them. Only the cache and
+   the merge implement it; the other backends return `NOT_IMPLEMENTED`, and the
+   summaries are not passed over CORBA or HTTP. The parameter names and levels of the
+   summaries include contents whose deletion time is near, which the
+   `getContentParamKeyList…` and `getContentLevelList…` requests leave out.
 
 The Data Server runs the same loop against its Content Server (normally the cache) to
 learn which files appeared, changed or disappeared

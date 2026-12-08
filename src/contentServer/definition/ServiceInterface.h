@@ -14,6 +14,7 @@
 #include "GenerationInfoList.h"
 #include "GeometryInfo.h"
 #include "GeometryInfoList.h"
+#include "GeometrySummary.h"
 #include "ServiceResults.h"
 #include "RequestFlags.h"
 
@@ -227,6 +228,7 @@ class ServiceInterface
 
      virtual int    getContentCount(T::SessionId sessionId,uint& count);
      virtual int    getHashByProducerId(T::SessionId sessionId,T::ProducerId producerId,UInt64 & hash);
+     virtual int    getGeometrySummaries(T::SessionId sessionId,T::GeometrySummaryMap_sptr& summaries);
 
      virtual int    getLevelInfoList(T::SessionId sessionId,T::LevelInfoList& levelInfoList);
 
@@ -383,6 +385,7 @@ class ServiceInterface
 
      virtual int    _getContentCount(T::SessionId sessionId,uint& count);
      virtual int    _getHashByProducerId(T::SessionId sessionId,T::ProducerId producerId,UInt64 & hash);
+     virtual int    _getGeometrySummaries(T::SessionId sessionId,T::GeometrySummaryMap_sptr& summaries);
 
      virtual int    _getLevelInfoList(T::SessionId sessionId,T::LevelInfoList& levelInfoList);
 

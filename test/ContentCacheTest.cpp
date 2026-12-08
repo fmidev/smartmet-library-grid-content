@@ -1151,3 +1151,208 @@ BOOST_AUTO_TEST_CASE(cache_over_a_cache_whose_events_were_truncated_reloads_at_o
   BOOST_TEST(fileCount(second) == 7U);
   BOOST_TEST(describe(second) == describe(storage));
 }
+
+namespace
+{
+// A file with contents in another geometry and on another level type: two pressure levels of
+// T-K and a parameter without a name
+void addUpperAirFile(Storage &storage,
+                     T::ProducerId producerId,
+                     T::GenerationId generationId,
+                     const std::string &name,
+                     time_t forecastTime)
+{
+  T::FileInfo f = makeFile(producerId, generationId, name);
+  T::ContentInfoList contents;
+  contents.addContentInfo(makeContent(153, "T-K", 2, 850, forecastTime, 0, 1010));
+  contents.addContentInfo(makeContent(153, "T-K", 2, 500, forecastTime, 1, 1010));
+  contents.addContentInfo(makeContent(999, "", 2, 500, forecastTime, 2, 1010));
+  BOOST_TEST_REQUIRE(storage.addFileInfoWithContentList(SESSION, f, contents) == 0);
+}
+
+T::GeometrySummaryMap_sptr summaries(CS::ServiceInterface &cs)
+{
+  T::GeometrySummaryMap_sptr result;
+  BOOST_TEST_REQUIRE(cs.getGeometrySummaries(SESSION, result) == 0);
+  BOOST_TEST_REQUIRE(result != nullptr);
+  return result;
+}
+
+// The summaries must tell the same as the requests of the content of each geometry, and there
+// must be a summary of each geometry with contents
+void requireSummariesMatch(CS::ServiceInterface &cs, const T::GeometrySummaryMap &summaries)
+{
+  const auto key = T::ParamKeyTypeValue::FMI_NAME;
+  T::GenerationInfoList generations;
+  BOOST_TEST_REQUIRE(cs.getGenerationInfoList(SESSION, generations) == 0);
+  std::set<T::GeometrySummaryKey> expectedKeys;
+  for (uint i = 0; i < generations.getLength(); i++)
+  {
+    std::set<T::GeometryId> geometries;
+    const T::GenerationId gen = generations.getGenerationInfoByIndex(i)->mGenerationId;
+    BOOST_TEST_REQUIRE(cs.getContentGeometryIdListByGenerationId(SESSION, gen, geometries) == 0);
+    for (auto geom : geometries)
+      expectedKeys.insert({gen, geom});
+  }
+  std::set<T::GeometrySummaryKey> keys;
+  for (const auto &item : summaries)
+    keys.insert(item.first);
+  BOOST_TEST((keys == expectedKeys));
+
+  for (const auto &item : summaries)
+  {
+    const T::GenerationId gen = item.first.first;
+    const T::GeometryId geom = item.first.second;
+    BOOST_TEST_CONTEXT("generation " << gen << " geometry " << geom)
+    {
+      const T::GeometrySummary &summary = *item.second;
+      std::set<std::string> times;
+      std::set<std::string> params;
+      BOOST_TEST_REQUIRE(cs.getContentTimeListByGenerationAndGeometryId(SESSION, gen, geom, times) == 0);
+      BOOST_TEST_REQUIRE(cs.getContentParamKeyListByGenerationAndGeometryId(SESSION, gen, geom, key, params) == 0);
+      BOOST_TEST((summary.mTimes == times));
+      BOOST_TEST((summary.mParamKeys == params));
+      BOOST_TEST(!summary.mLevels.empty());
+
+      for (const auto &level : summary.mLevels)
+      {
+        BOOST_TEST_CONTEXT("level type " << level.first)
+        {
+          std::set<std::string> levelTimes;
+          std::set<std::string> levelParams;
+          std::set<T::ParamLevel> levels;
+          BOOST_TEST_REQUIRE(cs.getContentTimeListByGenerationGeometryAndLevelId(SESSION, gen, geom, level.first, levelTimes) == 0);
+          BOOST_TEST_REQUIRE(cs.getContentParamKeyListByGenerationGeometryAndLevelId(SESSION, gen, geom, level.first, key, levelParams) == 0);
+          BOOST_TEST_REQUIRE(cs.getContentLevelListByGenerationGeometryAndLevelId(SESSION, gen, geom, level.first, levels) == 0);
+          BOOST_TEST((level.second.mTimes == levelTimes));
+          BOOST_TEST((level.second.mParamKeys == levelParams));
+          BOOST_TEST((level.second.mLevels == levels));
+        }
+      }
+    }
+  }
+}
+
+const T::GeometrySummary &summaryOf(const T::GeometrySummaryMap &map, T::GenerationId gen, T::GeometryId geom)
+{
+  auto it = map.find({gen, geom});
+  BOOST_TEST_REQUIRE((it != map.end()));
+  return *it->second;
+}
+}  // namespace
+
+BOOST_DATA_TEST_CASE(geometry_summaries_match_the_content_requests, bdata::make(MODES), swap)
+{
+  Storage storage;
+  T::ProducerInfo p = makeProducer("P");
+  storage.addProducerInfo(SESSION, p);
+  T::GenerationInfo g1 = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  storage.addGenerationInfo(SESSION, g1);
+  addFiles(storage, p.mProducerId, g1.mGenerationId, "g1", 3, PARAMS);
+  addUpperAirFile(storage, p.mProducerId, g1.mGenerationId, "g1_upper.grib", BASE_TIME + 3600);
+  T::GenerationInfo g2 = makeGeneration(p.mProducerId, "P:2", BASE_TIME + 3600);
+  storage.addGenerationInfo(SESSION, g2);
+  addFiles(storage, p.mProducerId, g2.mGenerationId, "g2", 2, PARAMS);
+  // A generation without contents has no summaries
+  T::GenerationInfo g3 = makeGeneration(p.mProducerId, "P:3", BASE_TIME + 7200, T::GenerationInfo::Status::Running);
+  storage.addGenerationInfo(SESSION, g3);
+
+  Cache cache(storage, swap);
+  cache.sync();
+  auto map = summaries(cache);
+  BOOST_TEST(map->size() == 3U);
+  requireSummariesMatch(cache, *map);
+
+  const auto &upper = summaryOf(*map, g1.mGenerationId, 1010);
+  BOOST_TEST(upper.mLevels.size() == 1U);
+  BOOST_TEST((upper.mParamKeys == std::set<std::string>{"FMI-999", "T-K"}));
+  BOOST_TEST((upper.mLevels.at(2).mLevels == std::set<T::ParamLevel>{500, 850}));
+  BOOST_TEST(summaryOf(*map, g1.mGenerationId, 1008).mTimes.size() == 3U);
+
+  // The generations get their content time ranges in the same update
+  T::GenerationInfo info;
+  BOOST_TEST_REQUIRE(cache.getGenerationInfoById(SESSION, g1.mGenerationId, info) == 0);
+  BOOST_TEST(info.mContentStartTime == BASE_TIME);
+  BOOST_TEST(info.mContentEndTime == BASE_TIME + 2 * 3600);
+  BOOST_TEST(info.mContentHash != 0U);
+  BOOST_TEST_REQUIRE(cache.getGenerationInfoById(SESSION, g3.mGenerationId, info) == 0);
+  BOOST_TEST(info.mContentStartTime == 0);
+  BOOST_TEST(info.mContentHash == 0U);
+}
+
+BOOST_DATA_TEST_CASE(unchanged_geometry_summaries_are_shared, bdata::make(MODES), swap)
+{
+  // A summary is built again only when the contents of its geometry change
+  Storage storage;
+  T::ProducerInfo p = makeProducer("P");
+  storage.addProducerInfo(SESSION, p);
+  T::GenerationInfo g1 = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  storage.addGenerationInfo(SESSION, g1);
+  addFiles(storage, p.mProducerId, g1.mGenerationId, "g1", 2, PARAMS);
+  T::GenerationInfo g2 = makeGeneration(p.mProducerId, "P:2", BASE_TIME + 3600, T::GenerationInfo::Status::Running);
+  storage.addGenerationInfo(SESSION, g2);
+  addFiles(storage, p.mProducerId, g2.mGenerationId, "g2", 2, PARAMS);
+
+  Cache cache(storage, swap);
+  cache.sync();
+  auto before = summaries(cache);
+
+  // Contents added to the second generation in the same geometry: no change of any
+  // modification time is needed
+  addUpperAirFile(storage, p.mProducerId, g2.mGenerationId, "g2_upper.grib", BASE_TIME + 7200);
+  addFiles(storage, p.mProducerId, g2.mGenerationId, "g2b", 3, {{153, "T-K"}});
+  cache.sync();
+  auto after = summaries(cache);
+  requireSummariesMatch(cache, *after);
+
+  BOOST_TEST(before->at({g1.mGenerationId, 1008}) == after->at({g1.mGenerationId, 1008}));
+  BOOST_TEST(before->at({g2.mGenerationId, 1008}) != after->at({g2.mGenerationId, 1008}));
+  BOOST_TEST(summaryOf(*after, g2.mGenerationId, 1008).mTimes.size() == 3U);
+  BOOST_TEST(summaryOf(*after, g2.mGenerationId, 1010).mTimes.size() == 1U);
+
+  // An update without changes keeps all of them
+  cache.sync();
+  auto again = summaries(cache);
+  for (const auto &item : *after)
+    BOOST_TEST(again->at(item.first) == item.second);
+
+  // Deleted contents and generations
+  storage.deleteGenerationInfoById(SESSION, g1.mGenerationId);
+  cache.sync();
+  auto deleted = summaries(cache);
+  requireSummariesMatch(cache, *deleted);
+  BOOST_TEST(deleted->count({g1.mGenerationId, 1008}) == 0U);
+  BOOST_TEST(deleted->at({g2.mGenerationId, 1010}) == after->at({g2.mGenerationId, 1010}));
+}
+
+BOOST_AUTO_TEST_CASE(merge_builds_geometry_summaries)
+{
+  auto s0 = std::make_shared<Storage>();
+  auto s1 = std::make_shared<Storage>();
+  T::GenerationId generations[2];
+  int n = 0;
+  for (auto &storage : {s0, s1})
+  {
+    T::ProducerInfo p = makeProducer(storage == s0 ? "P" : "Q");
+    BOOST_TEST_REQUIRE(storage->addProducerInfo(SESSION, p) == 0);
+    T::GenerationInfo g = makeGeneration(p.mProducerId, p.mName + ":1", BASE_TIME);
+    BOOST_TEST_REQUIRE(storage->addGenerationInfo(SESSION, g) == 0);
+    addFiles(*storage, p.mProducerId, g.mGenerationId, p.mName, 2, PARAMS);
+    generations[n++] = g.mGenerationId;
+  }
+
+  Merge merge({s0, s1});
+  merge.sync();
+  auto before = summaries(merge);
+  BOOST_TEST(before->size() == 2U);
+  requireSummariesMatch(merge, *before);
+
+  T::ProducerInfo q;
+  BOOST_TEST_REQUIRE(s1->getProducerInfoByName(SESSION, "Q", q) == 0);
+  addUpperAirFile(*s1, q.mProducerId, generations[1], "q_upper.grib", BASE_TIME);
+  merge.sync();
+  auto after = summaries(merge);
+  BOOST_TEST(after->size() == 3U);
+  requireSummariesMatch(merge, *after);
+  BOOST_TEST(before->at({generations[0], 1008}) == after->at({generations[0], 1008}));
+}
