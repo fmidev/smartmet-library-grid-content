@@ -37,6 +37,7 @@ class ContentInfo
     void               setForecastTime(const std::string& ftime);
 
     char*              getFmiParameterName() const;
+    uint               getFmiParameterNameId() const { return mFmiParameterName; }  //!< String factory id of the FMI parameter name: the same id for the same name.
     void               setFmiParameterName(const char *name);
     void               setFmiParameterName(const std::string& name);
 

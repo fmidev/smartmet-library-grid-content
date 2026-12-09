@@ -1325,6 +1325,31 @@ BOOST_DATA_TEST_CASE(unchanged_geometry_summaries_are_shared, bdata::make(MODES)
   BOOST_TEST(deleted->at({g2.mGenerationId, 1010}) == after->at({g2.mGenerationId, 1010}));
 }
 
+BOOST_DATA_TEST_CASE(geometry_summaries_keep_each_parameter_key_of_an_fmi_id, bdata::make(MODES), swap)
+{
+  // The contents of an FMI id with a name and without one have different parameter keys, and a
+  // content without an FMI id has its name as the key
+  Storage storage;
+  T::ProducerInfo p = makeProducer("P");
+  storage.addProducerInfo(SESSION, p);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  storage.addGenerationInfo(SESSION, g);
+  T::FileInfo f = makeFile(p.mProducerId, g.mGenerationId, "names.grib");
+  T::ContentInfoList contents;
+  contents.addContentInfo(makeContent(153, "T-K", 1, 0, BASE_TIME, 0));
+  contents.addContentInfo(makeContent(153, "", 1, 0, BASE_TIME + 3600, 1));
+  contents.addContentInfo(makeContent(0, "NAMED", 1, 0, BASE_TIME, 2));
+  contents.addContentInfo(makeContent(0, "", 1, 0, BASE_TIME, 3));
+  BOOST_TEST_REQUIRE(storage.addFileInfoWithContentList(SESSION, f, contents) == 0);
+
+  Cache cache(storage, swap);
+  cache.sync();
+  auto map = summaries(cache);
+  requireSummariesMatch(cache, *map);
+  BOOST_TEST((summaryOf(*map, g.mGenerationId, 1008).mParamKeys ==
+              std::set<std::string>{"FMI-153", "NAMED", "T-K"}));
+}
+
 BOOST_AUTO_TEST_CASE(merge_builds_geometry_summaries)
 {
   auto s0 = std::make_shared<Storage>();

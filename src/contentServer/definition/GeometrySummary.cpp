@@ -28,12 +28,13 @@ struct GenerationTotals
 /*! \brief The contents of a level type while a summary is built: one content of each forecast
            time and parameter, whose strings are taken only once. */
 
+using ParamNameKey = std::pair<FmiParamId,uint>;  // FMI parameter id and the string factory id of its name
+
 struct LevelContents
 {
-  std::map<time_t,const ContentInfo*>     times;
-  std::map<FmiParamId,const ContentInfo*> params;      // Parameters with an FMI id
-  std::set<std::string>                   namedParams; // Parameters without an FMI id
-  std::set<ParamLevel>                    levels;
+  std::map<time_t,const ContentInfo*>       times;
+  std::map<ParamNameKey,const ContentInfo*> params;  // The contents of an FMI id may have different names
+  std::set<ParamLevel>                      levels;
 };
 
 struct GeometryTotals
@@ -146,7 +147,6 @@ std::shared_ptr<GeometrySummary> buildSummary(std::size_t hash,const std::map<Pa
       if (!key.empty())
         target.mParamKeys.insert(std::move(key));
     }
-    target.mParamKeys.insert(level.second.namedParams.begin(),level.second.namedParams.end());
 
     target.mLevels = level.second.levels;
 
@@ -305,14 +305,7 @@ GeometrySummaryMap_sptr updateGenerationContentInfo(const ContentInfoList& conte
       LevelContents& level = geom.levels[info->mFmiParameterLevelId];
       level.times.emplace(info->mForecastTimeUTC,info);
       level.levels.insert(info->mParameterLevel);
-      if (info->mFmiParameterId > 0)
-        level.params.emplace(info->mFmiParameterId,info);
-      else
-      {
-        std::string key = fmiParameterKey(*info);
-        if (!key.empty())
-          level.namedParams.insert(std::move(key));
-      }
+      level.params.emplace(ParamNameKey(info->mFmiParameterId,info->getFmiParameterNameId()),info);
     }
 
     for (auto& item : geometries)
