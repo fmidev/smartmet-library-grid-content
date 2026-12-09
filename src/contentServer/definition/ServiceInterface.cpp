@@ -4424,6 +4424,39 @@ int ServiceInterface::getHashByProducerId(T::SessionId sessionId,T::ProducerId p
 
 
 
+/*! \brief Public API: returns the content summaries of the generation geometries of the current search
+           structure (see T::GeometrySummary); logs and delegates to the protected hook. Only the
+           content caches (CacheImplementation, MergeImplementation) build the summaries, the other
+           implementations return NOT_IMPLEMENTED. The summaries are not passed over CORBA or HTTP. */
+
+int ServiceInterface::getGeometrySummaries(T::SessionId sessionId,T::GeometrySummaryMap_sptr& summaries)
+{
+  FUNCTION_TRACE
+  try
+  {
+    if (!mEnabled)
+      return Result::SERVICE_DISABLED;
+
+    if (mProcessingLog == nullptr || !mProcessingLog->isEnabled())
+      return _getGeometrySummaries(sessionId,summaries);
+
+    UInt64 timeStart = getTime();
+    int result = _getGeometrySummaries(sessionId,summaries);
+    UInt64 requestTime = getTime() - timeStart;
+
+    PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,summary[%lu]);result %d;time %f;",__FUNCTION__,sessionId,(summaries ? summaries->size() : 0UL),result,C_DOUBLE(requestTime) / 1000000);
+    return result;
+  }
+  catch (...)
+  {
+    throw Fmi::Exception(BCP,"Operation failed!",nullptr);
+  }
+}
+
+
+
+
+
 /*! \brief Public API: returns metadata about all level types/levels currently in the registry; logs and delegates to the protected hook. */
 
 int ServiceInterface::getLevelInfoList(T::SessionId sessionId,T::LevelInfoList& levelInfoList)
@@ -6045,6 +6078,19 @@ int ServiceInterface::_getContentCount(T::SessionId /*sessionId*/,uint& /*count*
 int ServiceInterface::_getHashByProducerId(T::SessionId /*sessionId*/,T::ProducerId /*producerId*/,UInt64 & /*hash*/)
 {
   throw Fmi::Exception(BCP,"Implementation required!");
+}
+
+
+
+
+
+/*! \brief Protected hook for backend implementations of getGeometrySummaries() — base returns NOT_IMPLEMENTED
+           (the caller can then ask the content of each geometry with the other requests). */
+
+int ServiceInterface::_getGeometrySummaries(T::SessionId /*sessionId*/,T::GeometrySummaryMap_sptr& summaries)
+{
+  summaries.reset();
+  return Result::NOT_IMPLEMENTED;
 }
 
 

@@ -6204,6 +6204,45 @@ int CacheImplementation::_getContentCount(T::SessionId sessionId,uint& count)
 
 
 
+/*! \brief Cache override: returns the content summaries of the generation geometries of the active search
+           structure. They are built when the search structure is updated, and stay the same (also during
+           a reload) until the next update; without the content swap they are built again after contents
+           have been marked deleted in the active structure. */
+
+int CacheImplementation::_getGeometrySummaries(T::SessionId sessionId,T::GeometrySummaryMap_sptr& summaries)
+{
+  FUNCTION_TRACE
+  try
+  {
+    summaries.reset();
+
+    if (!isSessionValid(sessionId))
+      return Result::INVALID_SESSION;
+
+    auto ssp = activeSearchStructure();
+    if (!ssp)
+      return Result::DATA_NOT_FOUND;
+
+    if (mContentSwapEnabled)
+      summaries = ssp->mGeometrySummaries;
+    else
+      summaries = currentGeometrySummaries(ssp);
+
+    if (!summaries)
+      return Result::DATA_NOT_FOUND;
+
+    return Result::OK;
+  }
+  catch (...)
+  {
+    throw Fmi::Exception(BCP,"Operation failed!",nullptr);
+  }
+}
+
+
+
+
+
 /*! \brief Cache override: returns a hash representing the cached content state of the given producer. */
 
 int CacheImplementation::_getHashByProducerId(T::SessionId sessionId,T::ProducerId producerId,UInt64 & hash)
@@ -6801,7 +6840,7 @@ void CacheImplementation::event_producerDeleted(T::EventInfo& eventInfo)
       if (ssp)
       {
         AutoReadLock readLock(&mSearchModificationLock);
-        mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedByProducerId(eventInfo.mId1);
+        mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedByProducerId(eventInfo.mId1));
         mFileDeleteCounter += ssp->mFileInfoList.markDeletedByProducerId(eventInfo.mId1);
         mGeometryDeleteCounter += ssp->mGeometryInfoList.markDeletedByProducerId(eventInfo.mId1);
         mGenerationDeleteCounter += ssp->mGenerationInfoList.markDeletedByProducerId(eventInfo.mId1);
@@ -6886,7 +6925,7 @@ void CacheImplementation::event_producerListDeletedBySourceId(T::EventInfo& even
       if (ssp)
       {
         AutoReadLock readLock(&mSearchModificationLock);
-        mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedBySourceId(eventInfo.mId1);
+        mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedBySourceId(eventInfo.mId1));
         mFileDeleteCounter += ssp->mFileInfoList.markDeletedBySourceId(eventInfo.mId1);
         mGeometryDeleteCounter += ssp->mGeometryInfoList.markDeletedBySourceId(eventInfo.mId1);
         mGenerationDeleteCounter += ssp->mGenerationInfoList.markDeletedBySourceId(eventInfo.mId1);
@@ -6976,7 +7015,7 @@ void CacheImplementation::event_generationDeleted(T::EventInfo& eventInfo)
       if (ssp)
       {
         AutoReadLock readLock(&mSearchModificationLock);
-        mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedByGenerationId(eventInfo.mId1);
+        mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedByGenerationId(eventInfo.mId1));
         mFileDeleteCounter += ssp->mFileInfoList.markDeletedByGenerationId(eventInfo.mId1);
         mGeometryDeleteCounter += ssp->mGeometryInfoList.markDeletedByGenerationId(eventInfo.mId1);
         mGenerationDeleteCounter += ssp->mGenerationInfoList.markDeletedById(eventInfo.mId1);
@@ -7117,7 +7156,7 @@ void CacheImplementation::event_generationListDeletedByProducerId(T::EventInfo& 
       if (ssp)
       {
         AutoReadLock readLock(&mSearchModificationLock);
-        mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedByProducerId(eventInfo.mId1);
+        mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedByProducerId(eventInfo.mId1));
         mFileDeleteCounter += ssp->mFileInfoList.markDeletedByProducerId(eventInfo.mId1);
         mGeometryDeleteCounter += ssp->mGeometryInfoList.markDeletedByProducerId(eventInfo.mId1);
         mGenerationDeleteCounter += ssp->mGenerationInfoList.markDeletedByProducerId(eventInfo.mId1);
@@ -7154,7 +7193,7 @@ void CacheImplementation::event_generationListDeletedBySourceId(T::EventInfo& ev
       if (ssp)
       {
         AutoReadLock readLock(&mSearchModificationLock);
-        mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedBySourceId(eventInfo.mId1);
+        mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedBySourceId(eventInfo.mId1));
         mFileDeleteCounter += ssp->mFileInfoList.markDeletedBySourceId(eventInfo.mId1);
         mGeometryDeleteCounter += ssp->mGeometryInfoList.markDeletedBySourceId(eventInfo.mId1);
         mGenerationDeleteCounter += ssp->mGenerationInfoList.markDeletedBySourceId(eventInfo.mId1);
@@ -7230,7 +7269,7 @@ void CacheImplementation::event_geometryDeleted(T::EventInfo& eventInfo)
       if (ssp)
       {
         AutoReadLock readLock(&mSearchModificationLock);
-        mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedByGenerationAndGeometryId(eventInfo.mId1,eventInfo.mId2);
+        mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedByGenerationAndGeometryId(eventInfo.mId1,eventInfo.mId2));
         //mFileDeleteCounter += ssp->mFileInfoList.markDeletedByGenerationAndGeometryId(eventInfo.mId1,eventInfo.mId2);
         mGeometryDeleteCounter += ssp->mGeometryInfoList.markDeletedById(eventInfo.mId1,eventInfo.mId2,eventInfo.mId3);
       }
@@ -7682,7 +7721,7 @@ void CacheImplementation::event_fileDeleted(T::EventInfo& eventInfo)
       {
         AutoReadLock readLock(&mSearchModificationLock);
         mFileDeleteCounter += ssp->mFileInfoList.markDeletedById(eventInfo.mId1);
-        mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedByFileId(eventInfo.mId1);
+        mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedByFileId(eventInfo.mId1));
       }
     }
   }
@@ -7726,7 +7765,7 @@ void CacheImplementation::event_fileUpdated(T::EventInfo& eventInfo)
           {
             AutoReadLock readLock(&mSearchModificationLock);
             mFileDeleteCounter += ssp->mFileInfoList.markDeletedById(eventInfo.mId1);
-            mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedByFileId(eventInfo.mId1);
+            mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedByFileId(eventInfo.mId1));
           }
         }
 
@@ -7778,7 +7817,7 @@ void CacheImplementation::event_fileListDeletedByProducerId(T::EventInfo& eventI
       if (ssp)
       {
         AutoReadLock readLock(&mSearchModificationLock);
-        mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedByProducerId(eventInfo.mId1);
+        mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedByProducerId(eventInfo.mId1));
         mFileDeleteCounter += ssp->mFileInfoList.markDeletedByProducerId(eventInfo.mId1);
       }
     }
@@ -7811,7 +7850,7 @@ void CacheImplementation::event_fileListDeletedByGenerationId(T::EventInfo& even
       if (ssp)
       {
         AutoReadLock readLock(&mSearchModificationLock);
-        mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedByGenerationId(eventInfo.mId1);
+        mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedByGenerationId(eventInfo.mId1));
         mFileDeleteCounter += ssp->mFileInfoList.markDeletedByGenerationId(eventInfo.mId1);
       }
     }
@@ -7845,7 +7884,7 @@ void CacheImplementation::event_fileListDeletedBySourceId(T::EventInfo& eventInf
       if (ssp)
       {
         AutoReadLock readLock(&mSearchModificationLock);
-        mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedBySourceId(eventInfo.mId1);
+        mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedBySourceId(eventInfo.mId1));
         mFileDeleteCounter += ssp->mFileInfoList.markDeletedBySourceId(eventInfo.mId1);
       }
     }
@@ -7876,7 +7915,7 @@ void CacheImplementation::event_contentListDeletedByFileId(T::EventInfo& eventIn
       if (ssp)
       {
         AutoReadLock readLock(&mSearchModificationLock);
-        mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedByFileId(eventInfo.mId1);
+        mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedByFileId(eventInfo.mId1));
       }
     }
   }
@@ -7906,7 +7945,7 @@ void CacheImplementation::event_contentListDeletedByProducerId(T::EventInfo& eve
       if (ssp)
       {
         AutoReadLock readLock(&mSearchModificationLock);
-        mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedByProducerId(eventInfo.mId1);
+        mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedByProducerId(eventInfo.mId1));
       }
     }
   }
@@ -7936,7 +7975,7 @@ void CacheImplementation::event_contentListDeletedBySourceId(T::EventInfo& event
       if (ssp)
       {
         AutoReadLock readLock(&mSearchModificationLock);
-        mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedBySourceId(eventInfo.mId1);
+        mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedBySourceId(eventInfo.mId1));
       }
     }
   }
@@ -7966,7 +8005,7 @@ void CacheImplementation::event_contentListDeletedByGenerationId(T::EventInfo& e
       if (ssp)
       {
         AutoReadLock readLock(&mSearchModificationLock);
-        mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedByGenerationId(eventInfo.mId1);
+        mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedByGenerationId(eventInfo.mId1));
       }
     }
   }
@@ -8068,7 +8107,7 @@ void CacheImplementation::event_contentUpdated(T::EventInfo& eventInfo)
         if (ssp)
         {
           AutoReadLock readLock(&mSearchModificationLock);
-          mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedByFileIdAndMessageIndex(eventInfo.mId1,eventInfo.mId2);
+          mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedByFileIdAndMessageIndex(eventInfo.mId1,eventInfo.mId2));
         }
       }
     }
@@ -8102,7 +8141,7 @@ void CacheImplementation::event_contentDeleted(T::EventInfo& eventInfo)
       if (ssp)
       {
         AutoReadLock readLock(&mSearchModificationLock);
-        mContentDeleteCounter += ssp->mContentInfoList[0].markDeletedByFileIdAndMessageIndex(eventInfo.mId1,eventInfo.mId2);
+        mContentDeleteCounter += searchContentsDeleted(ssp->mContentInfoList[0].markDeletedByFileIdAndMessageIndex(eventInfo.mId1,eventInfo.mId2));
       }
     }
   }
@@ -8983,25 +9022,94 @@ bool CacheImplementation::updateProducerHashes(SearchStructure& ss,uint contentL
 
 
 
-/*! \brief Update the content time ranges of the generations of the search structure. Returns false if a shutdown was requested. */
+/*! \brief Update the content time ranges and hashes of the generations of the search structure and the
+           content summaries of their geometries (sharing the unchanged ones with the previous search
+           structure). Returns false if a shutdown was requested. */
 
-bool CacheImplementation::updateGenerationTimeRanges(SearchStructure& ss)
+bool CacheImplementation::updateGenerationTimeRanges(SearchStructure& ss,const SearchStructure* previous)
 {
   try
   {
-    // ### Updating generation time ranges
+    const T::GeometrySummaryMap* previousSummaries = nullptr;
+    if (previous != nullptr)
+      previousSummaries = previous->mGeometrySummaries.get();
 
-    uint glen = ss.mGenerationInfoList.getLength();
-    for (uint g=0; g<glen; g++)
+    // Without the content swap the structure is updated under the write lock, which the deletions wait for
+    const uint deletions = mSearchContentDeletions;
+
+    auto summaries = T::updateGenerationContentInfo(ss.mContentInfoList[1],ss.mGenerationInfoList,previousSummaries,&mShutdownRequested);
+    if (!summaries)
+      return false;
+
+    ss.mGeometrySummaries = summaries;
+    ss.mSummaryDeletions = deletions;
+    return true;
+  }
+  catch (...)
+  {
+    throw Fmi::Exception(BCP,"Operation failed!",nullptr);
+  }
+}
+
+
+
+
+
+/*! \brief Count the contents marked deleted in the active search structure (without the content swap). Returns the count. */
+
+uint CacheImplementation::searchContentsDeleted(uint count)
+{
+  if (count > 0)
+    mSearchContentDeletions += count;
+  return count;
+}
+
+
+
+
+
+/*! \brief Return the summaries of the active search structure without the content swap. The events mark the
+           deleted contents in the active structure, and the other requests leave them out at once: the summaries
+           are built again (sharing the unchanged ones) if contents have been marked deleted after they were built. */
+
+T::GeometrySummaryMap_sptr CacheImplementation::currentGeometrySummaries(const SearchStructure_sptr& ssp)
+{
+  try
+  {
     {
-      if (mShutdownRequested)
-        return false;
-
-      auto *ginfo = ss.mGenerationInfoList.getGenerationInfoByIndex(g);
-      ss.mContentInfoList[1].getForecastTimeRangeByGenerationId(ginfo->mProducerId,ginfo->mGenerationId,ginfo->mContentStartTime,ginfo->mContentEndTime,ginfo->mContentHash);
+      AutoReadLock readLock(&mSearchModificationLock);
+      if (!ssp->mGeometrySummaries  ||  ssp->mSummaryDeletions == mSearchContentDeletions)
+        return ssp->mGeometrySummaries;
     }
 
-    return true;
+    // One request builds them, the others wait for it
+    std::lock_guard<std::mutex> rebuildLock(mSummaryRebuildMutex);
+
+    T::GeometrySummaryMap_sptr current;
+    T::GeometrySummaryMap_sptr summaries;
+    uint deletions = 0;
+    {
+      AutoReadLock readLock(&mSearchModificationLock);
+      current = ssp->mGeometrySummaries;
+      deletions = mSearchContentDeletions;
+      if (!current  ||  ssp->mSummaryDeletions == deletions)
+        return current;
+
+      // Deletions marked during the build are counted after the value taken: the next request builds again
+      summaries = T::updateGeometrySummaries(ssp->mContentInfoList[1],current.get(),&mShutdownRequested);
+      if (!summaries)
+        return current;
+    }
+
+    AutoWriteLock writeLock(&mSearchModificationLock);
+
+    // An update of the search structure may have built them in the meantime
+    if (ssp->mGeometrySummaries == current)
+    {
+      ssp->mGeometrySummaries = summaries;
+      ssp->mSummaryDeletions = deletions;
+    }
+    return ssp->mGeometrySummaries;
   }
   catch (...)
   {
@@ -9059,7 +9167,7 @@ bool CacheImplementation::swapSearchStructure(SearchStructure_sptr ssp)
     // replaced structure keep it alive through their references.
     auto nptr = newSearchStructure();
 
-    if (!updateProducerHashes(*nptr,1)  ||  !updateGenerationTimeRanges(*nptr))
+    if (!updateProducerHashes(*nptr,1)  ||  !updateGenerationTimeRanges(*nptr,ssp.get()))
       return false;
 
     mSsProducerHash = nptr->mProducerInfoList.getHash();
@@ -9462,16 +9570,13 @@ bool CacheImplementation::updateSearchStructure(SearchStructure_sptr ssp)
       return false;
 
 
-    // ### Updating generation time ranges
+    // ### Updating generation time ranges and geometry summaries (the structure is updated in place,
+    // its previous summaries are the ones to share)
 
 
     PRINT_DATA(mDebugLog, "  -- Updating generation time ranges\n");
-    uint glen = ssp->mGenerationInfoList.getLength();
-    for (uint g=0; g<glen; g++)
-    {
-      auto *ginfo = ssp->mGenerationInfoList.getGenerationInfoByIndex(g);
-      ssp->mContentInfoList[1].getForecastTimeRangeByGenerationId(ginfo->mProducerId,ginfo->mGenerationId,ginfo->mContentStartTime,ginfo->mContentEndTime,ginfo->mContentHash);
-    }
+    if (!updateGenerationTimeRanges(*ssp,ssp.get()))
+      return false;
 
 
     // Disabled locking

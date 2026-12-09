@@ -4932,6 +4932,39 @@ int MergeImplementation::_getContentCount(T::SessionId sessionId,uint& count)
 
 
 
+/*! \brief Merge backend: returns the content summaries of the generation geometries of the active search
+           structure (built when the search structure is replaced). */
+
+int MergeImplementation::_getGeometrySummaries(T::SessionId sessionId,T::GeometrySummaryMap_sptr& summaries)
+{
+  FUNCTION_TRACE
+  try
+  {
+    summaries.reset();
+
+    if (!isSessionValid(sessionId))
+      return Result::INVALID_SESSION;
+
+    auto ssp = activeSearchStructure();
+    if (!ssp)
+      return Result::DATA_NOT_FOUND;
+
+    summaries = ssp->mGeometrySummaries;
+    if (!summaries)
+      return Result::DATA_NOT_FOUND;
+
+    return Result::OK;
+  }
+  catch (...)
+  {
+    throw Fmi::Exception(BCP,"Operation failed!",nullptr);
+  }
+}
+
+
+
+
+
 /*! \brief Merge backend: compute the content hash of the merged state for the given producer. */
 
 int MergeImplementation::_getHashByProducerId(T::SessionId sessionId,T::ProducerId producerId,UInt64 & hash)
@@ -7303,9 +7336,11 @@ void MergeImplementation::reportExceededCachedFileWait()
 
 
 
-/*! \brief Update the producer hashes and the generation time ranges of the new search structure. Returns false if a shutdown was requested. */
+/*! \brief Update the producer hashes, the generation time ranges and the geometry summaries of the new search
+           structure (sharing the unchanged summaries with the previous structure). Returns false if a shutdown
+           was requested. */
 
-bool MergeImplementation::updateSearchStructureHashes(SearchStructure& ss)
+bool MergeImplementation::updateSearchStructureHashes(SearchStructure& ss,const SearchStructure* previous)
 {
   try
   {
@@ -7339,18 +7374,17 @@ bool MergeImplementation::updateSearchStructureHashes(SearchStructure& ss)
     //PRINT_EVENT_LINE(mDebugLog,"** producerHash calculated");
 
 
-    // ### Updating generation time ranges
+    // ### Updating generation time ranges and geometry summaries
 
-    uint glen = ss.mGenerationInfoList.getLength();
-    for (uint g=0; g<glen; g++)
-    {
-      if (mShutdownRequested)
-        return false;
+    const T::GeometrySummaryMap* previousSummaries = nullptr;
+    if (previous != nullptr)
+      previousSummaries = previous->mGeometrySummaries.get();
 
-      auto *ginfo = ss.mGenerationInfoList.getGenerationInfoByIndex(g);
-      ss.mContentInfoList[1].getForecastTimeRangeByGenerationId(ginfo->mProducerId,ginfo->mGenerationId,ginfo->mContentStartTime,ginfo->mContentEndTime,ginfo->mContentHash);
-    }
+    auto summaries = T::updateGenerationContentInfo(ss.mContentInfoList[1],ss.mGenerationInfoList,previousSummaries,&mShutdownRequested);
+    if (!summaries)
+      return false;
 
+    ss.mGeometrySummaries = summaries;
     return true;
   }
   catch (...)
@@ -7458,7 +7492,7 @@ void MergeImplementation::updateContent()
     nptr->mContentInfoList[1].sort(T::ContentInfo::ComparisonMethod::fmiId_producer_generation_level_time);
     //PRINT_EVENT_LINE(mDebugLog,"** contentList 2 sorted");
 
-    if (!updateSearchStructureHashes(*nptr))
+    if (!updateSearchStructureHashes(*nptr,ssp.get()))
       return;
 
     PRINT_EVENT_LINE(mDebugLog,"MergeImplementation::updateContent();Search structure swapping ended");
