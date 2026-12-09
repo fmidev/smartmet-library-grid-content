@@ -272,7 +272,11 @@ event thread) does the following:
    whose hash has not changed is shared with the previous search structure instead of
    being built again. `getGeometrySummaries()` returns the summaries of the active search
    structure, so they always describe the contents the other requests are answered from,
-   whatever feed (radon2smartmet, filesys2smartmet, …) added them. Only the cache and
+   whatever feed (radon2smartmet, filesys2smartmet, …) added them. Without swap mode the
+   events mark deleted contents in the active structure, and the other requests leave them
+   out at once: `getGeometrySummaries()` then builds the summaries again (sharing the
+   unchanged ones, `T::updateGeometrySummaries`) if contents have been marked deleted
+   after they were built. Only the cache and
    the merge implement it; the other backends return `NOT_IMPLEMENTED`, and the
    summaries are not passed over CORBA or HTTP. The parameter names and levels of the
    summaries include contents whose deletion time is near, which the

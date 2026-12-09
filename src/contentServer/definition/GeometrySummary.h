@@ -74,5 +74,15 @@ GeometrySummaryMap_sptr updateGenerationContentInfo(const ContentInfoList& conte
                                                     const GeometrySummaryMap* previous,
                                                     const bool* stop = nullptr);
 
+
+
+/*! \brief Build the summaries of the geometries again as updateGenerationContentInfo does, without
+           changing the generations. Used when contents have been marked deleted after the summaries
+           were built. Returns nullptr if the stop flag was set during the update. */
+
+GeometrySummaryMap_sptr updateGeometrySummaries(const ContentInfoList& contentList,
+                                                const GeometrySummaryMap* previous,
+                                                const bool* stop = nullptr);
+
 }  // namespace T
 }  // namespace SmartMet

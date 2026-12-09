@@ -7,7 +7,9 @@
 #include <grid-files/common/Typedefs.h>
 #include <grid-files/grid/Typedefs.h>
 #include <macgyver/CacheStats.h>
+#include <atomic>
 #include <memory>
+#include <mutex>
 #include <shared_mutex>
 #include <ctime>
 #include <map>
@@ -62,6 +64,7 @@ class SearchStructure
     T::FileInfoList        mFileInfoListByName;  //!< File records indexed by filename.
     T::ContentInfoList     mContentInfoList[CONTENT_LIST_COUNT];  //!< Double-buffered content records.
     T::GeometrySummaryMap_sptr mGeometrySummaries;              //!< Content summaries of the generation geometries (built with the generation time ranges).
+    uint                   mSummaryDeletions = 0;                //!< CacheImplementation::mSearchContentDeletions when the summaries were built.
 };
 
 //using SearchStructure_sptr = boost::atomic_shared_ptr<SearchStructure>;
@@ -276,6 +279,8 @@ class CacheImplementation : public ServiceInterface
     SearchStructure_sptr newSearchStructure();
     bool                 updateProducerHashes(SearchStructure& ss,uint contentListIndex);
     bool                 updateGenerationTimeRanges(SearchStructure& ss,const SearchStructure* previous);
+    uint                 searchContentsDeleted(uint count);
+    T::GeometrySummaryMap_sptr currentGeometrySummaries(const SearchStructure_sptr& ssp);
     bool                 swapSearchStructure(SearchStructure_sptr ssp);
     SearchStructure_sptr createSearchStructure();
     void                 setSearchStructureLocking(SearchStructure& ss,bool enabled);
@@ -372,6 +377,8 @@ class CacheImplementation : public ServiceInterface
     std::string            mSaveDir;                      //!< Directory used for persistent snapshots.
     uint                   mFileDeleteCounter;            //!< Running count of file deletions since last reload.
     uint                   mContentDeleteCounter;         //!< Running count of content deletions since last reload.
+    std::atomic<uint>      mSearchContentDeletions{0};    //!< Count of the contents marked deleted in the active search structure (without the content swap).
+    std::mutex             mSummaryRebuildMutex;          //!< One request at a time builds the summaries again after deletions.
     uint                   mProducerDeleteCounter;        //!< Running count of producer deletions since last reload.
     uint                   mGenerationDeleteCounter;      //!< Running count of generation deletions since last reload.
     uint                   mGeometryDeleteCounter;        //!< Running count of geometry deletions since last reload.

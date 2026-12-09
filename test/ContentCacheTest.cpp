@@ -133,6 +133,9 @@ class Cache : public CS::CacheImplementation
     init(SESSION, 1, &storage);
   }
 
+  // Process the pending events without updating the search structures
+  void processPendingEvents() { processEvents(true); }
+
   // Process all pending events and rebuild the search structures
   void sync()
   {
@@ -1375,6 +1378,49 @@ BOOST_DATA_TEST_CASE(geometry_summary_follows_a_parameter_name_change, bdata::ma
   auto map = summaries(cache);
   requireSummariesMatch(cache, *map);
   BOOST_TEST((summaryOf(*map, g.mGenerationId, 1008).mParamKeys == std::set<std::string>{"T-C"}));
+}
+
+BOOST_DATA_TEST_CASE(geometry_summaries_follow_the_deletions_of_the_requests, bdata::make(MODES), swap)
+{
+  // Without the content swap the events mark the deleted contents in the active search
+  // structure, and the requests leave them out before the next update of the structure: so
+  // must the summaries. With the swap the deletions wait for the next structure.
+  Storage storage;
+  T::ProducerInfo p = makeProducer("P");
+  storage.addProducerInfo(SESSION, p);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  storage.addGenerationInfo(SESSION, g);
+  auto files = addFiles(storage, p.mProducerId, g.mGenerationId, "g", 3, PARAMS);
+  addUpperAirFile(storage, p.mProducerId, g.mGenerationId, "g_upper.grib", BASE_TIME);
+
+  Cache cache(storage, swap);
+  cache.sync();
+  auto before = summaries(cache);
+
+  T::FileInfo upper;
+  BOOST_TEST_REQUIRE(storage.getFileInfoByName(SESSION, "g_upper.grib", upper) == 0);
+  BOOST_TEST_REQUIRE(storage.deleteFileInfoById(SESSION, upper.mFileId) == 0);
+  BOOST_TEST_REQUIRE(storage.deleteFileInfoById(SESSION, files[0]) == 0);
+  BOOST_TEST_REQUIRE(storage.deleteContentInfo(SESSION, files[1], 0) == 0);
+  cache.processPendingEvents();
+
+  auto map = summaries(cache);
+  requireSummariesMatch(cache, *map);
+  if (swap)
+    BOOST_TEST(map == before);
+  else
+  {
+    BOOST_TEST(map->count({g.mGenerationId, 1010}) == 0U);
+    BOOST_TEST(summaryOf(*map, g.mGenerationId, 1008).mTimes.size() == 2U);
+  }
+
+  // Without new deletions the same summaries are returned
+  BOOST_TEST(summaries(cache) == map);
+
+  cache.sync();
+  auto after = summaries(cache);
+  requireSummariesMatch(cache, *after);
+  BOOST_TEST(after->count({g.mGenerationId, 1010}) == 0U);
 }
 
 BOOST_AUTO_TEST_CASE(merge_builds_geometry_summaries)

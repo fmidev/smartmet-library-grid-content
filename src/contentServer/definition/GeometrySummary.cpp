@@ -157,6 +157,161 @@ std::shared_ptr<GeometrySummary> buildSummary(std::size_t hash,const std::map<Pa
   return summary;
 }
 
+
+
+/*! \brief Build the summaries of the geometries (and the totals of the generations if the generation
+           list is given). See updateGenerationContentInfo. */
+
+GeometrySummaryMap_sptr buildSummaries(const ContentInfoList& contentList,
+                                       GenerationInfoList* generationList,
+                                       const GeometrySummaryMap* previous,
+                                       const bool* stop)
+{
+  auto stopped = [stop]() { return stop != nullptr  &&  *stop; };
+
+  // Pass 1: the time ranges and hashes of the generations (merged in the same order as
+  // ContentInfoList::getForecastTimeRangeByGenerationId does) and the hashes of the geometries.
+  // A parameter name is hashed by its string factory id, which is the same for the same name.
+
+  std::unordered_map<GenerationId,GenerationTotals> generations;
+  GeometryTotalsMap geometries;
+  TotalsFinder finder(geometries);
+  GenerationTotals *gen = nullptr;
+  GenerationId genId = 0;
+
+  const uint len = contentList.getLength();
+  for (uint t=0; t<len; t++)
+  {
+    if ((t & 0xFFFF) == 0  &&  stopped())
+      return nullptr;
+
+    const ContentInfo *info = contentList.getContentInfoByIndex(t);
+    if (!isLive(info))
+      continue;
+
+    if (generationList != nullptr)
+    {
+      // The contents of a generation are consecutive
+      if (gen == nullptr  ||  info->mGenerationId != genId)
+      {
+        genId = info->mGenerationId;
+        gen = &generations[genId];
+      }
+
+      Fmi::hash_merge(gen->hash,info->mFileId);
+      Fmi::hash_merge(gen->hash,info->mMessageIndex);
+      if (gen->startTime == 0  ||  info->mForecastTimeUTC < gen->startTime)
+        gen->startTime = info->mForecastTimeUTC;
+      if (gen->endTime == 0  ||  info->mForecastTimeUTC > gen->endTime)
+        gen->endTime = info->mForecastTimeUTC;
+    }
+
+    GeometryTotals& geom = finder.get(*info);
+    mix(geom.hash,info->mFileId);
+    mix(geom.hash,info->mMessageIndex);
+    mix(geom.hash,static_cast<std::uint64_t>(info->mForecastTimeUTC));
+    mix(geom.hash,info->mFmiParameterId);
+    mix(geom.hash,info->getFmiParameterNameId());
+    mix(geom.hash,static_cast<std::uint64_t>(info->mFmiParameterLevelId));
+    mix(geom.hash,static_cast<std::uint64_t>(info->mParameterLevel));
+  }
+
+  if (generationList != nullptr)
+  {
+    const uint glen = generationList->getLength();
+    for (uint g=0; g<glen; g++)
+    {
+      GenerationInfo *ginfo = generationList->getGenerationInfoByIndex(g);
+      if (ginfo == nullptr)
+        continue;
+
+      auto it = generations.find(ginfo->mGenerationId);
+      if (it != generations.end())
+      {
+        ginfo->mContentStartTime = it->second.startTime;
+        ginfo->mContentEndTime = it->second.endTime;
+        ginfo->mContentHash = it->second.hash;
+      }
+      else
+      {
+        ginfo->mContentStartTime = 0;
+        ginfo->mContentEndTime = 0;
+        ginfo->mContentHash = 0;
+      }
+    }
+  }
+
+  // The summaries whose hash has not changed are taken from the previous summaries
+
+  auto result = std::make_shared<GeometrySummaryMap>();
+  std::unordered_set<GenerationId> rebuiltGenerations;
+
+  for (auto& item : geometries)
+  {
+    if (previous != nullptr)
+    {
+      auto old = previous->find(item.first);
+      if (old != previous->end()  &&  old->second  &&  old->second->mHash == item.second.hash)
+      {
+        result->emplace(item.first,old->second);
+        continue;
+      }
+    }
+    item.second.rebuild = true;
+    rebuiltGenerations.insert(item.first.first);
+  }
+
+  if (rebuiltGenerations.empty())
+    return result;
+
+  // Pass 2: the contents of the summaries built again
+
+  TotalsFinder finder2(geometries);
+  bool rebuiltGeneration = false;
+  bool first = true;
+  genId = 0;
+
+  for (uint t=0; t<len; t++)
+  {
+    if ((t & 0xFFFF) == 0  &&  stopped())
+      return nullptr;
+
+    const ContentInfo *info = contentList.getContentInfoByIndex(t);
+    if (!isLive(info))
+      continue;
+
+    if (first  ||  info->mGenerationId != genId)
+    {
+      first = false;
+      genId = info->mGenerationId;
+      rebuiltGeneration = (rebuiltGenerations.find(genId) != rebuiltGenerations.end());
+    }
+
+    if (!rebuiltGeneration)
+      continue;
+
+    GeometryTotals& geom = finder2.get(*info);
+    if (!geom.rebuild)
+      continue;
+
+    LevelContents& level = geom.levels[info->mFmiParameterLevelId];
+    level.times.emplace(info->mForecastTimeUTC,info);
+    level.levels.insert(info->mParameterLevel);
+    level.params.emplace(ParamNameKey(info->mFmiParameterId,info->getFmiParameterNameId()),info);
+  }
+
+  for (auto& item : geometries)
+  {
+    if (item.second.rebuild)
+    {
+      result->emplace(item.first,buildSummary(item.second.hash,item.second.levels));
+      item.second.levels.clear();
+    }
+  }
+
+  return result;
+}
+
 }  // namespace
 
 
@@ -182,143 +337,23 @@ GeometrySummaryMap_sptr updateGenerationContentInfo(const ContentInfoList& conte
 {
   try
   {
-    auto stopped = [stop]() { return stop != nullptr  &&  *stop; };
+    return buildSummaries(contentList,&generationList,previous,stop);
+  }
+  catch (...)
+  {
+    throw Fmi::Exception(BCP,"Operation failed!",nullptr);
+  }
+}
 
-    // Pass 1: the time ranges and hashes of the generations (merged in the same order as
-    // ContentInfoList::getForecastTimeRangeByGenerationId does) and the hashes of the geometries.
-    // A parameter name is hashed by its string factory id, which is the same for the same name.
 
-    std::unordered_map<GenerationId,GenerationTotals> generations;
-    GeometryTotalsMap geometries;
-    TotalsFinder finder(geometries);
-    GenerationTotals *gen = nullptr;
-    GenerationId genId = 0;
 
-    const uint len = contentList.getLength();
-    for (uint t=0; t<len; t++)
-    {
-      if ((t & 0xFFFF) == 0  &&  stopped())
-        return nullptr;
-
-      const ContentInfo *info = contentList.getContentInfoByIndex(t);
-      if (!isLive(info))
-        continue;
-
-      // The contents of a generation are consecutive
-      if (gen == nullptr  ||  info->mGenerationId != genId)
-      {
-        genId = info->mGenerationId;
-        gen = &generations[genId];
-      }
-
-      Fmi::hash_merge(gen->hash,info->mFileId);
-      Fmi::hash_merge(gen->hash,info->mMessageIndex);
-      if (gen->startTime == 0  ||  info->mForecastTimeUTC < gen->startTime)
-        gen->startTime = info->mForecastTimeUTC;
-      if (gen->endTime == 0  ||  info->mForecastTimeUTC > gen->endTime)
-        gen->endTime = info->mForecastTimeUTC;
-
-      GeometryTotals& geom = finder.get(*info);
-      mix(geom.hash,info->mFileId);
-      mix(geom.hash,info->mMessageIndex);
-      mix(geom.hash,static_cast<std::uint64_t>(info->mForecastTimeUTC));
-      mix(geom.hash,info->mFmiParameterId);
-      mix(geom.hash,info->getFmiParameterNameId());
-      mix(geom.hash,static_cast<std::uint64_t>(info->mFmiParameterLevelId));
-      mix(geom.hash,static_cast<std::uint64_t>(info->mParameterLevel));
-    }
-
-    const uint glen = generationList.getLength();
-    for (uint g=0; g<glen; g++)
-    {
-      GenerationInfo *ginfo = generationList.getGenerationInfoByIndex(g);
-      if (ginfo == nullptr)
-        continue;
-
-      auto it = generations.find(ginfo->mGenerationId);
-      if (it != generations.end())
-      {
-        ginfo->mContentStartTime = it->second.startTime;
-        ginfo->mContentEndTime = it->second.endTime;
-        ginfo->mContentHash = it->second.hash;
-      }
-      else
-      {
-        ginfo->mContentStartTime = 0;
-        ginfo->mContentEndTime = 0;
-        ginfo->mContentHash = 0;
-      }
-    }
-
-    // The summaries whose hash has not changed are taken from the previous summaries
-
-    auto result = std::make_shared<GeometrySummaryMap>();
-    std::unordered_set<GenerationId> rebuiltGenerations;
-
-    for (auto& item : geometries)
-    {
-      if (previous != nullptr)
-      {
-        auto old = previous->find(item.first);
-        if (old != previous->end()  &&  old->second  &&  old->second->mHash == item.second.hash)
-        {
-          result->emplace(item.first,old->second);
-          continue;
-        }
-      }
-      item.second.rebuild = true;
-      rebuiltGenerations.insert(item.first.first);
-    }
-
-    if (rebuiltGenerations.empty())
-      return result;
-
-    // Pass 2: the contents of the summaries built again
-
-    TotalsFinder finder2(geometries);
-    bool rebuiltGeneration = false;
-    bool first = true;
-    genId = 0;
-
-    for (uint t=0; t<len; t++)
-    {
-      if ((t & 0xFFFF) == 0  &&  stopped())
-        return nullptr;
-
-      const ContentInfo *info = contentList.getContentInfoByIndex(t);
-      if (!isLive(info))
-        continue;
-
-      if (first  ||  info->mGenerationId != genId)
-      {
-        first = false;
-        genId = info->mGenerationId;
-        rebuiltGeneration = (rebuiltGenerations.find(genId) != rebuiltGenerations.end());
-      }
-
-      if (!rebuiltGeneration)
-        continue;
-
-      GeometryTotals& geom = finder2.get(*info);
-      if (!geom.rebuild)
-        continue;
-
-      LevelContents& level = geom.levels[info->mFmiParameterLevelId];
-      level.times.emplace(info->mForecastTimeUTC,info);
-      level.levels.insert(info->mParameterLevel);
-      level.params.emplace(ParamNameKey(info->mFmiParameterId,info->getFmiParameterNameId()),info);
-    }
-
-    for (auto& item : geometries)
-    {
-      if (item.second.rebuild)
-      {
-        result->emplace(item.first,buildSummary(item.second.hash,item.second.levels));
-        item.second.levels.clear();
-      }
-    }
-
-    return result;
+GeometrySummaryMap_sptr updateGeometrySummaries(const ContentInfoList& contentList,
+                                                const GeometrySummaryMap* previous,
+                                                const bool* stop)
+{
+  try
+  {
+    return buildSummaries(contentList,nullptr,previous,stop);
   }
   catch (...)
   {
