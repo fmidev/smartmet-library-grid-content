@@ -46,7 +46,7 @@ class LevelSummary
 class GeometrySummary
 {
   public:
-    std::size_t                         mHash = 0;     //!< Hash of the contents (file, message, forecast time, parameter and level).
+    std::size_t                         mHash = 0;     //!< Hash of the contents (file, message, forecast time, parameter id and name, level).
     std::map<ParamLevelId,LevelSummary> mLevels;       //!< The content by FMI level type.
     std::set<std::string>               mTimes;        //!< Forecast times of all level types.
     std::set<std::string>               mParamKeys;    //!< FMI parameter names of all level types.

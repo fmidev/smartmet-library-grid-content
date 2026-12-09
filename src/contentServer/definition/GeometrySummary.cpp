@@ -186,7 +186,7 @@ GeometrySummaryMap_sptr updateGenerationContentInfo(const ContentInfoList& conte
 
     // Pass 1: the time ranges and hashes of the generations (merged in the same order as
     // ContentInfoList::getForecastTimeRangeByGenerationId does) and the hashes of the geometries.
-    // The parameter names are not hashed: they follow the FMI parameter ids.
+    // A parameter name is hashed by its string factory id, which is the same for the same name.
 
     std::unordered_map<GenerationId,GenerationTotals> generations;
     GeometryTotalsMap geometries;
@@ -223,6 +223,7 @@ GeometrySummaryMap_sptr updateGenerationContentInfo(const ContentInfoList& conte
       mix(geom.hash,info->mMessageIndex);
       mix(geom.hash,static_cast<std::uint64_t>(info->mForecastTimeUTC));
       mix(geom.hash,info->mFmiParameterId);
+      mix(geom.hash,info->getFmiParameterNameId());
       mix(geom.hash,static_cast<std::uint64_t>(info->mFmiParameterLevelId));
       mix(geom.hash,static_cast<std::uint64_t>(info->mParameterLevel));
     }

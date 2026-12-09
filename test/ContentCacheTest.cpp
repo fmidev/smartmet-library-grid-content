@@ -1350,6 +1350,33 @@ BOOST_DATA_TEST_CASE(geometry_summaries_keep_each_parameter_key_of_an_fmi_id, bd
               std::set<std::string>{"FMI-153", "NAMED", "T-K"}));
 }
 
+BOOST_DATA_TEST_CASE(geometry_summary_follows_a_parameter_name_change, bdata::make(MODES), swap)
+{
+  // A content updated with only another parameter name changes the summary
+  Storage storage;
+  T::ProducerInfo p = makeProducer("P");
+  storage.addProducerInfo(SESSION, p);
+  T::GenerationInfo g = makeGeneration(p.mProducerId, "P:1", BASE_TIME);
+  storage.addGenerationInfo(SESSION, g);
+  auto files = addFiles(storage, p.mProducerId, g.mGenerationId, "g", 1, {{153, "T-K"}});
+
+  Cache cache(storage, swap);
+  cache.sync();
+  BOOST_TEST((summaryOf(*summaries(cache), g.mGenerationId, 1008).mParamKeys == std::set<std::string>{"T-K"}));
+
+  T::ContentInfo content;
+  BOOST_TEST_REQUIRE(storage.getContentInfo(SESSION, files[0], 0, content) == 0);
+  content.setFmiParameterName("T-C");
+  BOOST_TEST_REQUIRE(storage.setContentInfo(SESSION, content) == 0);
+  // A content changed in place does not change the hashes the content swap mode compares, so a
+  // file of another geometry is added for a new search structure to be built
+  addUpperAirFile(storage, p.mProducerId, g.mGenerationId, "g_upper.grib", BASE_TIME);
+  cache.sync();
+  auto map = summaries(cache);
+  requireSummariesMatch(cache, *map);
+  BOOST_TEST((summaryOf(*map, g.mGenerationId, 1008).mParamKeys == std::set<std::string>{"T-C"}));
+}
+
 BOOST_AUTO_TEST_CASE(merge_builds_geometry_summaries)
 {
   auto s0 = std::make_shared<Storage>();
