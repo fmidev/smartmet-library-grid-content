@@ -982,7 +982,7 @@ void UserInfo::print(std::ostream& stream,uint level,uint /*optionFlags*/)
     stream << space(level) << "- mUserId           = " << mUserId << "\n";
     stream << space(level) << "- mUsername         = " << mUsername << "\n";
     stream << space(level) << "- mFullName         = " << mFullName << "\n";
-    stream << space(level) << "- mPassword         = " << mPassword << "\n";
+    stream << space(level) << "- mPassword         = " << (mPassword.empty() ? "" : "***") << "\n";
     stream << space(level) << "- mStartTime        = " << mStartTime << "\n";
     stream << space(level) << "- mEndTime          = " << mEndTime << "\n";
     stream << space(level) << "- mStatus           = " << mStatus << "\n";
