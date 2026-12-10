@@ -2923,6 +2923,11 @@ int ServiceImplementation::_executeQuery(T::SessionId /*sessionId*/, Query& quer
 
     printQueryStart(query);
 
+    // The data server requests of the query run in this thread: a failed one (for example a
+    // grid file missing from the disk) leaves values missing, and the result must not be cached
+    query.mFlags &= ~Query::Flags::DataServerError;
+    unsigned long long dataErrors = DataServer::getDataErrorCount();
+
     int result = 0;
     switch (query.mSearchType)
     {
@@ -2938,6 +2943,9 @@ int ServiceImplementation::_executeQuery(T::SessionId /*sessionId*/, Query& quer
         result = executeTimeStepQuery(query);
         break;
     }
+
+    if (DataServer::getDataErrorCount() != dataErrors)
+      query.mFlags |= Query::Flags::DataServerError;
 
     printQueryEnd();
 

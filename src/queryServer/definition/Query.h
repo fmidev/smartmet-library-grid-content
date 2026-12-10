@@ -99,6 +99,7 @@ class Query
         static const uint OldestGeneration                = 1 << 11;  //!< Use only the oldest available generation.
         static const uint TimeStepIsData                  = 1 << 12;  //!< Time steps are taken from available data times.
         static const uint ForceStartTime                  = 1 << 13;  //!< Apply mStartTime even when StartTimeFromData is set.
+        static const uint DataServerError                 = 1 << 14;  //!< Output: a data server request failed, the result lacks data that may become readable (not to be cached).
     };
 
 };

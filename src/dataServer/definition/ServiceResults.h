@@ -37,5 +37,19 @@ enum Result
 
 std::string getResultString(int resultCode);
 
+
+// The failed data requests of the current thread. A data request fails when the grid file or
+// message of a registered content record cannot be read (for example the file is missing from
+// the disk), and the reply has no data where data should have been. Such a reply must not be
+// cached under a key that does not change when the data becomes readable, unlike a reply
+// whose data simply contains missing values. A request processing a reply compares the count
+// before and after it. The count increases in the thread that calls the service interface,
+// for a remote service too (see QueryServer::Query::Flags::DataServerError).
+
+bool                isDataErrorResult(int resultCode);
+unsigned long long  getDataErrorCount();
+void                addDataError();
+
+
 }
 }

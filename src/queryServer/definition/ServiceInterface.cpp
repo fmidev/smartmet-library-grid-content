@@ -1,5 +1,6 @@
 #include "ServiceInterface.h"
 #include "QueryConfigurator.h"
+#include "../../dataServer/definition/ServiceResults.h"
 #include <macgyver/Exception.h>
 #include <grid-files/common/GeneralFunctions.h>
 #include <grid-files/common/ShowFunction.h>
@@ -288,8 +289,14 @@ int ServiceInterface::executeQuery(T::SessionId sessionId,Query& query)
       return Result::SERVICE_DISABLED;
 
     UInt64 timeStart = getTime();
+    unsigned long long dataErrors = DataServer::getDataErrorCount();
     int result = _executeQuery(sessionId,query);
     UInt64 requestTime = getTime() - timeStart;
+
+    // A remote query server reports its data server errors in the query: count them in this
+    // thread too, so that the caller sees them as the errors of a local data server
+    if ((query.mFlags & Query::Flags::DataServerError) != 0  &&  DataServer::getDataErrorCount() == dataErrors)
+      DataServer::addDataError();
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,Query);result %d;time %f;",__FUNCTION__,sessionId,result,C_DOUBLE(requestTime) / 1000000);
     return result;

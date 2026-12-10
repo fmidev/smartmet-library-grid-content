@@ -301,6 +301,8 @@ int ServiceInterface::getGridCoordinates(T::SessionId sessionId,T::FileId fileId
 
     UInt64 timeStart = getTime();
     int result = _getGridCoordinates(sessionId,fileId,messageIndex,coordinateType,coordinates);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%u);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,coordinateType,result,C_DOUBLE(requestTime) / 1000000);
@@ -308,6 +310,7 @@ int ServiceInterface::getGridCoordinates(T::SessionId sessionId,T::FileId fileId
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -357,6 +360,8 @@ int ServiceInterface::getGridData(T::SessionId sessionId,T::FileId fileId,T::Mes
 
     UInt64 timeStart = getTime();
     int result = _getGridData(sessionId,fileId,messageIndex,data);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,data.mValues.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -364,6 +369,7 @@ int ServiceInterface::getGridData(T::SessionId sessionId,T::FileId fileId,T::Mes
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -384,6 +390,8 @@ int ServiceInterface::getGridAttributeList(T::SessionId sessionId,T::FileId file
 
     UInt64 timeStart = getTime();
     int result = _getGridAttributeList(sessionId,fileId,messageIndex,attributeList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,Attribute[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,attributeList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -391,6 +399,7 @@ int ServiceInterface::getGridAttributeList(T::SessionId sessionId,T::FileId file
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -411,6 +420,8 @@ int ServiceInterface::getGridProperties(T::SessionId sessionId,T::FileId fileId,
 
     UInt64 timeStart = getTime();
     int result = _getGridProperties(sessionId,fileId,messageIndex,propertyList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,PropertySetting[%zu]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,propertyList.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -418,6 +429,7 @@ int ServiceInterface::getGridProperties(T::SessionId sessionId,T::FileId fileId,
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -465,6 +477,8 @@ int ServiceInterface::getGridMessageBytes(T::SessionId sessionId,T::FileId fileI
 
     UInt64 timeStart = getTime();
     int result = _getGridMessageBytes(sessionId,fileId,messageIndex,messageBytes,messageSections);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,byte[%lu],section[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,messageBytes.size(),messageSections.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -472,6 +486,7 @@ int ServiceInterface::getGridMessageBytes(T::SessionId sessionId,T::FileId fileI
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -519,6 +534,8 @@ int ServiceInterface::getGridValueByPoint(T::SessionId sessionId,T::FileId fileI
 
     UInt64 timeStart = getTime();
     int result = _getGridValueByPoint(sessionId,fileId,messageIndex,coordinateType,x,y,areaInterpolationMethod,modificationOperation,modificationParameters,value);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%u,%f,%f,%d,%u,double[%zu],%f);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,coordinateType,x,y,areaInterpolationMethod,modificationOperation,modificationParameters.size(),value,result,C_DOUBLE(requestTime) / 1000000);
@@ -526,6 +543,7 @@ int ServiceInterface::getGridValueByPoint(T::SessionId sessionId,T::FileId fileI
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -545,6 +563,8 @@ int ServiceInterface::getGridValueByLevelAndPoint(T::SessionId sessionId,T::File
 
     UInt64 timeStart = getTime();
     int result = _getGridValueByLevelAndPoint(sessionId,fileId1,messageIndex1,level1,fileId2,messageIndex2,level2,newLevel,coordinateType,x,y,areaInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,value);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%d,%lu,%u,%d,%f,%u,%f,%f,%d,%d,%u,double[%zu],%f);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,level1,fileId2,messageIndex2,level2,newLevel,coordinateType,x,y,areaInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters.size(),value,result,C_DOUBLE(requestTime) / 1000000);
@@ -552,6 +572,7 @@ int ServiceInterface::getGridValueByLevelAndPoint(T::SessionId sessionId,T::File
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -572,6 +593,8 @@ int ServiceInterface::getGridValueByTimeAndPoint(T::SessionId sessionId,T::FileI
 
     UInt64 timeStart = getTime();
     int result = _getGridValueByTimeAndPoint(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,x,y,areaInterpolationMethod,timeInterpolationMethod,modificationOperation,modificationParameters,value);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,%u,%f,%f,%d,%d,%u,double[%zu],%f);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),coordinateType,x,y,areaInterpolationMethod,timeInterpolationMethod,modificationOperation,modificationParameters.size(),value,result,C_DOUBLE(requestTime) / 1000000);
@@ -579,6 +602,7 @@ int ServiceInterface::getGridValueByTimeAndPoint(T::SessionId sessionId,T::FileI
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -599,6 +623,8 @@ int ServiceInterface::getGridValueByTimeAndPoint(T::SessionId sessionId,T::FileI
 
     UInt64 timeStart = getTime();
     int result = _getGridValueByTimeAndPoint(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,x,y,areaInterpolationMethod,timeInterpolationMethod,modificationOperation,modificationParameters,value);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,%u,%f,%f,%d,%d,%u,double[%zu],%f);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,x,y,areaInterpolationMethod,timeInterpolationMethod,modificationOperation,modificationParameters.size(),value,result,C_DOUBLE(requestTime) / 1000000);
@@ -606,6 +632,7 @@ int ServiceInterface::getGridValueByTimeAndPoint(T::SessionId sessionId,T::FileI
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -626,6 +653,8 @@ int ServiceInterface::getGridValueByTimeLevelAndPoint(T::SessionId sessionId,T::
 
     UInt64 timeStart = getTime();
     int result = _getGridValueByTimeLevelAndPoint(sessionId,fileId1,messageIndex1,level1,fileId2,messageIndex2,level2,fileId3,messageIndex3,level3,fileId4,messageIndex4,level4,newTime,newLevel,coordinateType,x,y,areaInterpolationMethod,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,value);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%d,%lu,%u,%d,%lu,%u,%d,%lu,%u,%d,%s,%f,%u,%f,%f,%d,%d,%d,%u,double[%zu],%f);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,level1,fileId2,messageIndex2,level2,fileId3,messageIndex3,level3,fileId4,messageIndex4,level4,newTime.c_str(),newLevel,coordinateType,x,y,areaInterpolationMethod,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters.size(),value,result,C_DOUBLE(requestTime) / 1000000);
@@ -633,6 +662,7 @@ int ServiceInterface::getGridValueByTimeLevelAndPoint(T::SessionId sessionId,T::
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -653,6 +683,8 @@ int ServiceInterface::getGridValueByTimeLevelAndPoint(T::SessionId sessionId,T::
 
     UInt64 timeStart = getTime();
     int result = _getGridValueByTimeLevelAndPoint(sessionId,fileId1,messageIndex1,level1,fileId2,messageIndex2,level2,fileId3,messageIndex3,level3,fileId4,messageIndex4,level4,newTime,newLevel,coordinateType,x,y,areaInterpolationMethod,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,value);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%d,%lu,%u,%d,%lu,%u,%d,%lu,%u,%d,%ld,%f,%u,%f,%f,%d,%d,%d,%u,double[%zu],%f);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,level1,fileId2,messageIndex2,level2,fileId3,messageIndex3,level3,fileId4,messageIndex4,level4,newTime,newLevel,coordinateType,x,y,areaInterpolationMethod,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters.size(),value,result,C_DOUBLE(requestTime) / 1000000);
@@ -660,6 +692,7 @@ int ServiceInterface::getGridValueByTimeLevelAndPoint(T::SessionId sessionId,T::
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -680,6 +713,8 @@ int ServiceInterface::getGridValueListByCircle(T::SessionId sessionId,T::FileId 
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByCircle(sessionId,fileId,messageIndex,coordinateType,origoX,origoY,radius,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%u,%f,%f,%f,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,coordinateType,origoX,origoY,radius,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -687,6 +722,7 @@ int ServiceInterface::getGridValueListByCircle(T::SessionId sessionId,T::FileId 
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -707,6 +743,8 @@ int ServiceInterface::getGridValueListByLevelAndCircle(T::SessionId sessionId,T:
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByLevelAndCircle(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,coordinateType,origoX,origoY,radius,levelInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%f,%u,%f,%f,%f,%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,coordinateType,origoX,origoY,radius,levelInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -714,6 +752,7 @@ int ServiceInterface::getGridValueListByLevelAndCircle(T::SessionId sessionId,T:
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -734,6 +773,8 @@ int ServiceInterface::getGridValueListByTimeAndCircle(T::SessionId sessionId,T::
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByTimeAndCircle(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,origoX,origoY,radius,timeInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,%u,%f,%f,%f,%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),coordinateType,origoX,origoY,radius,timeInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -741,6 +782,7 @@ int ServiceInterface::getGridValueListByTimeAndCircle(T::SessionId sessionId,T::
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -761,6 +803,8 @@ int ServiceInterface::getGridValueListByTimeAndCircle(T::SessionId sessionId,T::
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByTimeAndCircle(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,origoX,origoY,radius,timeInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,%u,%f,%f,%f,%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,origoX,origoY,radius,timeInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -768,6 +812,7 @@ int ServiceInterface::getGridValueListByTimeAndCircle(T::SessionId sessionId,T::
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -788,6 +833,8 @@ int ServiceInterface::getGridValueListByTimeLevelAndCircle(T::SessionId sessionI
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByTimeLevelAndCircle(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,coordinateType,origoX,origoY,radius,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%s,%f,%u,%f,%f,%f,%d,%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime.c_str(),newLevel,coordinateType,origoX,origoY,radius,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -795,6 +842,7 @@ int ServiceInterface::getGridValueListByTimeLevelAndCircle(T::SessionId sessionI
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -815,6 +863,8 @@ int ServiceInterface::getGridValueListByTimeLevelAndCircle(T::SessionId sessionI
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByTimeLevelAndCircle(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,coordinateType,origoX,origoY,radius,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%ld,%f,%u,%f,%f,%f,%d,%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,coordinateType,origoX,origoY,radius,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -822,6 +872,7 @@ int ServiceInterface::getGridValueListByTimeLevelAndCircle(T::SessionId sessionI
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -842,6 +893,8 @@ int ServiceInterface::getGridValueListByPointList(T::SessionId sessionId,T::File
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByPointList(sessionId,fileId,messageIndex,coordinateType,pointList,areaInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%u,Point[%lu],%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,coordinateType,pointList.size(),areaInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -849,6 +902,7 @@ int ServiceInterface::getGridValueListByPointList(T::SessionId sessionId,T::File
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -869,6 +923,8 @@ int ServiceInterface::getGridValueListByLevelAndPointList(T::SessionId sessionId
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByLevelAndPointList(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,coordinateType,pointList,areaInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%f,%u,Point[%lu],%d,%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,coordinateType,pointList.size(),areaInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -876,6 +932,7 @@ int ServiceInterface::getGridValueListByLevelAndPointList(T::SessionId sessionId
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -896,6 +953,8 @@ int ServiceInterface::getGridValueListByTimeAndPointList(T::SessionId sessionId,
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByTimeAndPointList(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,pointList,areaInterpolationMethod,timeInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,%u,Point[%lu],%d,%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),coordinateType,pointList.size(),areaInterpolationMethod,timeInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -903,6 +962,7 @@ int ServiceInterface::getGridValueListByTimeAndPointList(T::SessionId sessionId,
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -923,6 +983,8 @@ int ServiceInterface::getGridValueListByTimeAndPointList(T::SessionId sessionId,
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByTimeAndPointList(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,pointList,areaInterpolationMethod,timeInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,%u,Point[%lu],%d,%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,pointList.size(),areaInterpolationMethod,timeInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -930,6 +992,7 @@ int ServiceInterface::getGridValueListByTimeAndPointList(T::SessionId sessionId,
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -950,6 +1013,8 @@ int ServiceInterface::getGridValueListByTimeLevelAndPointList(T::SessionId sessi
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByTimeLevelAndPointList(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,coordinateType,pointList,areaInterpolationMethod,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%s,%f,%u,Point[%lu],%d,%d,%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime.c_str(),newLevel,coordinateType,pointList.size(),areaInterpolationMethod,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -957,6 +1022,7 @@ int ServiceInterface::getGridValueListByTimeLevelAndPointList(T::SessionId sessi
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -977,6 +1043,8 @@ int ServiceInterface::getGridValueListByTimeLevelAndPointList(T::SessionId sessi
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByTimeLevelAndPointList(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,coordinateType,pointList,areaInterpolationMethod,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%ld,%f,%u,Point[%lu],%d,%d,%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,coordinateType,pointList.size(),areaInterpolationMethod,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -984,6 +1052,7 @@ int ServiceInterface::getGridValueListByTimeLevelAndPointList(T::SessionId sessi
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1004,6 +1073,8 @@ int ServiceInterface::getGridValueListByPolygon(T::SessionId sessionId,T::FileId
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByPolygon(sessionId,fileId,messageIndex,coordinateType,polygonPoints,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%u,Point[%lu],%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,coordinateType,polygonPoints.size(),modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1011,6 +1082,7 @@ int ServiceInterface::getGridValueListByPolygon(T::SessionId sessionId,T::FileId
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1031,6 +1103,8 @@ int ServiceInterface::getGridValueListByLevelAndPolygon(T::SessionId sessionId,T
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByLevelAndPolygon(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,coordinateType,polygonPoints,levelInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%f,%u,Point[%lu],%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,coordinateType,polygonPoints.size(),levelInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1038,6 +1112,7 @@ int ServiceInterface::getGridValueListByLevelAndPolygon(T::SessionId sessionId,T
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1058,6 +1133,8 @@ int ServiceInterface::getGridValueListByTimeAndPolygon(T::SessionId sessionId,T:
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByTimeAndPolygon(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,polygonPoints,timeInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,%u,Point[%lu],%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),coordinateType,polygonPoints.size(),timeInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1065,6 +1142,7 @@ int ServiceInterface::getGridValueListByTimeAndPolygon(T::SessionId sessionId,T:
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1085,6 +1163,8 @@ int ServiceInterface::getGridValueListByTimeAndPolygon(T::SessionId sessionId,T:
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByTimeAndPolygon(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,polygonPoints,timeInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,%u,Point[%lu],%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,polygonPoints.size(),timeInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1092,6 +1172,7 @@ int ServiceInterface::getGridValueListByTimeAndPolygon(T::SessionId sessionId,T:
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1112,6 +1193,8 @@ int ServiceInterface::getGridValueListByTimeLevelAndPolygon(T::SessionId session
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByTimeLevelAndPolygon(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,coordinateType,polygonPoints,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%s,%f,%u,Point[%lu],%d,%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime.c_str(),newLevel,coordinateType,polygonPoints.size(),timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1119,6 +1202,7 @@ int ServiceInterface::getGridValueListByTimeLevelAndPolygon(T::SessionId session
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1139,6 +1223,8 @@ int ServiceInterface::getGridValueListByTimeLevelAndPolygon(T::SessionId session
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByTimeLevelAndPolygon(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,coordinateType,polygonPoints,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%ld,%f,%u,Point[%lu],%d,%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,coordinateType,polygonPoints.size(),timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1146,6 +1232,7 @@ int ServiceInterface::getGridValueListByTimeLevelAndPolygon(T::SessionId session
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1166,6 +1253,8 @@ int ServiceInterface::getGridValueListByPolygonPath(T::SessionId sessionId,T::Fi
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByPolygonPath(sessionId,fileId,messageIndex,coordinateType,polygonPath,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%u,Polygon[%lu],%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,coordinateType,polygonPath.size(),modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1173,6 +1262,7 @@ int ServiceInterface::getGridValueListByPolygonPath(T::SessionId sessionId,T::Fi
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1193,6 +1283,8 @@ int ServiceInterface::getGridValueListByLevelAndPolygonPath(T::SessionId session
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByLevelAndPolygonPath(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,coordinateType,polygonPath,levelInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%f,%u,Polygon[%lu],%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,coordinateType,polygonPath.size(),levelInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1200,6 +1292,7 @@ int ServiceInterface::getGridValueListByLevelAndPolygonPath(T::SessionId session
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1220,6 +1313,8 @@ int ServiceInterface::getGridValueListByTimeAndPolygonPath(T::SessionId sessionI
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByTimeAndPolygonPath(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,polygonPath,timeInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,%u,Polygon[%lu],%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),coordinateType,polygonPath.size(),timeInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1227,6 +1322,7 @@ int ServiceInterface::getGridValueListByTimeAndPolygonPath(T::SessionId sessionI
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1247,6 +1343,8 @@ int ServiceInterface::getGridValueListByTimeAndPolygonPath(T::SessionId sessionI
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByTimeAndPolygonPath(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,polygonPath,timeInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,%u,Polygon[%lu],%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,polygonPath.size(),timeInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1254,6 +1352,7 @@ int ServiceInterface::getGridValueListByTimeAndPolygonPath(T::SessionId sessionI
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1274,6 +1373,8 @@ int ServiceInterface::getGridValueListByTimeLevelAndPolygonPath(T::SessionId ses
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByTimeLevelAndPolygonPath(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,coordinateType,polygonPath,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%s,%f,%u,Polygon[%lu],%d,%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime.c_str(),newLevel,coordinateType,polygonPath.size(),timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1281,6 +1382,7 @@ int ServiceInterface::getGridValueListByTimeLevelAndPolygonPath(T::SessionId ses
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1301,6 +1403,8 @@ int ServiceInterface::getGridValueListByTimeLevelAndPolygonPath(T::SessionId ses
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByTimeLevelAndPolygonPath(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,coordinateType,polygonPath,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%ld,%f,%u,Polygon[%lu],%d,%d,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,coordinateType,polygonPath.size(),timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1308,6 +1412,7 @@ int ServiceInterface::getGridValueListByTimeLevelAndPolygonPath(T::SessionId ses
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1328,6 +1433,8 @@ int ServiceInterface::getGridValueListByRectangle(T::SessionId sessionId,T::File
 
     UInt64 timeStart = getTime();
     int result = _getGridValueListByRectangle(sessionId,fileId,messageIndex,coordinateType,x1,y1,x2,y2,modificationOperation,modificationParameters,valueList);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%u,%f,%f,%f,%f,%u,double[%zu],GridValue[%u]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,coordinateType,x1,y1,x2,y2,modificationOperation,modificationParameters.size(),valueList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1335,6 +1442,7 @@ int ServiceInterface::getGridValueListByRectangle(T::SessionId sessionId,T::File
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1355,6 +1463,8 @@ int ServiceInterface::getGridValueVector(T::SessionId sessionId,T::FileId fileId
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVector(sessionId,fileId,messageIndex,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%u,double[%zu],ParamValue[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1362,6 +1472,7 @@ int ServiceInterface::getGridValueVector(T::SessionId sessionId,T::FileId fileId
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1382,6 +1493,8 @@ int ServiceInterface::getGridValueVectorByLevel(T::SessionId sessionId,T::FileId
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByLevel(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,levelInterpolationMethod,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%f,%d,%u,double[%zu],ParamValue[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,levelInterpolationMethod,modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1389,6 +1502,7 @@ int ServiceInterface::getGridValueVectorByLevel(T::SessionId sessionId,T::FileId
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1409,6 +1523,8 @@ int ServiceInterface::getGridValueVectorByTime(T::SessionId sessionId,T::FileId 
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByTime(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,timeInterpolationMethod,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,%d,%u,double[%zu],ParamValue[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),timeInterpolationMethod,modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1416,6 +1532,7 @@ int ServiceInterface::getGridValueVectorByTime(T::SessionId sessionId,T::FileId 
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1436,6 +1553,8 @@ int ServiceInterface::getGridValueVectorByTime(T::SessionId sessionId,T::FileId 
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByTime(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,timeInterpolationMethod,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,%d,%u,double[%zu],ParamValue[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,timeInterpolationMethod,modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1443,6 +1562,7 @@ int ServiceInterface::getGridValueVectorByTime(T::SessionId sessionId,T::FileId 
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1463,6 +1583,8 @@ int ServiceInterface::getGridValueVectorByCoordinateList(T::SessionId sessionId,
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByCoordinateList(sessionId,fileId,messageIndex,coordinateType,coordinates,areaInterpolationMethod,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%u,Coordinates[%lu],%d,%u,double[%zu],ParamValue[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,coordinateType,coordinates.size(),areaInterpolationMethod,modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1470,6 +1592,7 @@ int ServiceInterface::getGridValueVectorByCoordinateList(T::SessionId sessionId,
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1490,6 +1613,8 @@ int ServiceInterface::getGridValueVectorByLevelAndCoordinateList(T::SessionId se
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByLevelAndCoordinateList(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,coordinateType,coordinates,attributeList,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%f,%u,Coordinates[%lu],Attribute[%u],%u,double[%zu],ParamValue[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,coordinateType,coordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1497,6 +1622,7 @@ int ServiceInterface::getGridValueVectorByLevelAndCoordinateList(T::SessionId se
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1517,6 +1643,8 @@ int ServiceInterface::getGridValueVectorByTimeAndCoordinateList(T::SessionId ses
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByTimeAndCoordinateList(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,coordinates,attributeList,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,%u,Coordinates[%lu],Attribute[%u],%u,double[%zu],ParamValue[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),coordinateType,coordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1524,6 +1652,7 @@ int ServiceInterface::getGridValueVectorByTimeAndCoordinateList(T::SessionId ses
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1545,6 +1674,8 @@ int ServiceInterface::getGridValueVectorByTimeAndCoordinateList(T::SessionId ses
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByTimeAndCoordinateList(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,coordinates,attributeList,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,%u,Coordinates[%lu],Attribute[%u],%u,double[%zu],ParamValue[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,coordinateType,coordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1552,6 +1683,7 @@ int ServiceInterface::getGridValueVectorByTimeAndCoordinateList(T::SessionId ses
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1573,6 +1705,8 @@ int ServiceInterface::getGridValueVectorByGeometry(T::SessionId sessionId,T::Fil
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByGeometry(sessionId,fileId,messageIndex,attributeList,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,Attribute[%u],%u,double[%zu],ParamValue[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,attributeList.getLength(),modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1580,6 +1714,7 @@ int ServiceInterface::getGridValueVectorByGeometry(T::SessionId sessionId,T::Fil
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1600,6 +1735,8 @@ int ServiceInterface::getGridValueVectorByRectangle(T::SessionId sessionId,T::Fi
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByRectangle(sessionId,fileId,messageIndex,coordinateType,columns,rows,x,y,xStep,yStep,areaInterpolationMethod,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%u,%u,%u,%f,%f,%f,%f,%d,%u,double[%zu],ParamValue[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,coordinateType,columns,rows,x,y,xStep,yStep,areaInterpolationMethod,modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1607,6 +1744,7 @@ int ServiceInterface::getGridValueVectorByRectangle(T::SessionId sessionId,T::Fi
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1627,6 +1765,8 @@ int ServiceInterface::getGridValueVectorByPoint(T::SessionId sessionId,T::FileId
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByPoint(sessionId,fileId,messageIndex,coordinateType,x,y,vectorType,modificationOperation,modificationParameters,valueVector);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%u,%f,%f,%u,%u,double[%zu],value[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,coordinateType,x,y,vectorType,modificationOperation,modificationParameters.size(),valueVector.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1634,6 +1774,7 @@ int ServiceInterface::getGridValueVectorByPoint(T::SessionId sessionId,T::FileId
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1654,6 +1795,8 @@ int ServiceInterface::getGridValueVectorByLevelAndGeometry(T::SessionId sessionI
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByLevelAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,attributeList,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%f,Attribute[%u],%u,double[%zu],value[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,attributeList.getLength(),modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1661,6 +1804,7 @@ int ServiceInterface::getGridValueVectorByLevelAndGeometry(T::SessionId sessionI
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1681,6 +1825,8 @@ int ServiceInterface::getGridValueVectorByTimeAndGeometry(T::SessionId sessionId
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByTimeAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,attributeList,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,Attribute[%u],%u,double[%zu],value[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),attributeList.getLength(),modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1688,6 +1834,7 @@ int ServiceInterface::getGridValueVectorByTimeAndGeometry(T::SessionId sessionId
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1708,6 +1855,8 @@ int ServiceInterface::getGridValueVectorByTimeAndGeometry(T::SessionId sessionId
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByTimeAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,attributeList,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,Attribute[%u],%u,double[%zu],value[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,attributeList.getLength(),modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1715,6 +1864,7 @@ int ServiceInterface::getGridValueVectorByTimeAndGeometry(T::SessionId sessionId
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1735,6 +1885,8 @@ int ServiceInterface::getGridValueVectorByTimeAndLevel(T::SessionId sessionId,T:
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByTimeAndLevel(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,areaInterpolationMethod,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%s,%f,%d,%d,%d,%u,double[%zu],value[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime.c_str(),newLevel,areaInterpolationMethod,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1742,6 +1894,7 @@ int ServiceInterface::getGridValueVectorByTimeAndLevel(T::SessionId sessionId,T:
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1762,6 +1915,8 @@ int ServiceInterface::getGridValueVectorByTimeAndLevel(T::SessionId sessionId,T:
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByTimeAndLevel(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,areaInterpolationMethod,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%ld,%f,%d,%d,%d,%u,double[%zu],value[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,areaInterpolationMethod,timeInterpolationMethod,levelInterpolationMethod,modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1769,6 +1924,7 @@ int ServiceInterface::getGridValueVectorByTimeAndLevel(T::SessionId sessionId,T:
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1789,6 +1945,8 @@ int ServiceInterface::getGridValueVectorByTimeLevelAndGeometry(T::SessionId sess
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByTimeLevelAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,attributeList,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%s,%f,Attribute[%u],%u,double[%zu],value[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime.c_str(),newLevel,attributeList.getLength(),modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1796,6 +1954,7 @@ int ServiceInterface::getGridValueVectorByTimeLevelAndGeometry(T::SessionId sess
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1816,6 +1975,8 @@ int ServiceInterface::getGridValueVectorByTimeLevelAndGeometry(T::SessionId sess
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByTimeLevelAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,attributeList,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%ld,%f,Attribute[%u],%u,double[%zu],value[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,attributeList.getLength(),modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1823,6 +1984,7 @@ int ServiceInterface::getGridValueVectorByTimeLevelAndGeometry(T::SessionId sess
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1843,6 +2005,8 @@ int ServiceInterface::getGridValueVectorByTimeLevelAndCoordinateList(T::SessionI
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByTimeLevelAndCoordinateList(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,coordinateType,coordinates,attributeList,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%s,%f,%d,Coordinate[%lu],Attribute[%u],%u,double[%zu],value[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime.c_str(),newLevel,coordinateType,coordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1850,6 +2014,7 @@ int ServiceInterface::getGridValueVectorByTimeLevelAndCoordinateList(T::SessionI
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1870,6 +2035,8 @@ int ServiceInterface::getGridValueVectorByTimeLevelAndCoordinateList(T::SessionI
 
     UInt64 timeStart = getTime();
     int result = _getGridValueVectorByTimeLevelAndCoordinateList(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,coordinateType,coordinates,attributeList,modificationOperation,modificationParameters,values);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%ld,%f,%d,Coordinate[%lu],Attribute[%u],%u,double[%zu],value[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,coordinateType,coordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),values.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1877,6 +2044,7 @@ int ServiceInterface::getGridValueVectorByTimeLevelAndCoordinateList(T::SessionI
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1897,6 +2065,8 @@ int ServiceInterface::getGridIsobands(T::SessionId sessionId,T::FileId fileId,T:
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobands(sessionId,fileId,messageIndex,contourLowValues,contourHighValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,ContourLowValue[%lu],ContourHighValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,contourLowValues.size(),contourHighValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1904,6 +2074,7 @@ int ServiceInterface::getGridIsobands(T::SessionId sessionId,T::FileId fileId,T:
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1924,6 +2095,8 @@ int ServiceInterface::getGridIsobandsByGeometry(T::SessionId sessionId,T::FileId
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByGeometry(sessionId,fileId,messageIndex,contourLowValues,contourHighValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,ContourLowValue[%lu],ContourHighValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,contourLowValues.size(),contourHighValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1931,6 +2104,7 @@ int ServiceInterface::getGridIsobandsByGeometry(T::SessionId sessionId,T::FileId
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1951,6 +2125,8 @@ int ServiceInterface::getGridIsobandsByGrid(T::SessionId sessionId,T::FileId fil
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByGrid(sessionId,fileId,messageIndex,contourLowValues,contourHighValues,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,ContourLowValue[%lu],ContourHighValue[%lu],%u,%u,Coordinate[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,contourLowValues.size(),contourHighValues.size(),gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1958,6 +2134,7 @@ int ServiceInterface::getGridIsobandsByGrid(T::SessionId sessionId,T::FileId fil
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -1978,6 +2155,8 @@ int ServiceInterface::getGridIsobandsByLevel(T::SessionId sessionId,T::FileId fi
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByLevel(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,contourLowValues,contourHighValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%f,ContourLowValue[%lu],ContourHighValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,contourLowValues.size(),contourHighValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -1985,6 +2164,7 @@ int ServiceInterface::getGridIsobandsByLevel(T::SessionId sessionId,T::FileId fi
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2005,6 +2185,8 @@ int ServiceInterface::getGridIsobandsByTime(T::SessionId sessionId,T::FileId fil
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByTime(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourLowValues,contourHighValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,ContourLowValue[%lu],ContourHighValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),contourLowValues.size(),contourHighValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2012,6 +2194,7 @@ int ServiceInterface::getGridIsobandsByTime(T::SessionId sessionId,T::FileId fil
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2032,6 +2215,8 @@ int ServiceInterface::getGridIsobandsByTime(T::SessionId sessionId,T::FileId fil
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByTime(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourLowValues,contourHighValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,ContourLowValue[%lu],ContourHighValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourLowValues.size(),contourHighValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2039,6 +2224,7 @@ int ServiceInterface::getGridIsobandsByTime(T::SessionId sessionId,T::FileId fil
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2059,6 +2245,8 @@ int ServiceInterface::getGridIsobandsByTimeAndLevel(T::SessionId sessionId,T::Fi
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByTimeAndLevel(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourLowValues,contourHighValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%s,%f,ContourLowValue[%lu],ContourHighValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime.c_str(),newLevel,contourLowValues.size(),contourHighValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2066,6 +2254,7 @@ int ServiceInterface::getGridIsobandsByTimeAndLevel(T::SessionId sessionId,T::Fi
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2086,6 +2275,8 @@ int ServiceInterface::getGridIsobandsByTimeAndLevel(T::SessionId sessionId,T::Fi
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByTimeAndLevel(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourLowValues,contourHighValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%ld,%f,ContourLowValue[%lu],ContourHighValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourLowValues.size(),contourHighValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2093,6 +2284,7 @@ int ServiceInterface::getGridIsobandsByTimeAndLevel(T::SessionId sessionId,T::Fi
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2113,6 +2305,8 @@ int ServiceInterface::getGridIsobandsByTimeLevelAndGeometry(T::SessionId session
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByTimeLevelAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourLowValues,contourHighValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%s,%f,ContourLowValue[%lu],ContourHighValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime.c_str(),newLevel,contourLowValues.size(),contourHighValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2120,6 +2314,7 @@ int ServiceInterface::getGridIsobandsByTimeLevelAndGeometry(T::SessionId session
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2140,6 +2335,8 @@ int ServiceInterface::getGridIsobandsByTimeLevelAndGeometry(T::SessionId session
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByTimeLevelAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourLowValues,contourHighValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%ld,%f,ContourLowValue[%lu],ContourHighValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourLowValues.size(),contourHighValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2147,6 +2344,7 @@ int ServiceInterface::getGridIsobandsByTimeLevelAndGeometry(T::SessionId session
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2167,6 +2365,8 @@ int ServiceInterface::getGridIsobandsByTimeLevelAndGrid(T::SessionId sessionId,T
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByTimeLevelAndGrid(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourLowValues,contourHighValues,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%s,%f,ContourLowValue[%lu],ContourHighValue[%lu],%u,%u,Coordinate[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime.c_str(),newLevel,contourLowValues.size(),contourHighValues.size(),gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2174,6 +2374,7 @@ int ServiceInterface::getGridIsobandsByTimeLevelAndGrid(T::SessionId sessionId,T
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2194,6 +2395,8 @@ int ServiceInterface::getGridIsobandsByTimeLevelAndGrid(T::SessionId sessionId,T
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByTimeLevelAndGrid(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourLowValues,contourHighValues,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%ld,%f,ContourLowValue[%lu],ContourHighValue[%lu],%u,%u,Coordinate[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourLowValues.size(),contourHighValues.size(),gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2201,6 +2404,7 @@ int ServiceInterface::getGridIsobandsByTimeLevelAndGrid(T::SessionId sessionId,T
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2221,6 +2425,8 @@ int ServiceInterface::getGridIsobandsByLevelAndGeometry(T::SessionId sessionId,T
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByLevelAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,contourLowValues,contourHighValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%f,ContourLowValue[%lu],ContourHighValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,contourLowValues.size(),contourHighValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2228,6 +2434,7 @@ int ServiceInterface::getGridIsobandsByLevelAndGeometry(T::SessionId sessionId,T
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2248,6 +2455,8 @@ int ServiceInterface::getGridIsobandsByTimeAndGeometry(T::SessionId sessionId,T:
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByTimeAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourLowValues,contourHighValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,ContourLowValue[%lu],ContourHighValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),contourLowValues.size(),contourHighValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2255,6 +2464,7 @@ int ServiceInterface::getGridIsobandsByTimeAndGeometry(T::SessionId sessionId,T:
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2275,6 +2485,8 @@ int ServiceInterface::getGridIsobandsByTimeAndGeometry(T::SessionId sessionId,T:
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByTimeAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourLowValues,contourHighValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,ContourLowValue[%lu],ContourHighValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourLowValues.size(),contourHighValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2282,6 +2494,7 @@ int ServiceInterface::getGridIsobandsByTimeAndGeometry(T::SessionId sessionId,T:
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2302,6 +2515,8 @@ int ServiceInterface::getGridIsobandsByLevelAndGrid(T::SessionId sessionId,T::Fi
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByLevelAndGrid(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,contourLowValues,contourHighValues,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%f,ContourLowValue[%lu],ContourHighValue[%lu],%u,%u,Coordinate[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,contourLowValues.size(),contourHighValues.size(),gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2309,6 +2524,7 @@ int ServiceInterface::getGridIsobandsByLevelAndGrid(T::SessionId sessionId,T::Fi
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2329,6 +2545,8 @@ int ServiceInterface::getGridIsobandsByTimeAndGrid(T::SessionId sessionId,T::Fil
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByTimeAndGrid(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourLowValues,contourHighValues,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,ContourLowValue[%lu],ContourHighValue[%lu],%u,%u,Coordinate[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),contourLowValues.size(),contourHighValues.size(),gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2336,6 +2554,7 @@ int ServiceInterface::getGridIsobandsByTimeAndGrid(T::SessionId sessionId,T::Fil
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2355,6 +2574,8 @@ int ServiceInterface::getGridIsobandsByTimeAndGrid(T::SessionId sessionId,T::Fil
 
     UInt64 timeStart = getTime();
     int result = _getGridIsobandsByTimeAndGrid(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourLowValues,contourHighValues,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,ContourLowValue[%lu],ContourHighValue[%lu],%u,%u,Coordinate[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourLowValues.size(),contourHighValues.size(),gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2362,6 +2583,7 @@ int ServiceInterface::getGridIsobandsByTimeAndGrid(T::SessionId sessionId,T::Fil
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2381,6 +2603,8 @@ int ServiceInterface::getGridIsolines(T::SessionId sessionId,T::FileId fileId,T:
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolines(sessionId,fileId,messageIndex,contourValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,ContourValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,contourValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2388,6 +2612,7 @@ int ServiceInterface::getGridIsolines(T::SessionId sessionId,T::FileId fileId,T:
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2408,6 +2633,8 @@ int ServiceInterface::getGridIsolinesByGeometry(T::SessionId sessionId,T::FileId
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByGeometry(sessionId,fileId,messageIndex,contourValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,ContourValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,contourValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2415,6 +2642,7 @@ int ServiceInterface::getGridIsolinesByGeometry(T::SessionId sessionId,T::FileId
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2435,6 +2663,8 @@ int ServiceInterface::getGridIsolinesByGrid(T::SessionId sessionId,T::FileId fil
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByGrid(sessionId,fileId,messageIndex,contourValues,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,ContourValue[%lu],%u,%u,Coordinate[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,contourValues.size(),gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2442,6 +2672,7 @@ int ServiceInterface::getGridIsolinesByGrid(T::SessionId sessionId,T::FileId fil
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2462,6 +2693,8 @@ int ServiceInterface::getGridIsolinesByLevel(T::SessionId sessionId,T::FileId fi
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByLevel(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,contourValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%f,ContourValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,contourValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2469,6 +2702,7 @@ int ServiceInterface::getGridIsolinesByLevel(T::SessionId sessionId,T::FileId fi
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2489,6 +2723,8 @@ int ServiceInterface::getGridIsolinesByTime(T::SessionId sessionId,T::FileId fil
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByTime(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,ContourValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),contourValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2496,6 +2732,7 @@ int ServiceInterface::getGridIsolinesByTime(T::SessionId sessionId,T::FileId fil
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2516,6 +2753,8 @@ int ServiceInterface::getGridIsolinesByTime(T::SessionId sessionId,T::FileId fil
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByTime(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,ContourValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2523,6 +2762,7 @@ int ServiceInterface::getGridIsolinesByTime(T::SessionId sessionId,T::FileId fil
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2543,6 +2783,8 @@ int ServiceInterface::getGridIsolinesByLevelAndGeometry(T::SessionId sessionId,T
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByLevelAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,contourValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%f,ContourValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,contourValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2550,6 +2792,7 @@ int ServiceInterface::getGridIsolinesByLevelAndGeometry(T::SessionId sessionId,T
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2570,6 +2813,8 @@ int ServiceInterface::getGridIsolinesByTimeAndGeometry(T::SessionId sessionId,T:
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByTimeAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,ContourValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),contourValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2577,6 +2822,7 @@ int ServiceInterface::getGridIsolinesByTimeAndGeometry(T::SessionId sessionId,T:
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2597,6 +2843,8 @@ int ServiceInterface::getGridIsolinesByTimeAndGeometry(T::SessionId sessionId,T:
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByTimeAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,ContourValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2604,6 +2852,7 @@ int ServiceInterface::getGridIsolinesByTimeAndGeometry(T::SessionId sessionId,T:
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2624,6 +2873,8 @@ int ServiceInterface::getGridIsolinesByLevelAndGrid(T::SessionId sessionId,T::Fi
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByLevelAndGrid(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,contourValues,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%f,ContourValue[%lu],%u,%u,Coordinate[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,contourValues.size(),gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2631,6 +2882,7 @@ int ServiceInterface::getGridIsolinesByLevelAndGrid(T::SessionId sessionId,T::Fi
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2651,6 +2903,8 @@ int ServiceInterface::getGridIsolinesByTimeAndGrid(T::SessionId sessionId,T::Fil
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByTimeAndGrid(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourValues,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,ContourValue[%lu],%u,%u,Coordinate[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),contourValues.size(),gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2658,6 +2912,7 @@ int ServiceInterface::getGridIsolinesByTimeAndGrid(T::SessionId sessionId,T::Fil
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2678,6 +2933,8 @@ int ServiceInterface::getGridIsolinesByTimeAndGrid(T::SessionId sessionId,T::Fil
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByTimeAndGrid(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourValues,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,ContourValue[%lu],%u,%u,Coordinate[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,contourValues.size(),gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2685,6 +2942,7 @@ int ServiceInterface::getGridIsolinesByTimeAndGrid(T::SessionId sessionId,T::Fil
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2705,6 +2963,8 @@ int ServiceInterface::getGridIsolinesByTimeAndLevel(T::SessionId sessionId,T::Fi
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByTimeAndLevel(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%s,%f,ContourValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime.c_str(),newLevel,contourValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2712,6 +2972,7 @@ int ServiceInterface::getGridIsolinesByTimeAndLevel(T::SessionId sessionId,T::Fi
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2732,6 +2993,8 @@ int ServiceInterface::getGridIsolinesByTimeAndLevel(T::SessionId sessionId,T::Fi
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByTimeAndLevel(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%ld,%f,ContourValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2739,6 +3002,7 @@ int ServiceInterface::getGridIsolinesByTimeAndLevel(T::SessionId sessionId,T::Fi
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2759,6 +3023,8 @@ int ServiceInterface::getGridIsolinesByTimeLevelAndGeometry(T::SessionId session
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByTimeLevelAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%s,%f,ContourValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime.c_str(),newLevel,contourValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2766,6 +3032,7 @@ int ServiceInterface::getGridIsolinesByTimeLevelAndGeometry(T::SessionId session
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2786,6 +3053,8 @@ int ServiceInterface::getGridIsolinesByTimeLevelAndGeometry(T::SessionId session
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByTimeLevelAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourValues,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%ld,%f,ContourValue[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourValues.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2793,6 +3062,7 @@ int ServiceInterface::getGridIsolinesByTimeLevelAndGeometry(T::SessionId session
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2813,6 +3083,8 @@ int ServiceInterface::getGridIsolinesByTimeLevelAndGrid(T::SessionId sessionId,T
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByTimeLevelAndGrid(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourValues,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%s,%f,ContourValue[%lu],%u,%u,Coordinate[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime.c_str(),newLevel,contourValues.size(),gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2820,6 +3092,7 @@ int ServiceInterface::getGridIsolinesByTimeLevelAndGrid(T::SessionId sessionId,T
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2840,6 +3113,8 @@ int ServiceInterface::getGridIsolinesByTimeLevelAndGrid(T::SessionId sessionId,T
 
     UInt64 timeStart = getTime();
     int result = _getGridIsolinesByTimeLevelAndGrid(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourValues,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,contours);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%ld,%f,ContourValue[%lu],%u,%u,Coordinate[%lu],Attribute[%u],%u,double[%zu],ByteData[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,contourValues.size(),gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),contours.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2847,6 +3122,7 @@ int ServiceInterface::getGridIsolinesByTimeLevelAndGrid(T::SessionId sessionId,T
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2866,6 +3142,8 @@ int ServiceInterface::getGridStreamlines(T::SessionId sessionId,T::FileId fileId
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlines(sessionId,fileId,messageIndex,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2873,6 +3151,7 @@ int ServiceInterface::getGridStreamlines(T::SessionId sessionId,T::FileId fileId
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2893,6 +3172,8 @@ int ServiceInterface::getGridStreamlinesByGeometry(T::SessionId sessionId,T::Fil
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByGeometry(sessionId,fileId,messageIndex,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2900,6 +3181,7 @@ int ServiceInterface::getGridStreamlinesByGeometry(T::SessionId sessionId,T::Fil
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2920,6 +3202,8 @@ int ServiceInterface::getGridStreamlinesByGrid(T::SessionId sessionId,T::FileId 
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByGrid(sessionId,fileId,messageIndex,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%u,%u,Coordinate[%zu],Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId,messageIndex,gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2927,6 +3211,7 @@ int ServiceInterface::getGridStreamlinesByGrid(T::SessionId sessionId,T::FileId 
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2947,6 +3232,8 @@ int ServiceInterface::getGridStreamlinesByLevel(T::SessionId sessionId,T::FileId
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByLevel(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%f,Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2954,6 +3241,7 @@ int ServiceInterface::getGridStreamlinesByLevel(T::SessionId sessionId,T::FileId
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2973,6 +3261,8 @@ int ServiceInterface::getGridStreamlinesByLevelAndGeometry(T::SessionId sessionI
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByLevelAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%f,Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -2980,6 +3270,7 @@ int ServiceInterface::getGridStreamlinesByLevelAndGeometry(T::SessionId sessionI
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -2999,6 +3290,8 @@ int ServiceInterface::getGridStreamlinesByLevelAndGrid(T::SessionId sessionId,T:
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByLevelAndGrid(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%f,%u,%u,%zu,Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newLevel,gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -3006,6 +3299,7 @@ int ServiceInterface::getGridStreamlinesByLevelAndGrid(T::SessionId sessionId,T:
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -3025,6 +3319,8 @@ int ServiceInterface::getGridStreamlinesByTime(T::SessionId sessionId,T::FileId 
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByTime(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -3032,6 +3328,7 @@ int ServiceInterface::getGridStreamlinesByTime(T::SessionId sessionId,T::FileId 
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -3052,6 +3349,8 @@ int ServiceInterface::getGridStreamlinesByTime(T::SessionId sessionId,T::FileId 
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByTime(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -3059,6 +3358,7 @@ int ServiceInterface::getGridStreamlinesByTime(T::SessionId sessionId,T::FileId 
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -3079,6 +3379,8 @@ int ServiceInterface::getGridStreamlinesByTimeAndGeometry(T::SessionId sessionId
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByTimeAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -3086,6 +3388,7 @@ int ServiceInterface::getGridStreamlinesByTimeAndGeometry(T::SessionId sessionId
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -3106,6 +3409,8 @@ int ServiceInterface::getGridStreamlinesByTimeAndGeometry(T::SessionId sessionId
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByTimeAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -3113,6 +3418,7 @@ int ServiceInterface::getGridStreamlinesByTimeAndGeometry(T::SessionId sessionId
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -3133,6 +3439,8 @@ int ServiceInterface::getGridStreamlinesByTimeAndGrid(T::SessionId sessionId,T::
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByTimeAndGrid(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%s,%u,%u,%zu,Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime.c_str(),gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -3140,6 +3448,7 @@ int ServiceInterface::getGridStreamlinesByTimeAndGrid(T::SessionId sessionId,T::
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -3159,6 +3468,8 @@ int ServiceInterface::getGridStreamlinesByTimeAndGrid(T::SessionId sessionId,T::
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByTimeAndGrid(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%ld,%u,%u,%zu,Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,newTime,gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -3166,6 +3477,7 @@ int ServiceInterface::getGridStreamlinesByTimeAndGrid(T::SessionId sessionId,T::
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -3186,6 +3498,8 @@ int ServiceInterface::getGridStreamlinesByTimeAndLevel(T::SessionId sessionId,T:
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByTimeAndLevel(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%s,%f,Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime.c_str(),newLevel,attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -3193,6 +3507,7 @@ int ServiceInterface::getGridStreamlinesByTimeAndLevel(T::SessionId sessionId,T:
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -3212,6 +3527,8 @@ int ServiceInterface::getGridStreamlinesByTimeAndLevel(T::SessionId sessionId,T:
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByTimeAndLevel(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%ld,%f,Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -3219,6 +3536,7 @@ int ServiceInterface::getGridStreamlinesByTimeAndLevel(T::SessionId sessionId,T:
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -3239,6 +3557,8 @@ int ServiceInterface::getGridStreamlinesByTimeLevelAndGeometry(T::SessionId sess
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByTimeLevelAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%s,%f,Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime.c_str(),newLevel,attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -3246,6 +3566,7 @@ int ServiceInterface::getGridStreamlinesByTimeLevelAndGeometry(T::SessionId sess
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -3266,6 +3587,8 @@ int ServiceInterface::getGridStreamlinesByTimeLevelAndGeometry(T::SessionId sess
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByTimeLevelAndGeometry(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%ld,%f,Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -3273,6 +3596,7 @@ int ServiceInterface::getGridStreamlinesByTimeLevelAndGeometry(T::SessionId sess
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -3293,6 +3617,8 @@ int ServiceInterface::getGridStreamlinesByTimeLevelAndGrid(T::SessionId sessionI
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByTimeLevelAndGrid(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%s,%f,%u,%u,Coordinate[%zu],Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime.c_str(),newLevel,gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -3300,6 +3626,7 @@ int ServiceInterface::getGridStreamlinesByTimeLevelAndGrid(T::SessionId sessionI
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -3320,6 +3647,8 @@ int ServiceInterface::getGridStreamlinesByTimeLevelAndGrid(T::SessionId sessionI
 
     UInt64 timeStart = getTime();
     int result = _getGridStreamlinesByTimeLevelAndGrid(sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,gridWidth,gridHeight,gridLatLonCoordinates,attributeList,modificationOperation,modificationParameters,streamlines);
+    if (isDataErrorResult(result))
+      addDataError();
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%lu,%u,%lu,%u,%lu,%u,%lu,%u,%ld,%f,%u,%u,Coordinate[%zu],Attribute[%u],%u,double[%zu],streamline[%lu]);result %d;time %f;",__FUNCTION__,sessionId,fileId1,messageIndex1,fileId2,messageIndex2,fileId3,messageIndex3,fileId4,messageIndex4,newTime,newLevel,gridWidth,gridHeight,gridLatLonCoordinates.size(),attributeList.getLength(),modificationOperation,modificationParameters.size(),streamlines.size(),result,C_DOUBLE(requestTime) / 1000000);
@@ -3327,6 +3656,7 @@ int ServiceInterface::getGridStreamlinesByTimeLevelAndGrid(T::SessionId sessionI
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }
@@ -3347,6 +3677,17 @@ int ServiceInterface::getMultipleGridValues(T::SessionId sessionId,uint modifica
 
     UInt64 timeStart = getTime();
     int result = _getMultipleGridValues(sessionId,modificationOperation,modificationParameters,valueRecordList);
+    if (isDataErrorResult(result))
+      addDataError();
+
+    // Each record has its own result
+    uint len = valueRecordList.getLength();
+    for (uint t=0; t<len; t++)
+    {
+      T::ValueRecord *rec = valueRecordList.getValueRecordByIndex(t);
+      if (rec != nullptr  &&  isDataErrorResult(rec->mResult))
+        addDataError();
+    }
     UInt64 requestTime = getTime() - timeStart;
 
     PRINT_EVENT_LINE(mProcessingLog,"%s(%lu,%u,double[%zu],ValueRecord[%u]);result %d;time %f;",__FUNCTION__,sessionId,modificationOperation,modificationParameters.size(),valueRecordList.getLength(),result,C_DOUBLE(requestTime) / 1000000);
@@ -3354,6 +3695,7 @@ int ServiceInterface::getMultipleGridValues(T::SessionId sessionId,uint modifica
   }
   catch (...)
   {
+    addDataError();
     throw Fmi::Exception(BCP,"Operation failed!",nullptr);
   }
 }

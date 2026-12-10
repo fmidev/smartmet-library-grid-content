@@ -76,5 +76,50 @@ std::string getResultString(int resultCode)
 
 
 
+/*! \brief Returns true if the result code means that the data of a registered content could
+           not be read, as opposed to an invalid request. */
+
+bool isDataErrorResult(int resultCode)
+{
+  switch (resultCode)
+  {
+    case Result::DATA_NOT_FOUND:
+    case Result::UNEXPECTED_EXCEPTION:
+    case Result::SERVICE_DISABLED:
+    case Result::FILE_NOT_FOUND:
+    case Result::MESSAGE_NOT_FOUND:
+      return true;
+    default:
+      return false;
+  }
+}
+
+
+
+namespace
+{
+thread_local unsigned long long dataErrorCount = 0;
+}
+
+
+
+/*! \brief Returns the number of failed data requests in the current thread. */
+
+unsigned long long getDataErrorCount()
+{
+  return dataErrorCount;
+}
+
+
+
+/*! \brief Counts a failed data request of the current thread. */
+
+void addDataError()
+{
+  dataErrorCount++;
+}
+
+
+
 }
 }

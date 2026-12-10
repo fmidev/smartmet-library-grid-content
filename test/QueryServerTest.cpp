@@ -252,6 +252,40 @@ class TempLink
 
 }  // namespace
 
+// A Query of the temperature of PRODUCER at 05 UTC at the point
+QueryServer::Query temperatureQuery(GridWorld &world, double lat, double lon)
+{
+  T::AttributeList attributes;
+  attributes.addAttribute("starttime", "20080805T050000");
+  attributes.addAttribute("endtime", "20080805T050000");
+  attributes.addAttribute("producer", PRODUCER);
+  attributes.addAttribute("param", "Temperature");
+
+  QueryServer::Query q;
+  QueryServer::QueryConfigurator configurator;
+  configurator.configure(q, attributes);
+  q.mCoordinateType = T::CoordinateTypeValue::LATLON_COORDINATES;
+  T::Coordinate_vec point;
+  point.emplace_back(lon, lat);
+  q.mAreaCoordinates.push_back(point);
+  BOOST_TEST_REQUIRE(world.queryServer.executeQuery(0, q) == 0);
+  return q;
+}
+
+// The first value of the first parameter of the query, missing if there is none
+double firstValue(QueryServer::Query &q)
+{
+  for (auto &qp : q.mQueryParameterList)
+    for (auto &pv : qp.mValueList)
+      if (pv->mValueList.getLength() > 0)
+      {
+        T::GridValue *v = pv->mValueList.getGridValuePtrByIndex(0);
+        if (v != nullptr)
+          return v->mValue;
+      }
+  return ParamValueMissing;
+}
+
 BOOST_AUTO_TEST_SUITE(query_server, *fixtures({CONFIG, PAL}))
 
 BOOST_FIXTURE_TEST_CASE(point_values_match_the_grib_file, Fixture)
@@ -306,6 +340,46 @@ BOOST_FIXTURE_TEST_CASE(time_interpolation, Fixture)
         // Outside the data: no value
         const double before = query("Temperature", "20080805T040000", LAT1, LON1);
         BOOST_TEST(before == ParamValueMissing);
+      });
+}
+
+BOOST_FIXTURE_TEST_CASE(readable_data_does_not_flag_a_data_server_error, Fixture)
+{
+  withFmiErrors(
+      [&]
+      {
+        // A value, and a point outside the grid without one: the data was read in both
+        auto inside = temperatureQuery(*world, LAT1, LON1);
+        BOOST_TEST(firstValue(inside) != ParamValueMissing);
+        BOOST_TEST((inside.mFlags & QueryServer::Query::Flags::DataServerError) == 0);
+
+        auto outside = temperatureQuery(*world, 0.0, 25.0);
+        BOOST_TEST(firstValue(outside) == ParamValueMissing);
+        BOOST_TEST((outside.mFlags & QueryServer::Query::Flags::DataServerError) == 0);
+      });
+}
+
+BOOST_AUTO_TEST_CASE(missing_grid_file_flags_a_data_server_error)
+{
+  withFmiErrors(
+      [&]
+      {
+        // The file is registered but not on the disk (for example not mounted yet): the value is
+        // missing as for a point outside the grid, but the result is flagged as not to be cached
+        TempDir tmp("querymissing");
+        const std::string name = tmp.name() + "/pal.grib";
+        std::filesystem::copy_file(PAL, name);
+
+        GridWorld world;
+        world.addProducer(PRODUCER, "20080805T050000", {name});
+        std::filesystem::remove(name);
+        world.start();
+
+        const auto errors = DataServer::getDataErrorCount();
+        auto q = temperatureQuery(world, LAT1, LON1);
+        BOOST_TEST(firstValue(q) == ParamValueMissing);
+        BOOST_TEST((q.mFlags & QueryServer::Query::Flags::DataServerError) != 0);
+        BOOST_TEST(DataServer::getDataErrorCount() > errors);
       });
 }
 
