@@ -3,7 +3,7 @@
 %define SPECNAME smartmet-library-%{DIRNAME}
 Summary: grid file handling library
 Name: %{SPECNAME}
-Version: 26.12.9
+Version: 26.12.10
 Release: 1%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
@@ -117,6 +117,9 @@ FMI Grid Content library development files
 %{_includedir}/smartmet/%{DIRNAME}
 
 %changelog
+* Thu Dec 10 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.10-1.fmi
+- Query results flag a data server error (Query::Flags::DataServerError) and a per-thread data error count is kept, so that callers do not cache responses lacking data because a grid file could not be read
+
 * Wed Dec  9 2026 Andris Pavēnis <andris.pavenis@fmi.fi> 26.12.9-1.fmi
 - Add content geometry cache
 
