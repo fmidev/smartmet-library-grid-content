@@ -3,7 +3,7 @@
 %define SPECNAME smartmet-library-%{DIRNAME}
 Summary: grid file handling library
 Name: %{SPECNAME}
-Version: 26.12.11
+Version: 26.12.12
 Release: 1%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
@@ -38,7 +38,7 @@ BuildRequires: omniORB-devel >= 4.3.0
 BuildRequires: omniORBpy-devel >= 4.3.0
 BuildRequires: rpm-build
 BuildRequires: smartmet-library-gis-devel >= 26.12.3
-BuildRequires: smartmet-library-grid-files-devel >= 26.12.4
+BuildRequires: smartmet-library-grid-files-devel >= 26.12.12
 BuildRequires: smartmet-library-macgyver-devel >= 26.12.3
 BuildRequires: smartmet-library-spine-devel >= 26.12.3
 BuildRequires: postgresql15-devel
@@ -49,7 +49,7 @@ Requires: omniORB
 Requires: gdal312
 Requires: postgresql15-libs
 Requires: smartmet-library-gis >= 26.12.3
-Requires: smartmet-library-grid-files >= 26.12.4
+Requires: smartmet-library-grid-files >= 26.12.12
 Requires: smartmet-library-macgyver >= 26.12.3
 Requires: smartmet-library-spine >= 26.12.3
 #TestRequires: %{smartmet_boost}-devel
@@ -60,7 +60,7 @@ Requires: smartmet-library-spine >= 26.12.3
 #TestRequires: luajit-devel
 #TestRequires: omniORB-devel >= 4.3.0
 #TestRequires: smartmet-library-gis-devel >= 26.12.3
-#TestRequires: smartmet-library-grid-files-devel >= 26.12.4
+#TestRequires: smartmet-library-grid-files-devel >= 26.12.12
 #TestRequires: smartmet-library-macgyver-devel >= 26.12.3
 #TestRequires: smartmet-library-newbase-devel >= 26.12.3
 #TestRequires: smartmet-library-spine-devel >= 26.12.3
@@ -103,7 +103,7 @@ Requires: %{SPECNAME}
 Requires: smartmet-library-macgyver-devel >= 26.12.3
 Requires: smartmet-library-gis-devel >= 26.12.3
 Requires: smartmet-library-spine-devel >= 26.12.3
-Requires: smartmet-library-grid-files-devel >= 26.12.4
+Requires: smartmet-library-grid-files-devel >= 26.12.12
 Requires: omniORB-devel
 Requires: hiredis-devel
 Requires: libcurl-devel
@@ -117,6 +117,11 @@ FMI Grid Content library development files
 %{_includedir}/smartmet/%{DIRNAME}
 
 %changelog
+* Sat Dec 12 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.12-1.fmi
+- Atomic shutdown flags and query server statistics counters
+- Thread safe snapshot of the grid-files cache statistics
+- Requires grid-files 26.12.12
+
 * Fri Dec 11 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.11-1.fmi
 - User information printout does not show the password
 

@@ -14,6 +14,7 @@
 #include "../definition/GenerationInfoList.h"
 #include "../definition/GeometryInfoList.h"
 #include "../definition/ProducerInfoList.h"
+#include <atomic>
 
 namespace SmartMet
 {
@@ -225,7 +226,7 @@ class MemoryImplementation : public ServiceInterface
      bool           prepareFileOfContent(T::FileAndContent& ff,uint requestFlags,T::FileInfoList& tmpFileList);
 
      bool                   mReloadActivated;    //!< True when a full data reload has been requested.
-     bool                   mShutdownRequested;  //!< True after shutdown() has been called.
+     std::atomic<bool>      mShutdownRequested;  //!< True after shutdown() has been called.
      bool                   mUpdateInProgress;   //!< True while a bulk content update is running.
      T::SessionId           mSessionId = 0;          //!< Session identifier used for internal operations.
 

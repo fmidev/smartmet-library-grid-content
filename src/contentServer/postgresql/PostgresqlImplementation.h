@@ -10,6 +10,7 @@
 #include "../definition/ServiceInterface.h"
 #include "../definition/ContentInfo.h"
 #include "../definition/EventInfo.h"
+#include <atomic>
 
 namespace SmartMet
 {
@@ -279,7 +280,7 @@ class PostgresqlImplementation : public ServiceInterface
 
      void           truncateEvents();
 
-     bool           mShutdownRequested;           //!< True after shutdown() has been called.
+     std::atomic<bool> mShutdownRequested;           //!< True after shutdown() has been called.
      bool           mTableCreationAllowed;         //!< True if the implementation may create missing tables on startup.
      time_t         mStartTime;                    //!< Unix timestamp when the implementation was initialised.
      time_t         mEventTruncateCheckTime;       //!< Time of the last check for old events that should be truncated.

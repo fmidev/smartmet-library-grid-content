@@ -13,6 +13,7 @@
 #include "../definition/ContentInfo.h"
 #include "../definition/EventInfo.h"
 #include "../definition/FileInfo.h"
+#include <atomic>
 
 namespace SmartMet
 {
@@ -311,7 +312,7 @@ class RedisImplementation : public ServiceInterface
      std::string    mRedisPassword;         //!< Password for default user.
      std::string    mFunction;              //!< Name of the currently executing function, used for lock diagnostics.
      uint           mLine;                  //!< Source line of the current lock acquisition, used for diagnostics.
-     bool           mShutdownRequested;     //!< True after shutdown() has been called.
+     std::atomic<bool> mShutdownRequested;     //!< True after shutdown() has been called.
      bool           mDatabaseLockEnabled;   //!< True if distributed Redis locking is used for write operations.
      bool           mReloadRequired;        //!< True if the cache should perform a full reload on startup.
      bool           mConnected = false;     //!< True after the first connection was taken into use.

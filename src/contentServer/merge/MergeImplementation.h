@@ -24,6 +24,7 @@
 #include "../definition/GenerationInfoList.h"
 #include "../definition/GeometryInfoList.h"
 #include "../definition/ProducerInfoList.h"
+#include <atomic>
 
 namespace SmartMet
 {
@@ -329,7 +330,7 @@ class MergeImplementation : public ServiceInterface
 
     bool                   mReloadActivated;              //!< True when a full reload from all backends has been triggered.
     uint                   mEventGapWaitTime = 30;        //!< Seconds missing event ids of a source are waited for before a reload.
-    bool                   mShutdownRequested;            //!< True after shutdown() has been called.
+    std::atomic<bool>      mShutdownRequested;            //!< True after shutdown() has been called.
     bool                   mUpdateInProgress;             //!< True while a bulk content update is running.
     bool                   mRequestForwardEnabled = false;        //!< When true, write operations are forwarded to the backends.
     T::SessionId           mSessionId;                    //!< Session identifier used for backend queries.

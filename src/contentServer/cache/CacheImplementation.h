@@ -351,7 +351,7 @@ class CacheImplementation : public ServiceInterface
     virtual void    updateContent();
 
     bool                   mReloadActivated;              //!< True when a full reload from master has been triggered.
-    bool                   mShutdownRequested;            //!< True after shutdown() has been called.
+    std::atomic<bool>      mShutdownRequested;            //!< True after shutdown() has been called.
     bool                   mUpdateInProgress;             //!< True while a bulk content update is running.
     bool                   mRequestForwardEnabled;        //!< When true, write operations are forwarded to the master storage.
     T::SessionId           mSessionId;                    //!< Session identifier used for master queries.

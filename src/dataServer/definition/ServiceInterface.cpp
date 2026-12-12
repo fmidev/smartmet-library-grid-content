@@ -1,4 +1,5 @@
 #include "ServiceInterface.h"
+#include <grid-files/common/CacheStatsCounters.h>
 #include <macgyver/Exception.h>
 #include <grid-files/common/GeneralFunctions.h>
 #include <grid-files/common/ShowFunction.h>
@@ -65,17 +66,17 @@ void ServiceInterface::getCacheStats(Fmi::Cache::CacheStatistics& statistics) co
   FUNCTION_TRACE
   try
   {
-    statistics.insert(std::make_pair("Grid-files::GRIB1_coordinate_latlon_cache", GRIB1::latlonCoordinateCache_stats));
-    statistics.insert(std::make_pair("Grid-files::GRIB1_coordinate_original_cache", GRIB1::originalCoordinateCache_stats));
-    statistics.insert(std::make_pair("Grid-files::GRIB1_coordinate_transform1_cache", GRIB1::transformCache1_stats));
-    statistics.insert(std::make_pair("Grid-files::GRIB1_coordinate_transform2_cache", GRIB1::transformCache2_stats));
-    statistics.insert(std::make_pair("Grid-files::GRIB1_coordinate_transform3_cache", GRIB1::transformCache3_stats));
-    statistics.insert(std::make_pair("Grid-files::GRIB2_coordinate_latlon_cache", GRIB2::latlonCoordinateCache_stats));
-    statistics.insert(std::make_pair("Grid-files::GRIB2_coordinate_original_cache", GRIB2::originalCoordinateCache_stats));
-    statistics.insert(std::make_pair("Grid-files::GRIB2_coordinate_transform1_cache", GRIB2::transformCache1_stats));
-    statistics.insert(std::make_pair("Grid-files::GRIB2_coordinate_transform2_cache", GRIB2::transformCache2_stats));
-    statistics.insert(std::make_pair("Grid-files::GRIB2_coordinate_transform3_cache", GRIB2::transformCache3_stats));
-    statistics.insert(std::make_pair("Grid-files::circle_point_cache", GRID::circlePointCache_stats));
+    statistics.insert(std::make_pair("Grid-files::GRIB1_coordinate_latlon_cache", cacheStatsSnapshot(GRIB1::latlonCoordinateCache_stats)));
+    statistics.insert(std::make_pair("Grid-files::GRIB1_coordinate_original_cache", cacheStatsSnapshot(GRIB1::originalCoordinateCache_stats)));
+    statistics.insert(std::make_pair("Grid-files::GRIB1_coordinate_transform1_cache", cacheStatsSnapshot(GRIB1::transformCache1_stats)));
+    statistics.insert(std::make_pair("Grid-files::GRIB1_coordinate_transform2_cache", cacheStatsSnapshot(GRIB1::transformCache2_stats)));
+    statistics.insert(std::make_pair("Grid-files::GRIB1_coordinate_transform3_cache", cacheStatsSnapshot(GRIB1::transformCache3_stats)));
+    statistics.insert(std::make_pair("Grid-files::GRIB2_coordinate_latlon_cache", cacheStatsSnapshot(GRIB2::latlonCoordinateCache_stats)));
+    statistics.insert(std::make_pair("Grid-files::GRIB2_coordinate_original_cache", cacheStatsSnapshot(GRIB2::originalCoordinateCache_stats)));
+    statistics.insert(std::make_pair("Grid-files::GRIB2_coordinate_transform1_cache", cacheStatsSnapshot(GRIB2::transformCache1_stats)));
+    statistics.insert(std::make_pair("Grid-files::GRIB2_coordinate_transform2_cache", cacheStatsSnapshot(GRIB2::transformCache2_stats)));
+    statistics.insert(std::make_pair("Grid-files::GRIB2_coordinate_transform3_cache", cacheStatsSnapshot(GRIB2::transformCache3_stats)));
+    statistics.insert(std::make_pair("Grid-files::circle_point_cache", cacheStatsSnapshot(GRID::circlePointCache_stats)));
   }
   catch (...)
   {

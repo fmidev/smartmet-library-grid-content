@@ -4,6 +4,7 @@
 #include "GenerationInfoList.h"
 
 #include <grid-files/grid/Typedefs.h>
+#include <atomic>
 #include <cstddef>
 #include <map>
 #include <memory>
@@ -72,7 +73,7 @@ using GeometrySummaryMap_sptr = std::shared_ptr<const GeometrySummaryMap>;    //
 GeometrySummaryMap_sptr updateGenerationContentInfo(const ContentInfoList& contentList,
                                                     GenerationInfoList& generationList,
                                                     const GeometrySummaryMap* previous,
-                                                    const bool* stop = nullptr);
+                                                    const std::atomic<bool>* stop = nullptr);
 
 
 
@@ -82,7 +83,7 @@ GeometrySummaryMap_sptr updateGenerationContentInfo(const ContentInfoList& conte
 
 GeometrySummaryMap_sptr updateGeometrySummaries(const ContentInfoList& contentList,
                                                 const GeometrySummaryMap* previous,
-                                                const bool* stop = nullptr);
+                                                const std::atomic<bool>* stop = nullptr);
 
 }  // namespace T
 }  // namespace SmartMet

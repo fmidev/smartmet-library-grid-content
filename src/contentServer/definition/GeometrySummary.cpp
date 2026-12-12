@@ -165,7 +165,7 @@ std::shared_ptr<GeometrySummary> buildSummary(std::size_t hash,const std::map<Pa
 GeometrySummaryMap_sptr buildSummaries(const ContentInfoList& contentList,
                                        GenerationInfoList* generationList,
                                        const GeometrySummaryMap* previous,
-                                       const bool* stop)
+                                       const std::atomic<bool>* stop)
 {
   auto stopped = [stop]() { return stop != nullptr  &&  *stop; };
 
@@ -333,7 +333,7 @@ bool GeometrySummary::operator==(const GeometrySummary& other) const
 GeometrySummaryMap_sptr updateGenerationContentInfo(const ContentInfoList& contentList,
                                                     GenerationInfoList& generationList,
                                                     const GeometrySummaryMap* previous,
-                                                    const bool* stop)
+                                                    const std::atomic<bool>* stop)
 {
   try
   {
@@ -349,7 +349,7 @@ GeometrySummaryMap_sptr updateGenerationContentInfo(const ContentInfoList& conte
 
 GeometrySummaryMap_sptr updateGeometrySummaries(const ContentInfoList& contentList,
                                                 const GeometrySummaryMap* previous,
-                                                const bool* stop)
+                                                const std::atomic<bool>* stop)
 {
   try
   {

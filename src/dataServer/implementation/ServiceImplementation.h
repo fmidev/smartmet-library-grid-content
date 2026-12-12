@@ -14,6 +14,7 @@
 #include "GridFileManager.h"
 #include "../definition/ServiceInterface.h"
 #include "../../contentServer/definition/EventGap.h"
+#include <atomic>
 
 namespace Fmi
 {
@@ -261,7 +262,7 @@ class ServiceImplementation : public ServiceInterface
      bool                 copyCacheFile(const char *sourceFile,const struct stat& sourceStat,const std::string& cacheFile,Int64 target_fsize);
 
      T::EventId           mLastProcessedEventId;        //!< Event identifier of the last ContentServer event processed.
-     bool                 mShutdownRequested;            //!< True once shutdown() has been called.
+     std::atomic<bool>    mShutdownRequested;            //!< True once shutdown() has been called.
      bool                 mFullUpdateRequired;           //!< True if a full ContentServer resync is pending.
      bool                 mEventProcessingActive;        //!< True while the event-processing thread is running.
      bool                 mCacheProcessingActive;        //!< True while the cache-processing thread is running.

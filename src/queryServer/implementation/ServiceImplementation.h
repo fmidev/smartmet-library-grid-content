@@ -1024,12 +1024,12 @@ class ServiceImplementation : public ServiceInterface
      UnitConversion_vec         mUnitConversions;
      time_t                     mParameterMapping_checkTime;
      uint                       mParameterMapping_checkInterval;
-     std::size_t                mContentCache_maxRecords;
+     std::atomic<std::size_t>   mContentCache_maxRecords{0};
      std::size_t                mContentCache_maxRecordsPerThread;
      uint                       mContentCache_clearInterval;
      std::atomic<UInt64>        mContentCache_globalGeneration{0};        //!< Incremented to clear the per-thread content caches.
      std::atomic<UInt64>        mContentSearchCache_globalGeneration{0};  //!< Incremented to clear the per-thread content search caches.
-     std::size_t                mContentSearchCache_maxRecords;
+     std::atomic<std::size_t>   mContentSearchCache_maxRecords{0};
      std::size_t                mContentSearchCache_maxRecordsPerThread;
      uint                       mContentSearchCache_clearInterval;
      std::atomic<UInt64>        mParameterMappingCache_generation{0};  //!< Incremented when the mapping files change: clears the per-thread mapping caches.
@@ -1041,26 +1041,28 @@ class ServiceImplementation : public ServiceInterface
      time_t                     mHeightConversionsFile_checkTime;
 
      pthread_t                  mThread;
-     bool                       mShutdownRequested;
+     std::atomic<bool>          mShutdownRequested;
      bool                       mUpdateProcessingActive;
      bool                       mCheckGeometryStatus;
      bool                       mDataServerMethodsEnabled;
      std::atomic<UInt64>        mProducerGenerationListCache_generation{0};  //!< Incremented to clear the per-thread producer generation list caches.
 
+     // The statistics are updated by all the request threads. The start times in the
+     // CacheStats structures are protected by a mutex in the implementation file.
      mutable Fmi::Cache::CacheStats mContentCache_stats;
      std::atomic<Int64 >            mContentCache_size{0};
-     Int64                          mContentCache_hits;
-     Int64                          mContentCache_misses;
-     Int64                          mContentCache_inserts;
+     std::atomic<Int64 >            mContentCache_hits{0};
+     std::atomic<Int64 >            mContentCache_misses{0};
+     std::atomic<Int64 >            mContentCache_inserts{0};
 
      mutable Fmi::Cache::CacheStats mContentSearchCache_stats;
      std::atomic<Int64 >            mContentSearchCache_size{0};
-     Int64                          mContentSearchCache_hits;
-     Int64                          mContentSearchCache_misses;
-     Int64                          mContentSearchCache_inserts;
+     std::atomic<Int64 >            mContentSearchCache_hits{0};
+     std::atomic<Int64 >            mContentSearchCache_misses{0};
+     std::atomic<Int64 >            mContentSearchCache_inserts{0};
 
-     long                           mRequestsPerSecond;
-     Int64                          mRequestCounter;
+     std::atomic<long>              mRequestsPerSecond{0};
+     std::atomic<Int64 >            mRequestCounter{0};
 
      std::map<std::string,uint>        mOperationNames;
      Functions::FunctionCollection     mFunctionCollection;

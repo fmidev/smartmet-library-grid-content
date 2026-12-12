@@ -127,6 +127,7 @@
 #include "../definition/ServiceResults.h"
 #include "../definition/UnitConversion.h"
 #include <string>
+#include <mutex>
 
 namespace SmartMet
 {
@@ -2227,6 +2228,10 @@ void trimField(char*& field)
 }
 
 
+// Protects the start times in the shared CacheStats structures, which the request threads
+// reset when they clear their own caches
+static std::mutex cacheStatsMutex;
+
 thread_local ContentCache mContentCache;
 thread_local std::size_t mContentCache_records;
 thread_local time_t mContentCache_clearRequiredTime;
@@ -2611,8 +2616,8 @@ void ServiceImplementation::getStateAttributes(std::shared_ptr<T::AttributeNode>
   try
   {
     auto processing = parent->addAttribute("Processing Statistics");
-    processing->addAttribute("Request Counter",mRequestCounter);
-    processing->addAttribute("Requests/Second",mRequestsPerSecond);
+    processing->addAttribute("Request Counter",mRequestCounter.load());
+    processing->addAttribute("Requests/Second",mRequestsPerSecond.load());
 
     auto cache = parent->addAttribute("Cache Hit Percent");
 
@@ -2652,19 +2657,27 @@ void ServiceImplementation::getCacheStats(Fmi::Cache::CacheStatistics& statistic
 {
   try
   {
-    mContentCache_stats.size = mContentCache_size;
-    mContentCache_stats.hits = mContentCache_hits;
-    mContentCache_stats.misses = mContentCache_misses;
-    mContentCache_stats.inserts = mContentCache_inserts;
-    mContentCache_stats.maxsize = mContentCache_maxRecords;
-    mContentSearchCache_stats.size = mContentSearchCache_size;
-    mContentSearchCache_stats.hits = mContentSearchCache_hits;
-    mContentSearchCache_stats.misses = mContentSearchCache_misses;
-    mContentSearchCache_stats.inserts = mContentSearchCache_inserts;
-    mContentSearchCache_stats.maxsize = mContentSearchCache_maxRecords;
+    Fmi::Cache::CacheStats contentCacheStats;
+    Fmi::Cache::CacheStats contentSearchCacheStats;
+    {
+      std::lock_guard<std::mutex> lock(cacheStatsMutex);
+      contentCacheStats = mContentCache_stats;
+      contentSearchCacheStats = mContentSearchCache_stats;
+    }
 
-    statistics.insert(std::make_pair("Grid::QueryServer::content_cache", mContentCache_stats));
-    statistics.insert(std::make_pair("Grid::QueryServer::content_search_cache", mContentSearchCache_stats));
+    contentCacheStats.size = mContentCache_size;
+    contentCacheStats.hits = mContentCache_hits;
+    contentCacheStats.misses = mContentCache_misses;
+    contentCacheStats.inserts = mContentCache_inserts;
+    contentCacheStats.maxsize = mContentCache_maxRecords;
+    contentSearchCacheStats.size = mContentSearchCache_size;
+    contentSearchCacheStats.hits = mContentSearchCache_hits;
+    contentSearchCacheStats.misses = mContentSearchCache_misses;
+    contentSearchCacheStats.inserts = mContentSearchCache_inserts;
+    contentSearchCacheStats.maxsize = mContentSearchCache_maxRecords;
+
+    statistics.insert(std::make_pair("Grid::QueryServer::content_cache", contentCacheStats));
+    statistics.insert(std::make_pair("Grid::QueryServer::content_search_cache", contentSearchCacheStats));
   }
   catch (...)
   {
@@ -6537,7 +6550,10 @@ void ServiceImplementation::clearContentSearchCacheIfRequired()
       mContentSearchCache.clear();
       mContentSearchCache_records = 0;
       mContentSearchCache_clearTime = time(nullptr);
-      mContentSearchCache_stats.starttime = Fmi::SecondClock::universal_time();
+      {
+        std::lock_guard<std::mutex> lock(cacheStatsMutex);
+        mContentSearchCache_stats.starttime = Fmi::SecondClock::universal_time();
+      }
       mContentSearchCache_hits = 0;
       mContentSearchCache_misses = 0;
       mContentSearchCache_inserts = 0;
@@ -6574,7 +6590,10 @@ void ServiceImplementation::clearContentCacheIfRequired()
       mContentCache_inserts = 0;
       mContentCache_records = 0;
       mContentCache_clearTime = time(nullptr);
-      mContentCache_stats.starttime = Fmi::SecondClock::universal_time();
+      {
+        std::lock_guard<std::mutex> lock(cacheStatsMutex);
+        mContentCache_stats.starttime = Fmi::SecondClock::universal_time();
+      }
 
       mLevelContentCache.clear();
     }
