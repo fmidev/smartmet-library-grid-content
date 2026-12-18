@@ -430,7 +430,10 @@ BOOST_DATA_TEST_CASE(repairs_a_generation_whose_addition_failed, bdata::make(MOD
   storage.addGenerationInfo(SESSION, g2);
   BOOST_TEST_REQUIRE(g2.mGenerationId == g1.mGenerationId + 1);
   addFiles(storage, p.mProducerId, g2.mGenerationId, "g2", 2, PARAMS);
-  cache.sync();
+  {
+    ExpectedErrors expected(fmt::format("the read of generation {} fails", g2.mGenerationId));
+    cache.sync();
+  }
 
   T::GenerationInfo info;
   BOOST_TEST(cache.getGenerationInfoById(SESSION, g2.mGenerationId, info) != 0,
@@ -516,6 +519,9 @@ BOOST_DATA_TEST_CASE(concurrent_updates_and_queries, bdata::make(MODES), swap)
 
   std::atomic<bool> done{false};
   std::atomic<long> queries{0};
+
+  // A generation may be deleted before the cache reads it for its addition event
+  ExpectedErrors expected("generations deleted before the cache reads them");
 
   std::thread synchronizer(
       [&]

@@ -187,6 +187,7 @@ BOOST_AUTO_TEST_CASE(failed_content_insert_adds_nothing)
   World w;
   T::EventInfo before;
   w.cs.getLastEventInfo(SESSION, 0, before);
+  ExpectedErrors expected("two content inserts are refused: value too long");
 
   T::FileInfo f = makeFile(w.producer.mProducerId, w.generation.mGenerationId, "bad.grib");
   T::ContentInfoList contents;

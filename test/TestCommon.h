@@ -14,6 +14,7 @@
 #include <unistd.h>
 #include <cstdlib>
 #include <filesystem>
+#include <iostream>
 #include <vector>
 #include <initializer_list>
 #include <string>
@@ -140,5 +141,31 @@ void withFmiErrors(F &&f)
     BOOST_FAIL("Fmi::Exception: " << e.what());
   }
 }
+
+// Marks the error reports which the code under test prints to stderr on purpose while the object
+// exists, so that they are not taken for failures when reading the test output:
+//
+//   ExpectedErrors expected("the read of generation 2 fails");
+class ExpectedErrors
+{
+ public:
+  explicit ExpectedErrors(const std::string &reason)
+  {
+    std::cerr << "\n>>> " << testName() << ": EXPECTED error reports follow (" << reason << ")"
+              << std::endl;
+  }
+  ~ExpectedErrors()
+  {
+    std::cerr << "<<< " << testName() << ": end of expected error reports\n" << std::endl;
+  }
+  ExpectedErrors(const ExpectedErrors &) = delete;
+  ExpectedErrors &operator=(const ExpectedErrors &) = delete;
+
+ private:
+  static std::string testName()
+  {
+    return boost::unit_test::framework::current_test_case().full_name();
+  }
+};
 
 }  // namespace GridTest
