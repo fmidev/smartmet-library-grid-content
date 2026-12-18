@@ -400,9 +400,13 @@ For each parameter, the Query Server:
    used to complete the time series when the first one does not cover it
    (`mProducerConcatMap`). Producers and geometries missing from this file cannot be
    queried at all.
-5. **picks the generation** (latest ready, or the one matching `mAnalysisTime` or the
-   generation flags) and finds the content records for the needed times and levels.
-   It uses the Content Server with a local content cache for these lookups.
+5. **picks the generations** and finds the content records for the needed times and
+   levels. Each time comes from the newest ready generation that has it, as in a query of
+   a single time, so a time series continues from an older generation where a newer but
+   shorter one ends. `mAnalysisTime` or the generation flags select the generations
+   instead, and a time series that requires the same analysis time for all its values
+   comes from the generation that extends furthest. The Content Server and a local
+   content cache serve these lookups.
 6. **fetches values** from the Data Server. If the time or level falls between stored
    fields, it uses the `…ByTime…`, `…ByLevel…` and `…ByTimeLevel…` methods with
    the interpolation methods from the mapping. Height queries (`M` levels) go through
