@@ -812,20 +812,16 @@ bool selectConcatGeometries(const QueryParameter& qParam,const Producer_vec& pro
 
 
 
-/*! \brief Select the generations for the next time steps by the generation of the values found. */
+/*! \brief Select the generations for the next time steps by the generation of the values found: the same generation
+           if the time interpolation is forbidden or the same analysis time is required. Otherwise each time step comes
+           from the newest generation that has it, as in a query of a single time. */
 
-void updateTimeStepGenerationFlags(const Query& query,const QueryParameter& qParam,UInt64 generationFlags,const ParameterValues& valueList,UInt64& gflags)
+void updateTimeStepGenerationFlags(const Query& query,const QueryParameter& qParam,const ParameterValues& valueList,UInt64& gflags)
 {
   if (qParam.mTimeInterpolationMethod == T::TimeInterpolationMethod::Forbidden || (qParam.mFlags & QueryParameter::Flags::SameAnalysisTime) != 0 || (query.mFlags & Query::Flags::SameAnalysisTime) != 0 )
   {
     // If the time interpolation is forbidden or same analysisTime is required, we should no change the generation.
     gflags = valueList.mGenerationFlags;
-  }
-  else
-  {
-    // We should use this generation or older.
-    if (generationFlags == 0)
-      gflags = valueList.mGenerationFlags + (valueList.mGenerationFlags << 1);
   }
 }
 
@@ -1526,6 +1522,15 @@ UInt64 generationFlag(uint index)
 
 
 
+/*! \brief Return true if the values of the time range request must come from the same generation. */
+
+bool isSameAnalysisTimeRequired(const TimeRangeValueRequest& r)
+{
+  return ((r.qParam.mFlags & QueryParameter::Flags::SameAnalysisTime) != 0 || (r.queryFlags & Query::Flags::SameAnalysisTime) != 0);
+}
+
+
+
 /*! \brief Return true if the generation (of the index in the generation list) is selected by the analysis time of the
            time range request, or (without an analysis time) by the generation flags. */
 
@@ -1578,33 +1583,51 @@ bool isTimeRangeGenerationUsable(const TimeRangeValueRequest& r,const T::Generat
 
 
 /*! \brief Add the forecast times (with the analysis time of the generation) of the contents of the generation in the
-           time range of the request. The times start over when a content extends further than the previous ones. */
+           time range of the request, except the times within the time range of the contents of a newer generation
+           added before: as in a query of a single time, each time comes from the newest generation whose contents
+           cover it. The time range of the contents of the generation is added to the covered time ranges. */
 
-void addGenerationContentTimes(const TimeRangeValueRequest& r,const T::GenerationInfo& gInfo,T::ContentInfoList& contentInfoList,const T::ContentInfo& cFirst,time_t& firstTime,time_t& lastTime,std::map<time_t,std::string>& contentTimeList)
+void addGenerationContentTimes(const TimeRangeValueRequest& r,const T::GenerationInfo& gInfo,T::ContentInfoList& contentInfoList,const T::ContentInfo& cFirst,std::vector<std::pair<time_t,time_t>>& coveredTimes,std::map<time_t,std::string>& contentTimeList)
 {
+  bool found = false;
+  time_t firstTime = 0;
+  time_t lastTime = 0;
+  std::vector<time_t> times;
+
   int cLen = contentInfoList.getLength();
-  for (int t = cLen-1; t >= 0; t--)
+  for (int t = 0; t < cLen; t++)
   {
     T::ContentInfo* cInfo = contentInfoList.getContentInfoByIndex(t);
-    if (cInfo == nullptr  ||  cInfo->mGenerationId != gInfo.mGenerationId)
+    if (cInfo == nullptr  ||  cInfo->mGenerationId != gInfo.mGenerationId  ||  cInfo->mForecastType != cFirst.mForecastType  ||  cInfo->mForecastNumber != cFirst.mForecastNumber)
       continue;
 
-    if (cInfo->mForecastTimeUTC < r.startTime  ||  cInfo->mForecastTimeUTC > r.endTime  ||  cInfo->mForecastType != cFirst.mForecastType  ||  cInfo->mForecastNumber != cFirst.mForecastNumber)
-      continue;
-
-    if (cInfo->mForecastTimeUTC > lastTime)
-    {
-      contentTimeList.clear();
-      lastTime = cInfo->mForecastTimeUTC;
-      firstTime = 0xFFFFFFFF;
-    }
-
-    if (cInfo->mForecastTimeUTC < firstTime)
-    {
-      contentTimeList.insert(std::pair<time_t,std::string>(cInfo->mForecastTimeUTC,gInfo.mAnalysisTime));
+    if (!found  ||  cInfo->mForecastTimeUTC < firstTime)
       firstTime = cInfo->mForecastTimeUTC;
-    }
+    if (!found  ||  cInfo->mForecastTimeUTC > lastTime)
+      lastTime = cInfo->mForecastTimeUTC;
+    found = true;
+
+    if (cInfo->mForecastTimeUTC >= r.startTime  &&  cInfo->mForecastTimeUTC <= r.endTime)
+      times.push_back(cInfo->mForecastTimeUTC);
   }
+
+  if (!found)
+    return;
+
+  for (auto t : times)
+  {
+    bool covered = false;
+    for (const auto& range : coveredTimes)
+    {
+      if (t >= range.first  &&  t <= range.second)
+        covered = true;
+    }
+
+    if (!covered)
+      contentTimeList.insert(std::pair<time_t,std::string>(t,gInfo.mAnalysisTime));
+  }
+
+  coveredTimes.emplace_back(firstTime,lastTime);
 }
 
 
@@ -5651,10 +5674,11 @@ void ServiceImplementation::fetchTimeStepParameter(Query& query,QueryParameter& 
     printQueryParameter(qParam);
 
 
-    // Processing time steps in reverse order. The idea is that we want to
-    // find a generation that contains the newest timestep if the generation
-    // is not defined. It is possible that the newest generation do not contain
-    // the requested timestep when the generation is still under construction.
+    // Processing time steps in reverse order. The producer of the last time
+    // step with values is used for the other time steps, and also its
+    // generation if the time interpolation is forbidden or the same analysis
+    // time is required. Otherwise each time step comes from the newest
+    // generation that has it.
 
     UInt64 gflags = req.generationFlags;
 
@@ -5884,7 +5908,7 @@ void ServiceImplementation::updateTimeStepFetchState(const Query& query,const Qu
 
       updateSameAnalysisTime(query,valueList,state);
 
-      updateTimeStepGenerationFlags(query,qParam,req.generationFlags,valueList,gflags);
+      updateTimeStepGenerationFlags(query,qParam,valueList,gflags);
     }
 
     addValueCoordinates(valueList,state.coordinates);
@@ -11287,8 +11311,8 @@ void ServiceImplementation::collectTimeRangeContentTimes(const TimeRangeValueReq
 {
   try
   {
-    time_t firstTime = 0xFFFFFFFF;
-    time_t lastTime = r.startTime;
+    // The time ranges of the contents of the newer generations
+    std::vector<std::pair<time_t,time_t>> coveredTimes;
 
     uint c = 0;
     uint validCount = 0;
@@ -11319,10 +11343,10 @@ void ServiceImplementation::collectTimeRangeContentTimes(const TimeRangeValueReq
         continue;
 
       validCount++;
-      addGenerationContentTimes(r,*gInfo,contentInfoList,cFirst,firstTime,lastTime,contentTimeList);
+      addGenerationContentTimes(r,*gInfo,contentInfoList,cFirst,coveredTimes,contentTimeList);
 
       // The requested time interval should contain data only from the same generation.
-      if (((r.qParam.mFlags & QueryParameter::Flags::SameAnalysisTime) != 0 || (r.queryFlags & Query::Flags::SameAnalysisTime) != 0)  &&  !contentTimeList.empty())
+      if (isSameAnalysisTimeRequired(r)  &&  !contentTimeList.empty())
         g = 0;
     }
   }
@@ -11566,10 +11590,13 @@ bool ServiceImplementation::getMappingTimeRangeValues(TimeRangeValueRequest& r,c
     contentInfoList.sort(T::ContentInfo::ComparisonMethod::starttime_generationId_file_message);
     T::ContentInfo* cFirst = contentInfoList.getContentInfoByIndex(0);
 
-    // The latest generation is selected by the analysis time. Limiting the generations to the
-    // one with the latest content time would reject it if an older generation extends further.
+    // Each time comes from the newest generation that has it (see addGenerationContentTimes). A
+    // time range of the same analysis time comes from the generation that extends furthest, as the
+    // time steps of a query come from the generation of the last time step. The latest generation
+    // is selected by the analysis time.
 
-    if (r.analysisTime.empty() && (r.queryFlags & Query::Flags::LatestGeneration) == 0)
+    r.maxAnalysisTime.clear();
+    if (r.analysisTime.empty() && (r.queryFlags & Query::Flags::LatestGeneration) == 0 && isSameAnalysisTimeRequired(r))
     {
       T::GenerationInfo *lastGeneration = cacheEntry.generationInfoList->getLastGenerationInfoByContentTime(producerInfo.mProducerId);
       if (lastGeneration)

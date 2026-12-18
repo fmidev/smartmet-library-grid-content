@@ -3,7 +3,7 @@
 %define SPECNAME smartmet-library-%{DIRNAME}
 Summary: grid file handling library
 Name: %{SPECNAME}
-Version: 26.12.12
+Version: 26.12.18
 Release: 1%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
@@ -117,6 +117,9 @@ FMI Grid Content library development files
 %{_includedir}/smartmet/%{DIRNAME}
 
 %changelog
+* Fri Dec 18 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.18-1.fmi
+- Time series take each time from the newest run that has it, as queries of a single time do. A run that is newer but shorter than an older one was ignored: timestep=data used the run that extends furthest, and the time steps of a time list the run of the last time step and the run before it. A time series of the same analysis time still comes from the run that extends furthest
+
 * Sat Dec 12 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.12-1.fmi
 - Atomic shutdown flags and query server statistics counters
 - Thread safe snapshot of the grid-files cache statistics

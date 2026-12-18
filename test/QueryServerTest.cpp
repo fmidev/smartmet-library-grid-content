@@ -1699,6 +1699,81 @@ BOOST_AUTO_TEST_CASE(height_level_point_value_beyond_the_newest_run)
       });
 }
 
+BOOST_AUTO_TEST_CASE(data_times_come_from_the_newest_run_that_has_them)
+{
+  // The 06 run ends at 00 UTC of the next day, the 00 run goes on. As in a time step query, a
+  // timestep=data query takes each time from the newest run that has it: the times until 00 UTC
+  // from the 06 run and the later ones from the 00 run. The 06 run was left out, since the runs
+  // were limited to the one extending furthest.
+  requireFixture(ECP);
+  withFmiErrors(
+      []
+      {
+        TempLink ecp(ECP);
+        GridWorld world;
+        world.addProducer(PRESSURE_PRODUCER, "20080909T000000", {ECP});
+        const auto next = world.addProducer(PRESSURE_PRODUCER, "20080909T060000", {});
+        world.addFiles(PRESSURE_PRODUCER,
+                       next,
+                       {ecp.name()},
+                       [](const GRID::Message &m) { return m.getForecastTime() <= std::string("20080910T000000"); });
+        world.start();
+
+        // The analysis times of the values of a time range (timestep) or time list query by their times
+        auto runs = [&](const std::string &name, const std::string &value)
+        {
+          T::AttributeList attributes;
+          if (name == "timestep")
+          {
+            attributes.addAttribute("starttime", "20080909T000000");
+            attributes.addAttribute("endtime", "20080911T000000");
+          }
+          attributes.addAttribute(name, value);
+          attributes.addAttribute("producer", PRESSURE_PRODUCER);
+          attributes.addAttribute("param", "Temperature::5901:2:85000");
+
+          QueryServer::Query q;
+          QueryServer::QueryConfigurator configurator;
+          configurator.configure(q, attributes);
+          q.mCoordinateType = T::CoordinateTypeValue::LATLON_COORDINATES;
+          T::Coordinate_vec point;
+          point.emplace_back(LON1, LAT1);
+          q.mAreaCoordinates.push_back(point);
+          BOOST_TEST_REQUIRE(world.queryServer.executeQuery(0, q) == 0);
+
+          std::map<std::string, std::string> analysisTimes;
+          for (const auto &qp : q.mQueryParameterList)
+            for (const auto &values : qp.mValueList)
+              if ((values->mFlags & QueryServer::ParameterValues::Flags::DataAvailable) != 0)
+                analysisTimes[utcTimeFromTimeT(values->mForecastTimeUTC)] = values->mAnalysisTime;
+          return analysisTimes;
+        };
+
+        const auto dataRuns = runs("timestep", "data");
+        BOOST_TEST(dataRuns.count("20080910T000000") == 1U);
+        BOOST_TEST(dataRuns.count("20080911T000000") == 1U);
+        for (const auto &[time, analysisTime] : dataRuns)
+          BOOST_TEST(analysisTime == (time <= "20080910T000000" ? "20080909T060000" : "20080909T000000"), time);
+
+        // Six hour time steps and a time list of the same times come from the same runs
+        const std::string timeList =
+            "20080909T000000,20080909T060000,20080909T120000,20080909T180000,20080910T000000,"
+            "20080910T060000,20080910T120000,20080910T180000,20080911T000000";
+        for (const auto &[name, value] : {std::pair<std::string, std::string>{"timestep", "360"},
+                                          std::pair<std::string, std::string>{"timelist", timeList}})
+        {
+          BOOST_TEST_CONTEXT(name)
+          {
+            const auto stepRuns = runs(name, value);
+            BOOST_TEST(stepRuns.size() == 9U);
+            for (const auto &[time, analysisTime] : stepRuns)
+              if (dataRuns.count(time) == 1)
+                BOOST_TEST(analysisTime == dataRuns.at(time), time);
+          }
+        }
+      });
+}
+
 BOOST_AUTO_TEST_CASE(height_level_value_vector_has_its_source_information)
 {
   // The grid of a height level tells where it came from and that data was found, like the grid
