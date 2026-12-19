@@ -156,6 +156,10 @@ namespace
 {
 const Fmi::TimeZonePtr& tz_utc = (Fmi::TimeZonePtr::utc);
 
+// Reloads of the Lua and alias files (see getConversionGeneration). Kept outside the class
+// to keep its layout unchanged.
+std::atomic<UInt64> conversionFileUpdates{0};
+
 
 
 /*! \brief Split the line into ';'-separated fields (separators within quotes are ignored). Returns the number of fields. */
@@ -12847,6 +12851,18 @@ void ServiceImplementation::checkParameterMappingUpdates()
 
 
 
+/*! \brief Query Server: A number that changes whenever the conversion files are reloaded (see the header). */
+
+UInt64 ServiceImplementation::getConversionGeneration() const
+{
+  // Both counters only grow, so their sum changes whenever either of them does
+  return mParameterMappingCache_generation.load() + conversionFileUpdates.load();
+}
+
+
+
+
+
 /*! \brief Query Server: Clear the cached information if the content server has been restarted. */
 
 void ServiceImplementation::checkContentServerRestart()
@@ -12942,10 +12958,11 @@ void ServiceImplementation::updateProcessing()
       runIgnoringExceptions([this]() { checkProducerMapUpdates(); });
       runIgnoringExceptions([this]() { checkGenerationUpdates(); });
       runIgnoringExceptions([this]() { checkProducerFileUpdates(); });
-      runIgnoringExceptions([this]() { checkParameterMappingUpdates(); });
-      runIgnoringExceptions([this]() { mLuaFileCollection.checkUpdates(false); });
-      runIgnoringExceptions([this]() { mProducerAliasFileCollection.checkUpdates(false); });
-      runIgnoringExceptions([this]() { mAliasFileCollection.checkUpdates(false); });
+      // A failed reload may have changed some of the files, so it counts as a change too
+      runIgnoringExceptions([this]() { try { checkParameterMappingUpdates(); } catch (...) { conversionFileUpdates++; throw; } });
+      runIgnoringExceptions([this]() { try { if (mLuaFileCollection.checkUpdates(false)) conversionFileUpdates++; } catch (...) { conversionFileUpdates++; throw; } });
+      runIgnoringExceptions([this]() { try { if (mProducerAliasFileCollection.checkUpdates(false)) conversionFileUpdates++; } catch (...) { conversionFileUpdates++; throw; } });
+      runIgnoringExceptions([this]() { try { if (mAliasFileCollection.checkUpdates(false)) conversionFileUpdates++; } catch (...) { conversionFileUpdates++; throw; } });
       runIgnoringExceptions([&]() { updateRequestStatistics(prevTime,prevCounter); });
 
 

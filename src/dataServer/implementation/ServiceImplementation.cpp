@@ -2,6 +2,9 @@
 #include <grid-files/common/GeneralFunctions.h>
 #include <grid-files/common/ShowFunction.h>
 #include <grid-files/grid/GridFile.h>
+#include <grid-files/grid/ValueCache.h>
+#include <grid-files/grib1/Message.h>
+#include <grid-files/grib2/Message.h>
 #include <grid-files/grid/MessageProcessing.h>
 #include <grid-files/identification/GridDef.h>
 #include <macgyver/Cancellation.h>
@@ -2188,6 +2191,46 @@ int ServiceImplementation::_getGridValueVectorByGeometry(T::SessionId sessionId,
        PRINT_DATA(mDebugLog,"%s",st.c_str());
        return Result::UNEXPECTED_EXCEPTION;
     }
+  }
+  catch (...)
+  {
+    throw Fmi::Exception(BCP,"Operation failed!",nullptr);
+  }
+}
+
+
+
+
+
+/*! \brief Data Server: Identify the cached values of the message (see the header). */
+
+bool ServiceImplementation::getValueCacheKey(T::FileId fileId,T::MessageIndex messageIndex,uint& key,UInt64& stamp)
+{
+  try
+  {
+    key = 0;
+    stamp = 0;
+
+    GRID::GridFile_sptr gridFile = getGridFile(fileId);
+    if (gridFile == nullptr)
+      return false;
+
+    GRID::Message *message = gridFile->getMessageByIndex(messageIndex);
+    if (message == nullptr)
+      return false;
+
+    if (const auto *msg = dynamic_cast<const GRIB2::Message*>(message))
+      key = msg->getValueCacheKey();
+    else if (const auto *msg = dynamic_cast<const GRIB1::Message*>(message))
+      key = msg->getValueCacheKey();
+
+    if (key == 0  ||  !GRID::valueCache.getValuesStamp(key,stamp))
+    {
+      key = 0;
+      stamp = 0;
+      return false;
+    }
+    return true;
   }
   catch (...)
   {

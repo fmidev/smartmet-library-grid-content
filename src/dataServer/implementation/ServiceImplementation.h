@@ -115,6 +115,12 @@ class ServiceImplementation : public ServiceInterface
      void   setLandCover(std::shared_ptr<Fmi::LandCover> landCover) override;
      void   getStateAttributes(std::shared_ptr<T::AttributeNode> parent) override;
 
+     /*! \brief Identify the values that getGridValueVector() would return for the message
+      *  by their value cache key and insert stamp: the same key and stamp always mean the
+      *  same values. Returns false if the values are not cached, the file is not local or
+      *  the message is not a GRIB message. */
+     bool           getValueCacheKey(T::FileId fileId,T::MessageIndex messageIndex,uint& key,UInt64& stamp);
+
      virtual void   eventProcessingThread();
      virtual void   cacheProcessingThread();
 

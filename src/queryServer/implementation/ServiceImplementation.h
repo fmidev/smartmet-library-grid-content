@@ -317,6 +317,11 @@ class ServiceImplementation : public ServiceInterface
      void           setLandCover(std::shared_ptr<Fmi::LandCover> landCover) override;
      void           updateProcessing();
 
+     /*! \brief A number that changes whenever the parameter mapping, Lua function or alias
+      *  files are reloaded, i.e. whenever the same grid values might be converted or selected
+      *  differently. */
+     UInt64         getConversionGeneration() const;
+
   protected:
 
      // Methods that can be called through the service interface
