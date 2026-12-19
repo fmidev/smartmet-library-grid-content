@@ -7385,7 +7385,7 @@ bool ServiceImplementation::checkValueVectorResult(int result,Query& query,const
     if (conversionByFunction)
        executeConversion(function, functionParams, forecastTime, coordinates, valueVector, valueList.mValueVector);
     else
-      valueList.mValueVector = valueVector;
+      valueList.mValueVector = std::move(valueVector);
 
     return true;
   }
@@ -8542,7 +8542,7 @@ void ServiceImplementation::setHeightValueVector(QueryParameter& qParam,const Pa
     if (conversionByFunction  &&  (qParam.mFlags & QueryParameter::Flags::NoReturnValues) == 0)
        executeConversion(function, functionParams, forecastTime, coordinates, valueVector, valueList.mValueVector);
     else
-      valueList.mValueVector = valueVector;
+      valueList.mValueVector = std::move(valueVector);
 
     setDefaultPrecision(qParam,pInfo);
   }
@@ -8934,7 +8934,7 @@ bool ServiceImplementation::getValueVectorsByHeight(
     if (conversionByFunction  &&  (qParam.mFlags & QueryParameter::Flags::NoReturnValues) == 0)
        executeConversion(function, functionParams, forecastTime, coordinates, valueVector, valueList.mValueVector);
     else
-      valueList.mValueVector = valueVector;
+      valueList.mValueVector = std::move(valueVector);
 
     setDefaultPrecision(qParam,pInfo);
 
