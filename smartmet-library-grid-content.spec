@@ -3,7 +3,7 @@
 %define SPECNAME smartmet-library-%{DIRNAME}
 Summary: grid file handling library
 Name: %{SPECNAME}
-Version: 26.12.18
+Version: 26.12.21
 Release: 1%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
@@ -38,7 +38,7 @@ BuildRequires: omniORB-devel >= 4.3.0
 BuildRequires: omniORBpy-devel >= 4.3.0
 BuildRequires: rpm-build
 BuildRequires: smartmet-library-gis-devel >= 26.12.3
-BuildRequires: smartmet-library-grid-files-devel >= 26.12.12
+BuildRequires: smartmet-library-grid-files-devel >= 26.12.21
 BuildRequires: smartmet-library-macgyver-devel >= 26.12.3
 BuildRequires: smartmet-library-spine-devel >= 26.12.3
 BuildRequires: postgresql15-devel
@@ -49,7 +49,7 @@ Requires: omniORB
 Requires: gdal312
 Requires: postgresql15-libs
 Requires: smartmet-library-gis >= 26.12.3
-Requires: smartmet-library-grid-files >= 26.12.12
+Requires: smartmet-library-grid-files >= 26.12.21
 Requires: smartmet-library-macgyver >= 26.12.3
 Requires: smartmet-library-spine >= 26.12.3
 #TestRequires: %{smartmet_boost}-devel
@@ -60,7 +60,7 @@ Requires: smartmet-library-spine >= 26.12.3
 #TestRequires: luajit-devel
 #TestRequires: omniORB-devel >= 4.3.0
 #TestRequires: smartmet-library-gis-devel >= 26.12.3
-#TestRequires: smartmet-library-grid-files-devel >= 26.12.12
+#TestRequires: smartmet-library-grid-files-devel >= 26.12.21
 #TestRequires: smartmet-library-macgyver-devel >= 26.12.3
 #TestRequires: smartmet-library-newbase-devel >= 26.12.3
 #TestRequires: smartmet-library-spine-devel >= 26.12.3
@@ -103,7 +103,7 @@ Requires: %{SPECNAME}
 Requires: smartmet-library-macgyver-devel >= 26.12.3
 Requires: smartmet-library-gis-devel >= 26.12.3
 Requires: smartmet-library-spine-devel >= 26.12.3
-Requires: smartmet-library-grid-files-devel >= 26.12.12
+Requires: smartmet-library-grid-files-devel >= 26.12.21
 Requires: omniORB-devel
 Requires: hiredis-devel
 Requires: libcurl-devel
@@ -117,6 +117,12 @@ FMI Grid Content library development files
 %{_includedir}/smartmet/%{DIRNAME}
 
 %changelog
+* Mon Dec 21 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.21-1.fmi
+- Identify the values of local data server messages by their value cache key and stamp
+- Report the conversion generation of the query server
+- Move the value vector into the query result instead of copying it
+- Requires grid-files 26.12.21
+
 * Fri Dec 18 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.18-1.fmi
 - Time series take each time from the newest run that has it, as queries of a single time do. A run that is newer but shorter than an older one was ignored: timestep=data used the run that extends furthest, and the time steps of a time list the run of the last time step and the run before it. A time series of the same analysis time still comes from the run that extends furthest
 
