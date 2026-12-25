@@ -831,6 +831,29 @@ void updateTimeStepGenerationFlags(const Query& query,const QueryParameter& qPar
 
 
 
+/*! \brief Check the number of the time steps the parameters need for aggregation. Every step is searched and fetched
+           for every time of the query, and the counts come from the request. */
+
+void checkAggregationTimeSteps(const Query& query)
+{
+  const UInt64 maxSteps = 10000;
+
+  for (const auto& qParam : query.mQueryParameterList)
+  {
+    const UInt64 steps = static_cast<UInt64>(qParam.mTimestepsBefore) + qParam.mTimestepsAfter;
+    if (steps > maxSteps)
+    {
+      Fmi::Exception exception(BCP,"Too many aggregation time steps!");
+      exception.addParameter("Parameter",qParam.mParam);
+      exception.addParameter("Time steps",std::to_string(steps));
+      exception.addParameter("Maximum",std::to_string(maxSteps));
+      throw exception;
+    }
+  }
+}
+
+
+
 /*! \brief Add the time steps before and after the query forecast times needed by the parameter into the forecast time
            list (a copy of the query forecast times). New times are added to the aggregation times of the query. */
 
@@ -839,6 +862,8 @@ void addAggregationTimeSteps(Query& query,const QueryParameter& qParam,std::set<
   forecastTimeList = query.mForecastTimeList;
   for (const auto &fTime : query.mForecastTimeList)
   {
+    Fmi::check_cancelled();
+
     if (qParam.mTimestepsBefore > 0)
     {
       time_t ss = fTime - ((qParam.mTimestepsBefore + 1) * qParam.mTimestepSizeInMinutes * 60);
@@ -1057,7 +1082,7 @@ void getProjectionParameters(const char *crsStr,ProjectionParameters& pp)
 {
   OGRSpatialReference sr;
 
-  if (sr.SetFromUserInput(crsStr) != OGRERR_NONE)
+  if (sr.SetFromUserInput(crsStr,OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get()) != OGRERR_NONE)
     throw Fmi::Exception(BCP, "Invalid crs '" + std::string(crsStr) + "'!").addParameter("GDAL error",CPLGetLastErrorMsg());
 
   // sr.dumpReadable();
@@ -1702,6 +1727,8 @@ void addDataTimeSteps(TimeRangeValueRequest& r,const std::map<time_t,std::string
     if (r.query.mTimesteps != 0  &&  r.valueCounter >= r.query.mTimesteps)
       continue;
 
+    Fmi::check_cancelled();
+
     // If the parameter requires aggregation then we have to pick some additional times.
 
     for (uint tt=r.qParam.mTimestepsBefore; tt > 0; tt--)
@@ -1746,6 +1773,8 @@ void addQueryTimeSteps(TimeRangeValueRequest& r,const std::map<time_t,std::strin
   {
     if (r.query.mTimesteps != 0  &&  r.valueCounter >= r.query.mTimesteps)
       continue;
+
+    Fmi::check_cancelled();
 
     // If the parameter requires aggregation then we have to pick some additional times.
 
@@ -5572,6 +5601,7 @@ int ServiceImplementation::executeTimeRangeQuery(Query& query)
     // Parsing parameters and functions in the query.
 
     updateQueryParameters(query);
+    checkAggregationTimeSteps(query);
 
     printQueryObject(query,"Query -object after parameter update:");
 
@@ -5606,6 +5636,7 @@ int ServiceImplementation::executeTimeRangeQuery(Query& query)
     size_t timeCnt = timeList.size();
     for (long tt : timeList)
     {
+      Fmi::check_cancelled();
       query.mForecastTimeList.insert(tt);
 
       for (auto qParam = query.mQueryParameterList.begin(); qParam != query.mQueryParameterList.end(); ++qParam)
@@ -6004,6 +6035,7 @@ int ServiceImplementation::executeTimeStepQuery(Query& query)
     // Parsing parameters and functions in the query.
 
     updateQueryParameters(query);
+    checkAggregationTimeSteps(query);
 
     printQueryObject(query,"Query -object after parameter update:");
 
@@ -6039,6 +6071,7 @@ int ServiceImplementation::executeTimeStepQuery(Query& query)
 
     for (const auto &tt : timeList)
     {
+      Fmi::check_cancelled();
       query.mForecastTimeList.insert(tt);
 
       for (auto qParam = query.mQueryParameterList.begin(); qParam != query.mQueryParameterList.end(); ++qParam)

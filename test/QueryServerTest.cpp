@@ -1568,6 +1568,33 @@ BOOST_AUTO_TEST_CASE(parameter_with_empty_parentheses_is_an_error)
   BOOST_TEST(q.mQueryParameterList[0].mTimestepsAfter == 1U);
 }
 
+BOOST_FIXTURE_TEST_CASE(aggregation_time_step_count, Fixture)
+{
+  // Every aggregation time step is searched separately: a count nobody needs is refused, for a
+  // time series function and for a grid function
+  auto execute = [&](const std::string &param)
+  {
+    T::AttributeList attributes;
+    attributes.addAttribute("timelist", "20080805T060000");
+    attributes.addAttribute("producer", PRODUCER);
+    attributes.addAttribute("param", param);
+    QueryServer::Query q;
+    QueryServer::QueryConfigurator configurator;
+    configurator.configure(q, attributes);
+    q.mCoordinateType = T::CoordinateTypeValue::LATLON_COORDINATES;
+    T::Coordinate_vec point;
+    point.emplace_back(LON1, LAT1);
+    q.mAreaCoordinates.push_back(point);
+    return world->queryServer.executeQuery(0, q);
+  };
+
+  BOOST_TEST(execute("mean_t(Temperature:24h:24h)") == 0);
+  BOOST_TEST(execute("/AVG{Temperature;-24;24;60}") == 0);
+  BOOST_CHECK_THROW(execute("mean_t(Temperature:87600h)"), Fmi::Exception);
+  BOOST_CHECK_THROW(execute("/AVG{Temperature;-2000000000;0;1}"), Fmi::Exception);
+  BOOST_CHECK_THROW(execute("/AVG{Temperature;-6000;6000;1}"), Fmi::Exception);
+}
+
 BOOST_FIXTURE_TEST_CASE(grid_file_of_a_small_grid, Fixture)
 {
   // A GRIB file of the parameter in a requested latlon grid: also a grid of a few points, whose

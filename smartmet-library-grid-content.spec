@@ -3,7 +3,7 @@
 %define SPECNAME smartmet-library-%{DIRNAME}
 Summary: grid file handling library
 Name: %{SPECNAME}
-Version: 26.12.21
+Version: 26.12.25
 Release: 1%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
@@ -117,6 +117,11 @@ FMI Grid Content library development files
 %{_includedir}/smartmet/%{DIRNAME}
 
 %changelog
+* Fri Dec 25 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.25-1.fmi
+- Limited the number of aggregation time steps of a parameter to 10000
+- Time step loops stop when the request has been cancelled
+- The grid.crs attribute accepts definitions only, not files or URLs
+
 * Mon Dec 21 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.21-1.fmi
 - Identify the values of local data server messages by their value cache key and stamp
 - Report the conversion generation of the query server
